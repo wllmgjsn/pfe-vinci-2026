@@ -1,8 +1,11 @@
 {
   "version": 2,
-  "dgSpecHash": "jK6KJljQTPY=",
+  "dgSpecHash": "88E7u6Miuhg=",
   "success": true,
-  "projectFilePath": "C:\\Users\\William\\Desktop\\pfe-vinci-2026\\backend\\backend\\backend.csproj",
-  "expectedPackageFiles": [],
+  "projectFilePath": "C:\\Users\\William\\Desktop\\pfe-vinci-2026\\backend\\backend.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\William\\.nuget\\packages\\microsoft.aspnetcore.openapi\\10.0.15\\microsoft.aspnetcore.openapi.10.0.15.nupkg.sha512",
+    "C:\\Users\\William\\.nuget\\packages\\microsoft.openapi\\2.13.0\\microsoft.openapi.2.13.0.nupkg.sha512"
+  ],
   "logs": []
 }
