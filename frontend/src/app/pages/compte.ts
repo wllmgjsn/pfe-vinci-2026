@@ -46,7 +46,7 @@ export class Notifications implements OnDestroy {
   }
 }
 
-/** UC35. */
+/** UC35. */ // Le composant est une information attachée à la classe juste en dessous
 @Component({
   imports: [FormsModule],
   template: `
@@ -62,6 +62,9 @@ export class Notifications implements OnDestroy {
         <label>Adresse <input name="adresse" [(ngModel)]="p.adresse" /></label>
         <button type="submit">Enregistrer</button>
       </form>
+      <div class="carte formulaire">
+        <button type="button" class="danger" (click)="supprimer()">Supprimer mon compte</button>
+      </div>
     </div>
   `,
 })
@@ -72,6 +75,10 @@ export class ProfilPage {
 
   enregistrer(): void {
     this.ui.tenter(() => this.auth.modifierProfil(this.p), 'Profil mis à jour.');
+  }
+
+  supprimer(): void {
+    console.log('Test');
   }
 
   private copie(): Profil {
