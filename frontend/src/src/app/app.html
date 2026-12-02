@@ -1,0 +1,30 @@
+<header>
+  <a class="marque" routerLink="/">KINE<span>LINE</span> <small>Aquabike</small></a>
+  @if (auth.user(); as user) {
+    <nav aria-label="Navigation principale">
+      @for (lien of liens(); track lien.url) {
+        <a [routerLink]="lien.url" routerLinkActive="actif">{{ lien.texte }}</a>
+      }
+    </nav>
+    <div class="compte">
+      @if (auth.a('client', 'gestionnaire')) {
+        <a routerLink="/notifications" routerLinkActive="actif">
+          Notifications
+          @if (nonLues()) {
+            <span class="pastille">{{ nonLues() }}</span>
+          }
+        </a>
+      }
+      <a routerLink="/profil" routerLinkActive="actif">{{ user.prenom }}</a>
+      <button type="button" class="lien" (click)="deconnecter()">Se déconnecter</button>
+    </div>
+  }
+</header>
+
+<main>
+  <router-outlet />
+</main>
+
+@if (ui.message(); as m) {
+  <div class="toast" [class.erreur]="m.erreur" role="status">{{ m.texte }}</div>
+}
