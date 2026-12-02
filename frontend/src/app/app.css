@@ -1,0 +1,92 @@
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+  background: var(--petrole);
+  color: #fff;
+}
+
+.marque {
+  font: 700 1.35rem var(--titres);
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-decoration: none;
+}
+
+.marque span {
+  color: var(--lime);
+}
+
+.marque small {
+  margin-left: 0.4rem;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--fluo);
+}
+
+nav,
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.compte {
+  margin-left: auto;
+}
+
+nav a,
+.compte a,
+.compte button {
+  color: #fff;
+  text-decoration: none;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+}
+
+nav a:hover,
+.compte a:hover {
+  background: var(--petrole-fonce);
+}
+
+a.actif {
+  background: var(--fluo) !important;
+  color: var(--petrole-fonce) !important;
+}
+
+.pastille {
+  background: var(--lime);
+  color: var(--petrole-fonce);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 5rem;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--petrole-fonce);
+  color: var(--fluo);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+}
+
+.toast.erreur {
+  background: var(--danger);
+  color: #fff;
+}
