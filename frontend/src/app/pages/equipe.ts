@@ -44,6 +44,7 @@ const nomComplet = (db: Db, id: string) => {
       <button type="button" class="secondaire" (click)="decalage.set(0)">Aujourd’hui</button>
       <button type="button" class="secondaire" (click)="decaler(7)">7 jours plus tard →</button>
     </div>
+    <br>
     @for (l of lignes(); track l.s.id) {
       <a class="carte ligne entre" [routerLink]="['/equipe/seances', l.s.id]">
         <strong>{{ l.s.date | jour }} à {{ l.s.heure }}</strong>

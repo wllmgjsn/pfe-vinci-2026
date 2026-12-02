@@ -6,7 +6,8 @@
   <g fill="none" stroke="#08fed5" stroke-opacity=".6" stroke-width="1.5">
     <path d="M0 20Q75 4 150 20T300 20T450 20T600 20T750 20T900 20T1050 20T1200 20"/>
     <circle cx="805" cy="38" r="4"/>
-    <circle cx="820" cy="28" r="2.5"/>
+    <circle cx="820" cy="45" r="2.5"/>
     <circle cx="1170" cy="42" r="5"/>
+    
   </g>
 </svg>

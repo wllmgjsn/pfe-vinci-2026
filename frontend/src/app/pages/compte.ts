@@ -55,7 +55,7 @@ export class Notifications implements OnDestroy {
       <form class="carte formulaire" (ngSubmit)="enregistrer()">
         <label>Prénom <input name="prenom" [(ngModel)]="p.prenom" /></label>
         <label>Nom <input name="nom" [(ngModel)]="p.nom" /></label>
-        <label>Mail <input name="mail" type="email" [(ngModel)]="p.mail" /></label>
+        <!-- <label>Mail <input name="mail" type="email" [(ngModel)]="p.mail" /></label> -->
         <label
           >Date de naissance <input name="naissance" type="date" [(ngModel)]="p.dateNaissance"
         /></label>
