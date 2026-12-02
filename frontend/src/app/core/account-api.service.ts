@@ -11,6 +11,15 @@ export interface RegisterAccountRequest {
   password: string;
 }
 
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface AccountSession {
+  firstName: string;
+}
+
 export interface RegisterAccountResponse {
   id: number;
   email: string;
@@ -20,9 +29,21 @@ export interface RegisterAccountResponse {
 @Injectable({ providedIn: 'root' })
 export class AccountApi {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:5066/api';
+  private readonly baseUrl = '/api/auth';
 
   register(request: RegisterAccountRequest): Observable<RegisterAccountResponse> {
-    return this.http.post<RegisterAccountResponse>(`${this.baseUrl}/auth/register`, request);
+    return this.http.post<RegisterAccountResponse>(`${this.baseUrl}/register`, request);
+  }
+
+  login(request: LoginRequest): Observable<AccountSession> {
+    return this.http.post<AccountSession>(`${this.baseUrl}/login`, request);
+  }
+
+  session(): Observable<AccountSession> {
+    return this.http.get<AccountSession>(`${this.baseUrl}/session`);
+  }
+
+  logout(): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/logout`, {});
   }
 }

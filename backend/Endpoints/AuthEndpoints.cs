@@ -1,3 +1,8 @@
+using System.Globalization;
+using System.Security.Claims;
+using backend.Models;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using backend.Contracts.Auth;
 using backend.Services;
 
@@ -11,7 +16,58 @@ public static class AuthEndpoints
             .WithName("RegisterAccount")
             .WithTags("Authentication");
 
+        var sessions = endpoints.MapGroup("/api/auth").WithTags("Authentication");
+        sessions.MapPost("/login", Login);
+        sessions.MapGet("/session", GetSession).RequireAuthorization();
+        sessions.MapPost("/logout", (Delegate)Logout).RequireAuthorization();
+
         return endpoints;
+    }
+
+    private static async Task<IResult> Login(
+        LoginRequest request, IAccountService accountService, HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var user = await accountService.AuthenticateClientAsync(request, cancellationToken);
+        if (user is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        var identity = new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture))],
+            CookieAuthenticationDefaults.AuthenticationScheme);
+        await context.SignInAsync(new ClaimsPrincipal(identity));
+        return Session(context, user);
+    }
+
+    private static async Task<IResult> GetSession(
+        IAccountService accountService, HttpContext context, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+        {
+            return Results.Unauthorized();
+        }
+
+        var user = await accountService.GetClientAsync(id, cancellationToken);
+        return user is null ? Results.Unauthorized() : Session(context, user);
+    }
+
+    private static async Task<IResult> Logout(HttpContext context)
+    {
+        if (!context.Request.HasJsonContentType())
+        {
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        await context.SignOutAsync();
+        return Results.NoContent();
+    }
+
+    private static IResult Session(HttpContext context, User user)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new SessionResponse(user.FirstName));
     }
 
     private static async Task<IResult> RegisterAccount(

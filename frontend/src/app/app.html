@@ -1,48 +1,11 @@
-<main class="page">
-  <section class="card" aria-labelledby="page-title">
-    <p class="eyebrow">KINELINE · AQUABIKE</p>
-    <h1 id="page-title">Créer un compte</h1>
-    <p class="intro">Crée ton compte client pour accéder aux activités du centre.</p>
+<header>
+  <a class="marque" routerLink="/">KINE<span>LINE</span> <small>Aqualine</small></a>
+  <nav aria-label="Compte">
+    <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
+    <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
+  </nav>
+</header>
 
-    <form (ngSubmit)="register()">
-      <div class="name-fields">
-        <label>
-          Prénom
-          <input name="firstName" autocomplete="given-name" required [(ngModel)]="profile.firstName" />
-        </label>
-        <label>
-          Nom
-          <input name="lastName" autocomplete="family-name" required [(ngModel)]="profile.lastName" />
-        </label>
-      </div>
-
-      <label>
-        Date de naissance
-        <input name="birthDate" type="date" autocomplete="bday" required [(ngModel)]="profile.birthDate" />
-      </label>
-
-      <label>
-        Adresse
-        <input name="address" autocomplete="street-address" required [(ngModel)]="profile.address" />
-      </label>
-
-      <label>
-        Adresse e-mail
-        <input name="email" type="email" autocomplete="email" required [(ngModel)]="profile.email" />
-      </label>
-
-      <label>
-        Mot de passe <span class="hint">(8 caractères minimum)</span>
-        <input name="password" type="password" autocomplete="new-password" minlength="8" required [(ngModel)]="profile.password" />
-      </label>
-
-      <button type="submit" [disabled]="pending()">
-        {{ pending() ? 'Création en cours…' : 'Créer mon compte' }}
-      </button>
-    </form>
-
-    @if (message()) {
-      <p class="feedback" [class.error]="isError()" role="status">{{ message() }}</p>
-    }
-  </section>
+<main class="account-page">
+  <router-outlet />
 </main>

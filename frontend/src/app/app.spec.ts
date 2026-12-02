@@ -1,64 +1,76 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
 
-describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+describe('Parcours du compte', () => {
+  const email = 'client@example.com';
+  const password = 'mot-de-passe';
+  let http: HttpTestingController;
+  let router: Router;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
   });
 
-  afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
-  });
+  afterEach(() => http.verify());
 
-  it('affiche le titre du formulaire', async () => {
+  async function ouvrir(path: string) {
     const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl(path);
+    fixture.detectChanges();
+    if (router.url === '/connexion') {
+      http.expectOne({ method: 'GET', url: '/api/auth/session' })
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+    }
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('h1')?.textContent).toContain('Créer un compte');
-  });
+    return { fixture, page, form: page.querySelector('form')! };
+  }
 
-  it('confirme la création puis affiche le refus si le même e-mail est réutilisé', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const page = fixture.nativeElement as HTMLElement;
-    const form = page.querySelector('form')!;
-    const http = TestBed.inject(HttpTestingController);
-    const email = 'client@example.com';
-
-    const fields = {
-      firstName: 'Camille',
-      lastName: 'Dupont',
-      birthDate: '2000-01-01',
-      address: 'Rue du Centre 1',
-      email,
-      password: 'mot-de-passe',
-    };
+  function remplir(form: HTMLFormElement, fields: Record<string, string>) {
     for (const [name, value] of Object.entries(fields)) {
       const input = form.elements.namedItem(name) as HTMLInputElement;
       input.value = value;
       input.dispatchEvent(new Event('input'));
     }
+  }
 
-    const submit = () => {
-      form.dispatchEvent(new Event('submit', { cancelable: true }));
-      const request = http.expectOne({ method: 'POST', url: 'http://localhost:5066/api/auth/register' });
-      expect(request.request.body.email).toBe(email);
-      return request;
-    };
+  function soumettre(form: HTMLFormElement, url: string) {
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    return http.expectOne({ method: 'POST', url });
+  }
 
-    submit().flush({ id: 1, email, role: 'Client' }, { status: 201, statusText: 'Created' });
+  it('confirme la création puis affiche le refus si le même e-mail est réutilisé', async () => {
+    const { fixture, page, form } = await ouvrir('/inscription');
+    remplir(form, {
+      firstName: 'Camille',
+      lastName: 'Dupont',
+      birthDate: '2000-01-01',
+      address: 'Rue du Centre 1',
+      email,
+      password,
+    });
+
+    const creation = soumettre(form, '/api/auth/register');
+    expect(creation.request.body.email).toBe(email);
+    creation.flush({ id: 1, email, role: 'Client' }, { status: 201, statusText: 'Created' });
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Ton compte a bien été créé.');
 
-    const password = form.elements.namedItem('password') as HTMLInputElement;
-    password.value = fields.password;
-    password.dispatchEvent(new Event('input'));
-    submit().flush(
+    remplir(form, { password });
+    soumettre(form, '/api/auth/register').flush(
       { error: 'Cette adresse e-mail est déjà utilisée.' },
       { status: 409, statusText: 'Conflict' },
     );
@@ -66,5 +78,33 @@ describe('App', () => {
     expect(page.querySelector('[role="status"].error')?.textContent).toContain(
       'Cette adresse e-mail est déjà utilisée.',
     );
+  });
+
+  it('refuse un mauvais mot de passe puis ouvre et ferme la session client', async () => {
+    const { fixture, page, form } = await ouvrir('/');
+    expect(router.url).toBe('/connexion');
+    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
+      .toEqual(['/connexion', '/inscription']);
+
+    remplir(form, { email, password: 'incorrect' });
+    soumettre(form, '/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await fixture.whenStable();
+    expect(page.querySelector('[role="status"].error')?.textContent).toContain(
+      'Adresse e-mail ou mot de passe incorrect.',
+    );
+
+    remplir(form, { password });
+    const connexion = soumettre(form, '/api/auth/login');
+    expect(connexion.request.body).toEqual({ email, password });
+    connexion.flush({ firstName: 'Camille' });
+    await fixture.whenStable();
+    expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
+
+    page.querySelector<HTMLButtonElement>('.logout')!.click();
+    http.expectOne({ method: 'POST', url: '/api/auth/logout' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    expect(router.url).toBe('/connexion');
+    expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
   });
 });

@@ -90,6 +90,33 @@ public sealed class AccountService(
         return new RegisterAccountResult(Account: response);
     }
 
+    public async Task<User?> AuthenticateClientAsync(
+        LoginRequest request, CancellationToken cancellationToken)
+    {
+        var email = request.Email?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(email) || email.Length > 255 || string.IsNullOrEmpty(request.Password))
+        {
+            return null;
+        }
+
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(
+            user => user.Role == Role.Client && user.Email != null && user.Email.ToLower() == email
+                && user.PasswordHash != null,
+            cancellationToken);
+
+        return user is not null
+            && passwordHasher.VerifyHashedPassword(user, user.PasswordHash!, request.Password)
+                != PasswordVerificationResult.Failed
+            ? user
+            : null;
+    }
+
+    public Task<User?> GetClientAsync(int id, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().FirstOrDefaultAsync(
+            user => user.Id == id && user.Role == Role.Client && user.Email != null
+                && user.PasswordHash != null,
+            cancellationToken);
+
     private static void AddRequiredAndLengthError(
         IDictionary<string, string[]> errors,
         string field,
