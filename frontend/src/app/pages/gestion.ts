@@ -130,7 +130,7 @@ export class GestionHoraire {
     <h2>{{ id ? 'Modifier le congé' : 'Nouveau congé' }}</h2>
     <form class="carte ligne bas" (ngSubmit)="enregistrer()">
       <label
-        >Libellé <input name="libelle" placeholder="Vacances de Noël" [(ngModel)]="libelle"
+        >Libellé <input name="libelle" placeholder="e.g Vacances de Noël" [(ngModel)]="libelle"
       /></label>
       <label>Du <input name="debut" type="date" [(ngModel)]="debut" /></label>
       <label>Au <input name="fin" type="date" [(ngModel)]="fin" /></label>
@@ -211,7 +211,7 @@ export class Conges {
     @for (u of etudiants(); track u.id) {
       <div class="carte ligne entre">
         <span>
-          <strong>{{ u.prenom }} {{ u.nom }}</strong> <span class="discret">{{ u.mail }}</span>
+          <strong>{{ u.prenom }} {{ u.nom }} </strong> <span class="discret">{{ u.mail }} </span>
           <span class="badge" [class.ok]="u.actif" [class.non]="!u.actif">{{
             u.actif ? 'Actif' : 'Désactivé'
           }}</span>

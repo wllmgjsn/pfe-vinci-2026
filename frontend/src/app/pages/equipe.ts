@@ -372,7 +372,7 @@ export class SeanceDetail {
     @for (c of resultats(); track c.id) {
       <div class="carte ligne entre">
         <span
-          ><strong>{{ c.prenom }} {{ c.nom }}</strong>
+          ><strong>{{ c.prenom }} {{ c.nom }} </strong>
           <span class="discret">{{ c.mail }}</span></span
         >
         <a class="bouton secondaire" [routerLink]="['/equipe/clients', c.id]">Ouvrir la fiche</a>
