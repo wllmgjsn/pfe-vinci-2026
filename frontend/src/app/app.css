@@ -1,0 +1,59 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+  background:
+    linear-gradient(90deg, #005057 40%, rgb(0 80 87 / 0.25)),
+    url('/header-eau.svg') right center / cover no-repeat,
+    #005057;
+}
+
+.marque {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-decoration: none;
+}
+
+.marque span {
+  color: #a8ea08;
+}
+
+.marque small {
+  margin-left: 0.4rem;
+  color: #e0fe08;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+nav a {
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  color: #fff;
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: #043a3f;
+}
+
+nav a.actif {
+  background: #e0fe08;
+  color: #043a3f;
+}
