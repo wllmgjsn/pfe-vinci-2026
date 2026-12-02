@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 60" preserveAspectRatio="xMaxYMid slice">
+  <rect width="1200" height="60" fill="#0a7c86"/>
+  <path d="M0 20Q75 4 150 20T300 20T450 20T600 20T750 20T900 20T1050 20T1200 20V60H0Z" fill="#12929a"/>
+  <path d="M0 34Q75 50 150 34T300 34T450 34T600 34T750 34T900 34T1050 34T1200 34V60H0Z" fill="#0b6e78"/>
+  <path d="M0 48Q75 36 150 48T300 48T450 48T600 48T750 48T900 48T1050 48T1200 48V60H0Z" fill="#075a63"/>
+  <g fill="none" stroke="#08fed5" stroke-opacity=".6" stroke-width="1.5">
+    <path d="M0 20Q75 4 150 20T300 20T450 20T600 20T750 20T900 20T1050 20T1200 20"/>
+    <circle cx="805" cy="38" r="4"/>
+    <circle cx="820" cy="28" r="2.5"/>
+    <circle cx="1170" cy="42" r="5"/>
+  </g>
+</svg>
