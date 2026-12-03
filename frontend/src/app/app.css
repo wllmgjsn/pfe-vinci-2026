@@ -18,9 +18,9 @@ header {
 }
 
 .marque {
-  font: 700 1.35rem Kanit, Poppins, system-ui, sans-serif;
-  letter-spacing: 0.02em;
-  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   text-decoration: none;
 }
 
@@ -29,10 +29,18 @@ header {
 }
 
 .marque small {
-  margin-left: 0.4rem;
-  font-weight: 400;
-  font-size: 0.85rem;
-  color: var(--fluo);
+  color: #e0fe08;
+  font: 400 0.85rem Kanit, Poppins, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.marque img {
+  display: block;
+  width: 9rem;
+  height: 2.5rem;
+  /* Rogne les marges vides du SVG. */
+  object-fit: cover;
+  object-position: center 58%;
 }
 
 nav,
