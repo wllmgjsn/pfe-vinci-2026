@@ -8,13 +8,13 @@ header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  gap: 0.5rem 1.5rem;
   padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
   background:
-    linear-gradient(90deg, #005057 40%, rgb(0 80 87 / 0.25)),
+    linear-gradient(90deg, var(--petrole) 40%, rgb(0 80 87 / 0.25)),
     url('/header-eau.svg') right center / cover no-repeat,
-    #005057;
+    var(--petrole);
+  color: #fff;
 }
 
 .marque {
@@ -25,36 +25,75 @@ header {
 }
 
 .marque span {
-  color: #a8ea08;
+  color: var(--lime);
 }
 
 .marque small {
   margin-left: 0.4rem;
-  color: #e0fe08;
-  font-size: 0.85rem;
   font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--fluo);
 }
 
-nav {
+nav,
+.compte {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
 }
 
-nav a {
-  padding: 0.4rem 0.75rem;
-  border-radius: 999px;
+.compte {
+  margin-left: auto;
+}
+
+nav a,
+.compte a,
+.compte button {
   color: #fff;
   text-decoration: none;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
 }
 
-nav a:hover {
-  background: #043a3f;
+nav a:hover,
+.compte a:hover {
+  background: var(--petrole-fonce);
 }
 
-nav a.actif {
-  background: #e0fe08;
-  color: #043a3f;
+a.actif {
+  background: var(--fluo) !important;
+  color: var(--petrole-fonce) !important;
+}
+
+.pastille {
+  background: var(--lime);
+  color: var(--petrole-fonce);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+main {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 5rem;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--petrole-fonce);
+  color: var(--fluo);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
 }
 
 .compte {
@@ -90,4 +129,9 @@ nav a.actif {
   background: #a82424;
   color: #fff;
   text-align: center;
+}
+
+.toast.erreur {
+  background: var(--danger);
+  color: #fff;
 }

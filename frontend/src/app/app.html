@@ -1,5 +1,8 @@
 <header>
   <a class="marque" routerLink="/">KINE<span>LINE</span> <small>Aqualine</small></a>
+  <nav aria-label="Horaire">
+    <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
+  </nav>
   @if (session(); as user) {
     <nav aria-label="Navigation principale">
       @for (lien of liens(); track lien.url) {
@@ -21,6 +24,6 @@
   <p class="alerte" role="alert">{{ error() }}</p>
 }
 
-<main class="account-page">
+<main>
   <router-outlet />
 </main>
