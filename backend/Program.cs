@@ -13,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<SessionGenerator>();
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
     policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -30,6 +31,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
         };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
     });
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddAuthorization();
@@ -44,11 +50,15 @@ if (app.Environment.IsDevelopment())
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Database.EnsureDeleted(); // fresh database at every startup in Development
         db.Database.Migrate();
     }
 }
 
 await DbSeeder.SeedUsersAsync(app.Services);
+await DbSeeder.SeedSubscriptionPlansAsync(app.Services);
+await DbSeeder.SeedTimeSlotsAsync(app.Services);
+await DbSeeder.SeedSessionsAsync(app.Services);
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
@@ -56,5 +66,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapSessionEndpoints();
+app.MapClientEndpoints();
 
 app.Run();

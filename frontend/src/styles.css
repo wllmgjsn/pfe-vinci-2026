@@ -329,11 +329,6 @@ th {
   font-weight: 700;
 }
 
-.card .logout {
-  margin-top: 18px;
-  padding: 0 16px;
-}
-
 .card button:hover:not(:disabled) {
   background: #0e6970;
 }
