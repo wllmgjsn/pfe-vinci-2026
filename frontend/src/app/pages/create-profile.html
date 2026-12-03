@@ -1,0 +1,40 @@
+<section class="card" aria-labelledby="page-title">
+  <h1 id="page-title">Nouveau client</h1>
+  <p class="intro">Crée le profil d’un client. Le prénom, le nom et l’e-mail sont obligatoires.</p>
+
+  <form #profileForm="ngForm" (ngSubmit)="create()">
+    <div class="name-fields">
+      <label>
+        Prénom
+        <input name="firstName" autocomplete="off" maxlength="50" required [(ngModel)]="profile.firstName" />
+      </label>
+      <label>
+        Nom
+        <input name="lastName" autocomplete="off" maxlength="50" required [(ngModel)]="profile.lastName" />
+      </label>
+    </div>
+
+    <label>
+      Date de naissance
+      <input name="birthDate" type="date" autocomplete="off" [(ngModel)]="profile.birthDate" />
+    </label>
+
+    <label>
+      Adresse
+      <input name="address" autocomplete="off" maxlength="255" [(ngModel)]="profile.address" />
+    </label>
+
+    <label>
+      Adresse e-mail
+      <input name="email" type="email" autocomplete="off" maxlength="255" required [(ngModel)]="profile.email" />
+    </label>
+
+    <button type="submit" [disabled]="profileForm.invalid || pending()">
+      {{ pending() ? 'Création en cours…' : 'Créer le profil' }}
+    </button>
+  </form>
+
+  @if (message()) {
+    <p class="feedback" [class.error]="isError()" role="status">{{ message() }}</p>
+  }
+</section>

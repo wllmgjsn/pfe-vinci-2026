@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 
 export interface RegisterAccountRequest {
   firstName: string;
@@ -31,20 +31,35 @@ export interface RegisterAccountResponse {
 export class AccountApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/auth';
+  private readonly currentSession = signal<AccountSession | null>(null);
+
+  /** Session connue, mise à jour par les appels ci-dessous. */
+  readonly current = this.currentSession.asReadonly();
 
   register(request: RegisterAccountRequest): Observable<RegisterAccountResponse> {
     return this.http.post<RegisterAccountResponse>(`${this.baseUrl}/register`, request);
   }
 
   login(request: LoginRequest): Observable<AccountSession> {
-    return this.http.post<AccountSession>(`${this.baseUrl}/login`, request);
+    return this.http.post<AccountSession>(`${this.baseUrl}/login`, request)
+      .pipe(tap((session) => this.currentSession.set(session)));
   }
 
   session(): Observable<AccountSession> {
-    return this.http.get<AccountSession>(`${this.baseUrl}/session`);
+    return this.http.get<AccountSession>(`${this.baseUrl}/session`).pipe(tap({
+      next: (session) => this.currentSession.set(session),
+      error: (error) => this.forgetIfUnauthorized(error),
+    }));
   }
 
   logout(): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/logout`, {});
+    return this.http.post<void>(`${this.baseUrl}/logout`, {}).pipe(tap({
+      next: () => this.currentSession.set(null),
+      error: (error) => this.forgetIfUnauthorized(error),
+    }));
+  }
+
+  private forgetIfUnauthorized(error: HttpErrorResponse): void {
+    if (error.status === 401) this.currentSession.set(null);
   }
 }

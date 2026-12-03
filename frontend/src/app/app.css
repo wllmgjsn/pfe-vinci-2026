@@ -18,8 +18,7 @@ header {
 }
 
 .marque {
-  font-size: 1.35rem;
-  font-weight: 700;
+  font: 700 1.35rem Kanit, Poppins, system-ui, sans-serif;
   letter-spacing: 0.02em;
   color: #fff;
   text-decoration: none;
@@ -56,4 +55,39 @@ nav a:hover {
 nav a.actif {
   background: #e0fe08;
   color: #043a3f;
+}
+
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-left: auto;
+  color: #fff;
+}
+
+.compte span,
+.deconnexion {
+  padding: 0.35rem 0.7rem;
+}
+
+.deconnexion {
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.deconnexion:hover {
+  background: #043a3f;
+}
+
+.alerte {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: #a82424;
+  color: #fff;
+  text-align: center;
 }
