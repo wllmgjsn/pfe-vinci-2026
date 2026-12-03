@@ -45,12 +45,13 @@ if (app.Environment.IsDevelopment())
     }
 }
 
-await DbSeeder.SeedUsersAsync(app.Services);
+await DbSeeder.SeedAsync(app.Services);
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthEndpoints();
+app.MapSubscriptionPlanEndpoints();
 
 app.Run();
