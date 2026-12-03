@@ -3,24 +3,24 @@
     <img src="KINELINE-logo-vert.svg" alt="Kineline" />
     <small>Aqualine</small>
   </a>
-  <nav aria-label="Horaire">
+  <nav aria-label="Navigation principale">
     <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
-  </nav>
-  @if (session(); as user) {
-    <nav aria-label="Navigation principale">
+    @if (session()) {
       @for (lien of liens(); track lien.url) {
         <a [routerLink]="lien.url" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ lien.texte }}</a>
       }
-    </nav>
+    } @else {
+      <div class="compte">
+        <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
+        <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
+      </div>
+    }
+  </nav>
+  @if (session(); as user) {
     <div class="compte">
       <span>{{ user.firstName }}</span>
       <button type="button" class="deconnexion" (click)="deconnecter()">Se déconnecter</button>
     </div>
-  } @else {
-    <nav aria-label="Compte">
-      <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
-      <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
-    </nav>
   }
 </header>
 @if (error()) {

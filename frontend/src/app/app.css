@@ -51,8 +51,20 @@ nav,
   gap: 0.25rem 0.5rem;
 }
 
+/* Prend la place restante pour que .compte puisse se coller à droite. */
+nav {
+  flex: 1;
+}
+
 .compte {
   margin-left: auto;
+}
+
+/* Téléphone : le menu passe à la ligne, sous le logo. */
+@media (max-width: 600px) {
+  nav {
+    flex-basis: 100%;
+  }
 }
 
 nav a,
