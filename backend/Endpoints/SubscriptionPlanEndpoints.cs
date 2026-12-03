@@ -30,8 +30,9 @@ public static class SubscriptionPlanEndpoints
         var plans = await db.SubscriptionPlans
             .AsNoTracking()
             .Where(plan => plan.ActivityType == ActivityType.Aquabike && plan.IsActive)
-            .OrderBy(plan => plan.SessionCount)
-            .ThenBy(plan => plan.ValidityDuration)
+            .OrderBy(plan => plan.ValidityDuration *
+                (plan.DurationUnit == DurationUnit.Month ? 30 : 7))
+            .ThenBy(plan => plan.SessionCount)
             .Select(plan => new SubscriptionPlanResponse(
                 plan.Id,
                 plan.Name,
