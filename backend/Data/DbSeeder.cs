@@ -44,7 +44,7 @@ public sealed class SeedTimeSlot
 
 public static class DbSeeder
 {
-    public static async Task SeedUsersAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

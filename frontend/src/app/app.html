@@ -4,6 +4,7 @@
     <small>Aqualine</small>
   </a>
   <nav aria-label="Navigation principale">
+    <a routerLink="/formules" routerLinkActive="actif" ariaCurrentWhenActive="page">Formules</a>
     <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
     @if (session()) {
       @for (lien of liens(); track lien.url) {
