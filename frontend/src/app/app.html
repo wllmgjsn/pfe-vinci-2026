@@ -1,5 +1,8 @@
 <header>
-  <a class="marque" routerLink="/">KINE<span>LINE</span> <small>Aqualine</small></a>
+  <a class="marque" routerLink="/">
+    <img src="KINELINE-logo-vert.svg" alt="Kineline" />
+    <small>Aqualine</small>
+  </a>
   @if (session(); as user) {
     <nav aria-label="Navigation principale">
       @for (lien of liens(); track lien.url) {
