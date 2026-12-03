@@ -57,3 +57,42 @@ nav a.actif {
   background: #e0fe08;
   color: #043a3f;
 }
+
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-left: auto;
+  color: #fff;
+}
+
+.account-name,
+.logout {
+  padding: 0.35rem 0.7rem;
+}
+
+.logout {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.logout:hover:not(:disabled) {
+  background: #043a3f;
+}
+
+.logout:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.logout-error {
+  margin: 0.75rem 1rem;
+  color: #a53d32;
+  text-align: center;
+}

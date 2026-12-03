@@ -26,14 +26,17 @@ describe('Parcours du compte', () => {
 
   afterEach(() => http.verify());
 
-  async function ouvrir(path: string) {
+  async function ouvrir(path: string, session?: { firstName: string; role: string }) {
     const fixture = TestBed.createComponent(App);
     await router.navigateByUrl(path);
     fixture.detectChanges();
-    if (router.url === '/connexion') {
-      http.expectOne({ method: 'GET', url: '/api/auth/session' })
-        .flush(null, { status: 401, statusText: 'Unauthorized' });
+    const verification = http.expectOne({ method: 'GET', url: '/api/auth/session' });
+    if (session) {
+      verification.flush(session);
+    } else {
+      verification.flush(null, { status: 401, statusText: 'Unauthorized' });
     }
+    await Promise.resolve();
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     return { fixture, page, form: page.querySelector('form')! };
@@ -51,6 +54,18 @@ describe('Parcours du compte', () => {
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     return http.expectOne({ method: 'POST', url });
   }
+
+  it('permet de passer d’un formulaire à l’autre depuis les liens sous les boutons', async () => {
+    const { fixture, page } = await ouvrir('/connexion');
+
+    page.querySelector<HTMLAnchorElement>('.account-switch a')!.click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/inscription');
+
+    page.querySelector<HTMLAnchorElement>('.account-switch a')!.click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/connexion');
+  });
 
   it('confirme la création puis affiche le refus si le même e-mail est réutilisé', async () => {
     const { fixture, page, form } = await ouvrir('/inscription');
@@ -96,15 +111,25 @@ describe('Parcours du compte', () => {
     remplir(form, { password });
     const connexion = soumettre(form, '/api/auth/login');
     expect(connexion.request.body).toEqual({ email, password });
-    connexion.flush({ firstName: 'Camille' });
+    connexion.flush({ firstName: 'Camille', role: 'Client' });
     await fixture.whenStable();
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
+    expect(page.querySelector('header .account-name')?.textContent).toBe('Camille');
+    expect(page.querySelector('header nav')).toBeNull();
 
-    page.querySelector<HTMLButtonElement>('.logout')!.click();
+    page.querySelector<HTMLButtonElement>('header .logout')!.click();
     http.expectOne({ method: 'POST', url: '/api/auth/logout' })
       .flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+    expect(page.querySelector('header .account-name')).toBeNull();
+    expect(page.querySelectorAll('header nav a')).toHaveLength(2);
+  });
+
+  it('affiche la session existante quand on ouvre directement la page d’inscription', async () => {
+    const { page } = await ouvrir('/inscription', { firstName: 'Camille', role: 'Client' });
+    expect(page.querySelector('header .account-name')?.textContent).toBe('Camille');
+    expect(page.querySelector('header nav')).toBeNull();
   });
 });

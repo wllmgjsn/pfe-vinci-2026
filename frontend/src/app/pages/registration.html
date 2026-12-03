@@ -38,6 +38,9 @@
       {{ pending() ? 'Création en cours…' : 'Créer mon compte' }}
     </button>
   </form>
+  <p class="account-switch">
+    <a routerLink="/connexion">J’ai déjà un compte</a>
+  </p>
 
   @if (message()) {
     <p class="feedback" [class.error]="isError()" role="status">{{ message() }}</p>

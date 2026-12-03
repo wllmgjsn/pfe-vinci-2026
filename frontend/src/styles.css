@@ -96,11 +96,6 @@ body {
   font-weight: 700;
 }
 
-.card .logout {
-  margin-top: 18px;
-  padding: 0 16px;
-}
-
 .card button:hover:not(:disabled) {
   background: #0e6970;
 }
@@ -108,6 +103,16 @@ body {
 .card button:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+.account-switch {
+  margin: 18px 0 0;
+  color: #59727a;
+}
+
+.account-switch a {
+  color: #005057;
+  text-decoration: underline;
 }
 
 .feedback {
