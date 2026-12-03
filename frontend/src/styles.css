@@ -1,20 +1,253 @@
-body {
-  margin: 0;
-  color: #173a45;
-  font-family: Arial, Helvetica, sans-serif;
+:root {
+  --petrole: #005057;
+  --petrole-fonce: #043a3f;
+  --lime: #a8ea08;
+  --fluo: #e0fe08;
+  --fond: #f4f6f4;
+  --bord: #dbe3e0;
+  --texte: #191919;
+  --gris: #5c6665;
+  --danger: #a82424;
+  --titres: Kanit, Poppins, system-ui, sans-serif;
+  color-scheme: light;
 }
 
-.account-page {
+* {
   box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font:
+    400 0.95rem/1.5 Poppins,
+    system-ui,
+    sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--titres);
+  color: var(--petrole);
+  line-height: 1.2;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.9rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 1.75rem 0 0.75rem;
+}
+
+h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+a {
+  color: var(--petrole);
+}
+
+button,
+.bouton {
+  display: inline-block;
+  font:
+    600 0.9rem Poppins,
+    system-ui,
+    sans-serif;
+  border: 2px solid var(--petrole);
+  background: var(--petrole);
+  color: #fff;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+button.accent,
+.bouton.accent {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--petrole-fonce);
+}
+
+button.secondaire,
+.bouton.secondaire {
+  background: transparent;
+  color: var(--petrole);
+}
+
+button.danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+button.lien {
+  background: none;
+  border: 0;
+  font-weight: 400;
+  color: inherit;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
+}
+
+label {
   display: grid;
-  flex: 1;
-  place-items: center;
-  padding: 28px 16px;
-  background: linear-gradient(145deg, #e8f8f7, #f7fbfa 55%, #eaf3f8);
+  gap: 0.2rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+label.case {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+input,
+select {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.5rem;
+  background: #fff;
+  min-width: 0;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--petrole);
+}
+
+.carte {
+  background: #fff;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.etroit {
+  max-width: 26rem;
+  margin-inline: auto;
+}
+
+.formulaire {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ligne.bas {
+  align-items: flex-end;
+}
+
+.entre {
+  justify-content: space-between;
+}
+
+.grille {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+}
+
+.grille .carte {
+  margin: 0;
+}
+
+.discret {
+  color: var(--gris);
+  font-size: 0.85rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #e8e8e8;
+}
+
+.badge.ok {
+  background: var(--lime);
+  color: var(--petrole-fonce);
+}
+
+.badge.attention {
+  background: var(--fluo);
+  color: var(--petrole-fonce);
+}
+
+.badge.non {
+  background: #f6dada;
+  color: var(--danger);
+}
+
+.defilement {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--bord);
+}
+
+th {
+  font-size: 0.8rem;
+  color: var(--gris);
+}
+
+.demo {
+  border: 2px dashed var(--bord);
+  border-radius: 1rem;
+  padding: 0.75rem 1rem;
+  margin-top: 1.5rem;
+}
+
+.prix {
+  font: 700 1.6rem var(--titres);
+  color: var(--petrole);
 }
 
 .account-card {
+  display: block;
   width: min(100%, 560px);
+  margin: 1rem auto;
 }
 
 .card {
@@ -94,11 +327,6 @@ body {
   cursor: pointer;
   font: inherit;
   font-weight: 700;
-}
-
-.card .logout {
-  margin-top: 18px;
-  padding: 0 16px;
 }
 
 .card button:hover:not(:disabled) {

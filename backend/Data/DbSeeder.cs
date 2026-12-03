@@ -1,4 +1,6 @@
+using System.Globalization;
 using backend.Models;
+using backend.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,12 +17,20 @@ public sealed class SeedUser
 
 public sealed class SeedSubscriptionPlan
 {
-    public ActivityType ActivityType { get; set; }
+    public ActivityType ActivityType { get; set; } = ActivityType.Aquabike;
     public string Name { get; set; } = "";
     public decimal Price { get; set; }
     public int SessionCount { get; set; }
     public int ValidityDuration { get; set; }
-    public DurationUnit DurationUnit { get; set; }
+    public DurationUnit DurationUnit { get; set; } = DurationUnit.Week;
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class SeedTimeSlot
+{
+    public ActivityType ActivityType { get; set; }
+    public DayOfWeek DayOfWeek { get; set; }
+    public List<string> StartTimes { get; set; } = [];   // "18:30", "19:30"...
 }
 
 public static class DbSeeder
@@ -64,37 +74,34 @@ public static class DbSeeder
             logger.LogInformation("Utilisateur par défaut créé : {Email} ({Role})", email, seed.Role);
         }
 
-        var seedSubscriptionPlans = configuration.GetSection("Seed:SubscriptionPlans").Get<List<SeedSubscriptionPlan>>() ?? [];
+        await db.SaveChangesAsync(cancellationToken);
+    }
 
-        foreach (var seed in seedSubscriptionPlans)
+    // Plans are seeded only once, when the table is still empty.
+    // After that they are managed by an admin: a price change (2027) deactivates the old plan
+    // and creates a new one, so the seeder must never recreate or overwrite them.
+    public static async Task SeedSubscriptionPlansAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
+
+        if (await db.SubscriptionPlans.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var seedPlans = configuration.GetSection("Seed:SubscriptionPlans").Get<List<SeedSubscriptionPlan>>() ?? [];
+
+        foreach (var seed in seedPlans)
         {
             var name = seed.Name.Trim();
 
-            if (name.Length == 0 || name.Length > 100 || seed.Price < 0 ||
-                seed.SessionCount <= 0 || seed.ValidityDuration < 0)
+            // ValidityDuration 0 = single session, only valid for the booked session's date
+            if (name.Length == 0 || seed.Price < 0 || seed.SessionCount < 1 || seed.ValidityDuration < 0)
             {
-                logger.LogWarning("Formule par défaut ignorée : ses données sont invalides.");
-                continue;
-            }
-
-            var matchingPlans = await db.SubscriptionPlans
-                .Where(plan =>
-                    plan.ActivityType == seed.ActivityType &&
-                    plan.Name == name &&
-                    plan.SessionCount == seed.SessionCount &&
-                    plan.ValidityDuration == seed.ValidityDuration &&
-                    plan.DurationUnit == seed.DurationUnit)
-                .ToListAsync(cancellationToken);
-
-            var matchingPrice = matchingPlans.SingleOrDefault(plan => plan.Price == seed.Price);
-            foreach (var oldPlan in matchingPlans.Where(plan => plan.IsActive && plan.Price != seed.Price))
-            {
-                oldPlan.IsActive = false;
-            }
-
-            if (matchingPrice is not null)
-            {
-                matchingPrice.IsActive = true;
+                logger.LogWarning("Formule par défaut ignorée : nom vide, prix négatif, nombre de séances ou durée de validité invalide ({Name}).", name);
                 continue;
             }
 
@@ -105,12 +112,64 @@ public static class DbSeeder
                 Price = seed.Price,
                 SessionCount = seed.SessionCount,
                 ValidityDuration = seed.ValidityDuration,
-                DurationUnit = seed.DurationUnit
+                DurationUnit = seed.DurationUnit,
+                IsActive = seed.IsActive
             });
 
-            logger.LogInformation("Formule par défaut créée : {ActivityType} - {Name}", seed.ActivityType, name);
+            logger.LogInformation("Formule par défaut créée : {Name} ({ActivityType}, {Price} €)", name, seed.ActivityType, seed.Price);
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    // Time slots are seeded only once, when the table is still empty.
+    // After that the admins manage the schedule.
+    public static async Task SeedTimeSlotsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
+
+        if (await db.TimeSlots.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var seedSlots = configuration.GetSection("Seed:TimeSlots").Get<List<SeedTimeSlot>>() ?? [];
+
+        foreach (var seed in seedSlots)
+        {
+            foreach (var time in seed.StartTimes)
+            {
+                if (!TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var startTime))
+                {
+                    logger.LogWarning("Créneau par défaut ignoré : heure invalide « {Time} » ({ActivityType}, {Day}).", time, seed.ActivityType, seed.DayOfWeek);
+                    continue;
+                }
+
+                db.TimeSlots.Add(new TimeSlot
+                {
+                    ActivityType = seed.ActivityType,
+                    DayOfWeek = seed.DayOfWeek,
+                    StartTime = startTime
+                    // DefaultCoachId stays null until coaches exist
+                });
+            }
+        }
+
+        var count = await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("{Count} créneaux par défaut créés.", count);
+    }
+
+    // Generates the sessions of the next 12 months from the time slots.
+    // Safe to run at every startup: existing sessions are skipped, only missing days are added.
+    public static async Task SeedSessionsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var generator = scope.ServiceProvider.GetRequiredService<SessionGenerator>();
+
+        var today = SessionGenerator.TodayInBrussels();
+        await generator.GenerateAsync(today, today.AddYears(1).AddDays(-1), cancellationToken);
     }
 }

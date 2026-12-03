@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using backend.Contracts.Auth;
+using backend.Contracts.Clients;
 using backend.Data;
 using backend.Models;
 using Microsoft.AspNetCore.Identity;
@@ -27,15 +28,7 @@ public sealed class AccountService(
         AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
         AddRequiredAndLengthError(errors, "address", address, 255, "L’adresse");
 
-        if (string.IsNullOrWhiteSpace(email)
-            || !new EmailAddressAttribute().IsValid(email))
-        {
-            errors["email"] = ["Une adresse e-mail valide est obligatoire."];
-        }
-        else if (email.Length > 255)
-        {
-            errors["email"] = ["L’adresse e-mail ne peut pas dépasser 255 caractères."];
-        }
+        AddEmailError(errors, email);
 
         if (request.BirthDate is null
             || request.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
@@ -90,6 +83,70 @@ public sealed class AccountService(
         return new RegisterAccountResult(Account: response);
     }
 
+    public async Task<CreateClientProfileResult> CreateClientProfileAsync(
+        CreateClientProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var firstName = request.FirstName?.Trim();
+        var lastName = request.LastName?.Trim();
+        var email = request.Email?.Trim().ToLowerInvariant();
+        var address = request.Address?.Trim();
+
+        var errors = new Dictionary<string, string[]>();
+        AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
+        AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
+        AddEmailError(errors, email);
+
+        if (address?.Length > 255)
+        {
+            errors["address"] = ["L’adresse ne peut pas dépasser 255 caractères."];
+        }
+
+        if (request.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            errors["birthDate"] = ["La date de naissance ne peut pas être dans le futur."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new CreateClientProfileResult(Errors: errors);
+        }
+
+        var existing = await FindByEmailAsync(email!, cancellationToken);
+        if (existing is not null)
+        {
+            return ExistingProfile(existing);
+        }
+
+        // No password: the client cannot log in with this profile.
+        var user = new User
+        {
+            Role = Role.Client,
+            FirstName = firstName!,
+            LastName = lastName!,
+            Email = email,
+            BirthDate = request.BirthDate,
+            Address = string.IsNullOrEmpty(address) ? null : address
+        };
+        db.Users.Add(user);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation
+        })
+        {
+            // Created by someone else between the lookup and the insert.
+            db.Entry(user).State = EntityState.Detached;
+            return ExistingProfile((await FindByEmailAsync(email!, cancellationToken))!);
+        }
+
+        return new CreateClientProfileResult(Client: ToProfile(user));
+    }
+
     public async Task<User?> AuthenticateClientAsync(
         LoginRequest request, CancellationToken cancellationToken)
     {
@@ -116,6 +173,32 @@ public sealed class AccountService(
                 user => user.Id == id && user.Email != null
                 && user.PasswordHash != null,
             cancellationToken);
+
+    private Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().FirstOrDefaultAsync(
+            user => user.Email != null && user.Email.ToLower() == email,
+            cancellationToken);
+
+    private static CreateClientProfileResult ExistingProfile(User user) =>
+        user.Role == Role.Client
+            ? new CreateClientProfileResult(Client: ToProfile(user), AlreadyExists: true)
+            : new CreateClientProfileResult(EmailBelongsToStaff: true);
+
+    private static ClientProfileResponse ToProfile(User user) =>
+        new(user.Id, user.FirstName, user.LastName, user.Email!);
+
+    private static void AddEmailError(IDictionary<string, string[]> errors, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)
+            || !new EmailAddressAttribute().IsValid(email))
+        {
+            errors["email"] = ["Une adresse e-mail valide est obligatoire."];
+        }
+        else if (email.Length > 255)
+        {
+            errors["email"] = ["L’adresse e-mail ne peut pas dépasser 255 caractères."];
+        }
+    }
 
     private static void AddRequiredAndLengthError(
         IDictionary<string, string[]> errors,
