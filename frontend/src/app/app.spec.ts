@@ -84,7 +84,7 @@ describe('Parcours du compte', () => {
     const { fixture, page, form } = await ouvrir('/');
     expect(router.url).toBe('/connexion');
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
-      .toEqual(['/connexion', '/inscription']);
+      .toEqual(['/formules', '/connexion', '/inscription']);
 
     remplir(form, { email, password: 'incorrect' });
     soumettre(form, '/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -106,5 +106,40 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('affiche les formules Aquabike sans connexion', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/formules');
+    fixture.detectChanges();
+
+    http.expectNone('/api/auth/session');
+    http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
+      {
+        id: 1,
+        name: '1 séance',
+        sessionCount: 1,
+        validityDuration: 0,
+        durationUnit: 'Week',
+        price: 17,
+      },
+      {
+        id: 2,
+        name: '10 séances - 5 semaines',
+        sessionCount: 10,
+        validityDuration: 5,
+        durationUnit: 'Week',
+        price: 110,
+      },
+    ]);
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
+    expect(page.querySelectorAll('.plan-card')).toHaveLength(2);
+    expect(page.textContent).toContain('Séance unique');
+    expect(page.textContent).toContain('5 semaines');
   });
 });
