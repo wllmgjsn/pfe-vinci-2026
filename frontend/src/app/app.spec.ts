@@ -116,7 +116,7 @@ describe('Parcours du compte', () => {
     const { fixture, page, form } = await ouvrir('/');
     expect(router.url).toBe('/connexion');
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
-      .toEqual(['/connexion', '/inscription']);
+      .toEqual(['/horaire', '/connexion', '/inscription']);
 
     remplir(form, { email, password: 'incorrect' });
     soumettre(form, '/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -133,7 +133,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
-      .toEqual(['/create-client-profile']);
+      .toEqual(['/horaire', '/create-client-profile']);
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
     page.querySelector<HTMLButtonElement>('.deconnexion')!.click();
