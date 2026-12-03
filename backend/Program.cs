@@ -45,6 +45,8 @@ if (app.Environment.IsDevelopment())
     }
 }
 
+await DbSeeder.SeedUsersAsync(app.Services);
+
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseAuthentication();

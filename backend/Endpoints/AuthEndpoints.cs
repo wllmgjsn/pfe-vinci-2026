@@ -35,7 +35,9 @@ public static class AuthEndpoints
         }
 
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture))],
+            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture)),
+                            new Claim(ClaimTypes.Role, user.Role.ToString())],
+
             CookieAuthenticationDefaults.AuthenticationScheme);
         await context.SignInAsync(new ClaimsPrincipal(identity));
         return Session(context, user);
@@ -67,7 +69,7 @@ public static class AuthEndpoints
     private static IResult Session(HttpContext context, User user)
     {
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new SessionResponse(user.FirstName));
+        return Results.Ok(new SessionResponse(user.FirstName, user.Role.ToString()));
     }
 
     private static async Task<IResult> RegisterAccount(

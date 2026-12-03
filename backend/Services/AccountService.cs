@@ -100,7 +100,7 @@ public sealed class AccountService(
         }
 
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(
-            user => user.Role == Role.Client && user.Email != null && user.Email.ToLower() == email
+            user => user.Email != null && user.Email.ToLower() == email
                 && user.PasswordHash != null,
             cancellationToken);
 
@@ -113,7 +113,7 @@ public sealed class AccountService(
 
     public Task<User?> GetClientAsync(int id, CancellationToken cancellationToken) =>
         db.Users.AsNoTracking().FirstOrDefaultAsync(
-            user => user.Id == id && user.Role == Role.Client && user.Email != null
+                user => user.Id == id && user.Email != null
                 && user.PasswordHash != null,
             cancellationToken);
 
