@@ -55,7 +55,7 @@ if (app.Environment.IsDevelopment())
     }
 }
 
-await DbSeeder.SeedUsersAsync(app.Services);
+await DbSeeder.SeedAsync(app.Services);
 await DbSeeder.SeedSubscriptionPlansAsync(app.Services);
 await DbSeeder.SeedTimeSlotsAsync(app.Services);
 await DbSeeder.SeedSessionsAsync(app.Services);
@@ -65,6 +65,7 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthEndpoints();
+app.MapSubscriptionPlanEndpoints();
 app.MapSessionEndpoints();
 app.MapClientEndpoints();
 

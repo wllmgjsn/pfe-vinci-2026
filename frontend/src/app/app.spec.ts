@@ -14,11 +14,7 @@ describe('Parcours du compte', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [
-        provideRouter(routes),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
@@ -31,7 +27,8 @@ describe('Parcours du compte', () => {
     await router.navigateByUrl(path);
     fixture.detectChanges();
     if (router.url === '/connexion') {
-      http.expectOne({ method: 'GET', url: '/api/auth/session' })
+      http
+        .expectOne({ method: 'GET', url: '/api/auth/session' })
         .flush(null, { status: 401, statusText: 'Unauthorized' });
     }
     await fixture.whenStable();
@@ -67,7 +64,9 @@ describe('Parcours du compte', () => {
     expect(creation.request.body.email).toBe(email);
     creation.flush({ id: 1, email, role: 'Client' }, { status: 201, statusText: 'Created' });
     await fixture.whenStable();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Ton compte a bien été créé.');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain(
+      'Ton compte a bien été créé.',
+    );
 
     remplir(form, { password });
     soumettre(form, '/api/auth/register').flush(
@@ -109,14 +108,17 @@ describe('Parcours du compte', () => {
       { status: 201, statusText: 'Created' },
     );
     await fixture.whenStable();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Profil de Camille Dupont créé.');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain(
+      'Profil de Camille Dupont créé.',
+    );
   });
 
   it('refuse un mauvais mot de passe puis ouvre et ferme la session client', async () => {
     const { fixture, page, form } = await ouvrir('/');
     expect(router.url).toBe('/connexion');
-    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
-      .toEqual(['/horaire', '/connexion', '/inscription']);
+    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
+      ['/formules', '/horaire', '/connexion', '/inscription'],
+    );
 
     remplir(form, { email, password: 'incorrect' });
     soumettre(form, '/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -132,15 +134,52 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
-    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
-      .toEqual(['/horaire', '/create-client-profile']);
+    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
+      ['/formules', '/horaire', '/create-client-profile'],
+    );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
     page.querySelector<HTMLButtonElement>('.deconnexion')!.click();
-    http.expectOne({ method: 'POST', url: '/api/auth/logout' })
+    http
+      .expectOne({ method: 'POST', url: '/api/auth/logout' })
       .flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('affiche les formules Aquabike sans connexion', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/formules');
+    fixture.detectChanges();
+
+    http.expectNone('/api/auth/session');
+    http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
+      {
+        id: 1,
+        name: '1 séance',
+        sessionCount: 1,
+        validityDuration: 0,
+        durationUnit: 'Week',
+        price: 17,
+      },
+      {
+        id: 2,
+        name: '10 séances - 5 semaines',
+        sessionCount: 10,
+        validityDuration: 5,
+        durationUnit: 'Week',
+        price: 110,
+      },
+    ]);
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
+    expect(page.querySelectorAll('.plan-card')).toHaveLength(2);
+    expect(page.textContent).toContain('Séance unique');
+    expect(page.textContent).toContain('5 semaines');
   });
 });
