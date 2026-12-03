@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, timeout } from 'rxjs';
-import { AccountApi, AccountSession } from '../core/account-api.service';
+import { AccountApi } from '../core/account-api.service';
 
 @Component({
   imports: [FormsModule],
@@ -16,14 +16,14 @@ export class Login implements OnInit {
   protected password = '';
   protected readonly checkingSession = signal(true);
   protected readonly pending = signal(false);
-  protected readonly session = signal<AccountSession | null>(null);
+  protected readonly session = this.accountApi.current;
   protected readonly error = signal('');
 
   async ngOnInit(): Promise<void> {
     try {
-      this.session.set(await firstValueFrom(this.accountApi.session().pipe(timeout(5000))));
+      await firstValueFrom(this.accountApi.session().pipe(timeout(5000)));
     } catch {
-      this.session.set(null);
+      // Pas de session : le formulaire reste affiché.
     } finally {
       this.checkingSession.set(false);
     }
@@ -35,11 +35,10 @@ export class Login implements OnInit {
     this.pending.set(true);
     this.error.set('');
     try {
-      const session = await firstValueFrom(this.accountApi.login({
+      await firstValueFrom(this.accountApi.login({
         email: this.email,
         password: this.password,
       }));
-      this.session.set(session);
       this.password = '';
     } catch (error) {
       this.error.set(
@@ -47,25 +46,6 @@ export class Login implements OnInit {
           ? 'Adresse e-mail ou mot de passe incorrect.'
           : 'La connexion a échoué. Réessaie dans un instant.',
       );
-    } finally {
-      this.pending.set(false);
-    }
-  }
-
-  async logout(): Promise<void> {
-    if (this.pending()) return;
-
-    this.pending.set(true);
-    this.error.set('');
-    try {
-      await firstValueFrom(this.accountApi.logout());
-      this.session.set(null);
-    } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 401) {
-        this.session.set(null);
-      } else {
-        this.error.set('La déconnexion a échoué. Réessaie dans un instant.');
-      }
     } finally {
       this.pending.set(false);
     }

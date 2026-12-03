@@ -1,10 +1,25 @@
 <header>
   <a class="marque" routerLink="/">KINE<span>LINE</span> <small>Aqualine</small></a>
-  <nav aria-label="Compte">
-    <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
-    <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
-  </nav>
+  @if (session(); as user) {
+    <nav aria-label="Navigation principale">
+      @for (lien of liens(); track lien.url) {
+        <a [routerLink]="lien.url" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ lien.texte }}</a>
+      }
+    </nav>
+    <div class="compte">
+      <span>{{ user.firstName }}</span>
+      <button type="button" class="deconnexion" (click)="deconnecter()">Se déconnecter</button>
+    </div>
+  } @else {
+    <nav aria-label="Compte">
+      <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
+      <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
+    </nav>
+  }
 </header>
+@if (error()) {
+  <p class="alerte" role="alert">{{ error() }}</p>
+}
 
 <main class="account-page">
   <router-outlet />

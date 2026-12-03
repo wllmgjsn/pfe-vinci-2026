@@ -2,9 +2,6 @@
   @if (session(); as account) {
     <h1 id="login-title">Bienvenue, {{ account.firstName }}</h1>
     <p class="feedback" role="status">Tu es connecté.</p>
-    <button class="logout" type="button" [disabled]="pending()" (click)="logout()">
-      Se déconnecter
-    </button>
   } @else {
     <h1 id="login-title">Se connecter</h1>
     <form #loginForm="ngForm" (ngSubmit)="login()">

@@ -1,4 +1,5 @@
 using backend.Contracts.Auth;
+using backend.Contracts.Clients;
 using backend.Models;
 
 namespace backend.Services;
@@ -10,5 +11,9 @@ public interface IAccountService
 
     Task<RegisterAccountResult> RegisterAsync(
         RegisterAccountRequest request,
+        CancellationToken cancellationToken);
+
+    Task<CreateClientProfileResult> CreateClientProfileAsync(
+        CreateClientProfileRequest request,
         CancellationToken cancellationToken);
 }
