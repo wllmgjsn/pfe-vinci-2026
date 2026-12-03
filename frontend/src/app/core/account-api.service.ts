@@ -18,6 +18,7 @@ export interface LoginRequest {
 
 export interface AccountSession {
   firstName: string;
+  role: string;
 }
 
 export interface RegisterAccountResponse {
