@@ -18,8 +18,7 @@ header {
 }
 
 .marque {
-  font-size: 1.35rem;
-  font-weight: 700;
+  font: 700 1.35rem Kanit, Poppins, system-ui, sans-serif;
   letter-spacing: 0.02em;
   color: #fff;
   text-decoration: none;
