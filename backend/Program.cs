@@ -57,6 +57,7 @@ if (app.Environment.IsDevelopment())
 
 await DbSeeder.SeedUsersAsync(app.Services);
 await DbSeeder.SeedSubscriptionPlansAsync(app.Services);
+await DbSeeder.SeedSubscriptionsAsync(app.Services);
 await DbSeeder.SeedTimeSlotsAsync(app.Services);
 await DbSeeder.SeedSessionsAsync(app.Services);
 
