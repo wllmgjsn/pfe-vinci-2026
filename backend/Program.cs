@@ -2,6 +2,7 @@ using backend.Data;
 using backend.Endpoints;
 using backend.Models;
 using backend.Services;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
@@ -30,9 +31,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             return Task.CompletedTask;
         };
     });
+builder.Services.AddScoped<SessionService>();
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
-
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -50,5 +53,6 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthEndpoints();
+app.MapSessionEndpoints();
 
 app.Run();

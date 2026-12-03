@@ -1,11 +1,14 @@
 <header>
   <a class="marque" routerLink="/">KINE<span>LINE</span> <small>Aqualine</small></a>
-  <nav aria-label="Compte">
+  <nav aria-label="Navigation principale">
+    <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
+  </nav>
+  <div class="compte">
     <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
     <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
-  </nav>
+  </div>
 </header>
 
-<main class="account-page">
+<main>
   <router-outlet />
 </main>

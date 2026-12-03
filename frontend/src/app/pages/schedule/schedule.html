@@ -1,0 +1,53 @@
+<h1>Horaire {{ activity() }}</h1>
+
+<div class="ligne">
+  @for (a of activities; track a) {
+    <button
+      type="button"
+      [class.accent]="a === activity()"
+      [class.secondaire]="a !== activity()"
+      [attr.aria-pressed]="a === activity()"
+      (click)="activity.set(a)"
+    >
+      {{ a }}
+    </button>
+  }
+</div>
+<p class="discret">Séances de 45 minutes.</p>
+
+<div class="ligne entre">
+  <button type="button" class="secondaire" [disabled]="week() === 0" (click)="changeWeek(-1)">
+    ← Précédente
+  </button>
+  <strong>Semaine du {{ weekStart() | date: 'd MMMM' }}</strong>
+  <button type="button" class="secondaire" (click)="changeWeek(1)">Suivante →</button>
+</div>
+
+@if (loading()) {
+  <p class="discret">Chargement…</p>
+} @else if (error()) {
+  <p class="badge non">{{ error() }}</p>
+} @else {
+  @for (day of days(); track day.date.getTime()) {
+    <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
+    @for (s of day.sessions; track s.id) {
+      <div class="carte ligne entre">
+        <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
+        @if (s.status === 'Cancelled') {
+          <span class="ligne">
+            <span class="badge non">Annulée</span>
+            @if (s.cancellationReason) {
+              <span class="discret">{{ s.cancellationReason }}</span>
+            }
+          </span>
+        } @else if (s.remainingPlaces === 0) {
+          <span class="badge non">Complète</span>
+        } @else {
+          <span class="badge ok">{{ s.remainingPlaces }} / {{ s.maxParticipants }} places</span>
+        }
+      </div>
+    }
+  } @empty {
+    <p>Aucune séance cette semaine.</p>
+  }
+}
