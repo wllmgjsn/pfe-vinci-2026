@@ -36,6 +36,17 @@ public class SessionService
             .ToListAsync(cancellationToken);
 
         var now = DateTime.UtcNow;
+
+        // A waiting pack may have to start before the schedule says what can be booked.
+        if (clientId is int waitingClientId)
+        {
+            foreach (var activityType in Enum.GetValues<ActivityType>())
+            {
+                await SubscriptionQueue.PromoteNextAsync(
+                    _db, waitingClientId, activityType, SessionGenerator.DateInBrussels(now), cancellationToken);
+            }
+        }
+
         var subscriptions = clientId is int id
             ? await BookingService.ActiveSubscriptions(_db, id, SessionGenerator.DateInBrussels(now))
                 .AsNoTracking().ToListAsync(cancellationToken)
