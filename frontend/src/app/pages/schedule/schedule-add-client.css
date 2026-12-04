@@ -17,6 +17,8 @@
 }
 
 .add-client-button,
+.cancel-session-button,
+.cancel-session-confirm-button,
 .client-add-actions button {
   min-height: 2.25rem;
   padding: 0.4rem 0.75rem;
@@ -35,6 +37,43 @@
 
 .add-client-button:hover:not(:disabled) {
   background: var(--petrole-fonce);
+}
+
+.cancel-session-button {
+  border-color: #b94a48;
+  background: #fff;
+  color: #912d33;
+}
+
+.cancel-session-button:hover:not(:disabled) {
+  background: #fff1f1;
+}
+
+.cancel-session-confirm-button {
+  border: 1px solid #b94a48;
+  border-radius: 0.5rem;
+  background: #b94a48;
+  color: #fff;
+  font-size: 0.82rem;
+}
+
+.cancel-session-confirm-button:hover:not(:disabled) {
+  border-color: #963b39;
+  background: #963b39;
+}
+
+.cancel-session-confirm-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.cancellation-panel > p {
+  margin: 0;
+}
+
+.cancellation-panel textarea {
+  width: 100%;
+  resize: vertical;
 }
 
 .add-client-icon {
