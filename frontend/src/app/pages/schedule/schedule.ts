@@ -19,6 +19,7 @@ import {
   Activity,
   BookingBlockReason,
   ClientSearchResult,
+  AttendanceStatus,
   ScheduleApi,
   ScheduleSession,
   SessionParticipant,
@@ -35,6 +36,12 @@ const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
   Upcoming: 'À venir',
   Active: 'Actif',
   Expired: 'Expiré',
+};
+
+const ATTENDANCE_STATUS_LABELS: Readonly<Record<string, string>> = {
+  Confirmed: 'Non renseignée',
+  Present: 'Présent',
+  Absent: 'Absent',
 };
 
 function startOfWeek(date: Date): Date {
@@ -55,6 +62,21 @@ function isSameDay(a: Date, b: Date): boolean {
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
   );
+}
+
+const SESSION_DATE_FORMATTER = new Intl.DateTimeFormat('fr-CA', {
+  timeZone: 'Europe/Brussels',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function dateInSessionTimeZone(value: Date): number {
+  const parts = SESSION_DATE_FORMATTER.formatToParts(value);
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const day = Number(parts.find((part) => part.type === 'day')?.value);
+  return year * 10_000 + month * 100 + day;
 }
 
 /** UC03 : consulter l'horaire et les places restantes. */
@@ -167,6 +189,8 @@ export class Schedule implements OnInit {
         if (clients !== null) this.clientSearchResults.set(clients);
       });
   }
+  protected readonly attendanceUpdating = signal(false);
+  protected readonly attendanceError = signal('');
 
   protected readonly weekStart = computed(() => addDays(startOfWeek(new Date()), this.week() * 7));
 
@@ -469,6 +493,49 @@ export class Schedule implements OnInit {
     }
   }
 
+  protected async updateAttendance(
+    participant: SessionParticipant,
+    status: AttendanceStatus,
+  ): Promise<void> {
+    const session = this.selectedSession();
+    if (!session || !this.canUpdateAttendance() || this.attendanceUpdating()) return;
+
+    this.attendanceError.set('');
+    this.attendanceUpdating.set(true);
+
+    try {
+      await firstValueFrom(
+        this.scheduleApi.updateAttendance(session.id, participant.clientId, status),
+      );
+      if (this.selectedSession()?.id === session.id) {
+        this.participants.update((participants) =>
+          participants.map((current) =>
+            current.clientId === participant.clientId ? { ...current, status } : current,
+          ),
+        );
+      }
+    } catch (error) {
+      if (this.selectedSession()?.id === session.id) {
+        const body = error instanceof HttpErrorResponse ? error.error : null;
+        this.attendanceError.set(
+          body?.code === 'attendance_not_allowed_for_future_session'
+            ? 'Les présences ne peuvent être enregistrées que le jour de la séance ou après.'
+            : 'Le statut de présence n’a pas pu être enregistré. Réessaie.',
+        );
+      }
+    } finally {
+      this.attendanceUpdating.set(false);
+    }
+  }
+
+  protected canUpdateAttendance(): boolean {
+    const session = this.selectedSession();
+    return (
+      session !== null &&
+      dateInSessionTimeZone(new Date(session.startsAt)) <= dateInSessionTimeZone(new Date())
+    );
+  }
+
   protected closeParticipants(): void {
     const dialog = this.participantsDialog()?.nativeElement;
     if (dialog?.open) dialog.close();
@@ -495,6 +562,10 @@ export class Schedule implements OnInit {
 
   protected subscriptionStatusLabel(status: string): string {
     return SUBSCRIPTION_STATUS_LABELS[status] ?? status;
+  }
+
+  protected attendanceStatusLabel(status: string): string {
+    return ATTENDANCE_STATUS_LABELS[status] ?? status;
   }
 
   private async loadParticipants(session: ScheduleSession): Promise<void> {
@@ -702,5 +773,6 @@ export class Schedule implements OnInit {
     this.cancellationLoading.set(false);
     this.cancellationError.set('');
     this.cancellationNotice.set('');
+    this.attendanceError.set('');
   }
 }

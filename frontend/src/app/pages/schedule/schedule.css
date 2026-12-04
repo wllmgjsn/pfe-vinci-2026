@@ -227,6 +227,40 @@ h2::first-letter {
   font-weight: 500;
 }
 
+.attendance-status {
+  margin-bottom: 0.4rem;
+}
+
+.attendance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.attendance-button {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.attendance-update-error {
+  margin: 0.75rem 0 0;
+  color: var(--danger);
+}
+
+.participant-error,
+.empty-participants {
+  padding: 0.85rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+  background: var(--fond);
+  text-align: center;
+}
+
+.participant-error p {
+  margin: 0 0 0.75rem;
+  color: var(--danger);
+}
+
 @media (max-width: 520px) {
   .participants-dialog {
     width: calc(100vw - 1rem);

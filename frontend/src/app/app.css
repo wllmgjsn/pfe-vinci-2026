@@ -130,6 +130,54 @@ main {
   padding: 0.35rem 0.7rem;
 }
 
+/* Prénom qui laisse place en fondu au bouton « Mon profil ». */
+.compte a.profil {
+  position: relative;
+  display: inline-grid;
+  padding: 0;
+  overflow: hidden;
+  transition: background-color 0.3s ease;
+}
+
+.compte .profil > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+
+.profil-survol {
+  color: var(--petrole-fonce);
+  font-weight: 600;
+  opacity: 0;
+}
+
+.compte a.profil:hover,
+.compte a.profil:focus-visible {
+  background: var(--lime);
+}
+
+.profil:hover .profil-nom,
+.profil:focus-visible .profil-nom {
+  opacity: 0;
+}
+
+.profil:hover .profil-survol,
+.profil:focus-visible .profil-survol {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compte a.profil,
+  .compte .profil > span {
+    transition: none;
+  }
+}
+
 .deconnexion {
   border: 0;
   border-radius: 999px;

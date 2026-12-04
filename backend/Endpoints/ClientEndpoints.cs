@@ -19,6 +19,16 @@ public static class ClientEndpoints
             .WithName("CreateClientProfile")
             .WithTags("Clients");
 
+        endpoints.MapGet("/api/clients/{id:int}", GetClient)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("GetClient")
+            .WithTags("Clients");
+
+        endpoints.MapPut("/api/clients/{id:int}", UpdateClient)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("UpdateClient")
+            .WithTags("Clients");
+
         return endpoints;
     }
 
@@ -29,6 +39,35 @@ public static class ClientEndpoints
     {
         var clients = await accountService.SearchClientsAsync(query, cancellationToken);
         return Results.Ok(clients);
+    }
+
+    private static async Task<IResult> GetClient(
+        int id,
+        IAccountService accountService,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var client = await accountService.GetClientDetailsAsync(id, cancellationToken);
+        context.Response.Headers.CacheControl = "no-store";
+        return client is null ? Results.NotFound() : Results.Ok(client);
+    }
+
+    private static async Task<IResult> UpdateClient(
+        int id,
+        UpdateClientRequest request,
+        IAccountService accountService,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var result = await accountService.UpdateClientAsync(id, request, cancellationToken);
+
+        if (result.Errors is not null)
+        {
+            return Results.ValidationProblem(result.Errors);
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+        return result.Client is null ? Results.NotFound() : Results.Ok(result.Client);
     }
 
     private static async Task<IResult> CreateClientProfile(
