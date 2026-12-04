@@ -12,7 +12,7 @@ import {
   selector: 'app-my-subscriptions',
   imports: [DatePipe],
   templateUrl: './my-subscriptions.html',
-  styles: [':host { display: block; margin: 1.5rem 0 2.5rem; }'],
+  styleUrl: './my-subscriptions.css',
 })
 export class MySubscriptions implements OnInit {
   private readonly subscriptionApi = inject(SubscriptionApi);

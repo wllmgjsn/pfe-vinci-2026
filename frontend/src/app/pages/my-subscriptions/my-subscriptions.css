@@ -1,0 +1,55 @@
+:host {
+  display: block;
+  margin: 1.5rem 0 2.5rem;
+}
+
+.carte .ligne {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.badge {
+  flex: none;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* Le nombre de séances restantes est l'information qu'on cherche en premier. */
+.restantes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.restantes .prix {
+  font-size: 2.4rem;
+}
+
+dl {
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--bord);
+}
+
+dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+dt {
+  color: var(--gris);
+}
+
+dd {
+  margin: 0;
+  font-weight: 600;
+}
