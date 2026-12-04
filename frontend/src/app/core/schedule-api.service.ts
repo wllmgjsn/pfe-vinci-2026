@@ -16,6 +16,16 @@ export interface ScheduleSession {
   cancellationReason: string | null;
 }
 
+/** Participant renvoyé par GET /api/sessions/{id}/participants. */
+export interface SessionParticipant {
+  clientId: number;
+  firstName: string;
+  lastName: string;
+  status: string;
+  subscriptionPlanName: string;
+  subscriptionStatus: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ScheduleApi {
   private readonly http = inject(HttpClient);
@@ -23,5 +33,9 @@ export class ScheduleApi {
 
   getSchedule(): Observable<ScheduleSession[]> {
     return this.http.get<ScheduleSession[]>(this.baseUrl);
+  }
+
+  getParticipants(sessionId: number): Observable<SessionParticipant[]> {
+    return this.http.get<SessionParticipant[]>(`${this.baseUrl}/${sessionId}/participants`);
   }
 }
