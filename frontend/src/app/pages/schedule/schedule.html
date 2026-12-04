@@ -106,7 +106,19 @@
       @if (participantsLoading()) {
         <p class="discret" role="status">Chargement des participants…</p>
       } @else if (participantsError()) {
-        <div class="participant-error" role="alert">
+        <div class="feedback feedback-error" role="alert">
+          <svg
+            class="feedback-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7.5" />
+            <path d="M10 6v5M10 14h.01" stroke-linecap="round" />
+          </svg>
           <p>{{ participantsError() }}</p>
           <button type="button" class="secondaire" (click)="retryParticipants()">Réessayer</button>
         </div>
@@ -130,8 +142,221 @@
           </div>
         </div>
 
+        <div class="participant-list-header">
+          <h3>Liste des participants</h3>
+          @if (canAddClientToSession() && !addClientMode()) {
+            <button type="button" class="add-client-button" (click)="openAddClient()">
+              <svg
+                class="add-client-icon"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M10 4v12M4 10h12" />
+              </svg>
+              Ajouter un client
+            </button>
+          }
+        </div>
+
+        @if (additionNotice()) {
+          <p class="badge ok" role="status">{{ additionNotice() }}</p>
+        }
+
+        @if (addClientMode()) {
+          <section class="add-client-panel" aria-label="Ajouter un client à la séance">
+            <h3>Ajouter un client</h3>
+            <div class="client-search-row">
+              <label class="client-search-field" for="client-search">
+                Nom ou prénom
+                <span class="client-search-input-wrap">
+                  <input
+                    id="client-search"
+                    type="search"
+                    autocomplete="off"
+                    [value]="clientSearchQuery()"
+                    (input)="updateClientSearchQuery($event)"
+                  />
+                  <svg
+                    class="client-search-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path d="m16 16 4 4" />
+                  </svg>
+                </span>
+              </label>
+            </div>
+            @if (clientSearchLoading()) {
+              <p class="discret" role="status">Recherche des clients…</p>
+            }
+            @if (clientSearchError()) {
+              <div class="feedback feedback-error" role="alert">
+                <svg
+                  class="feedback-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  aria-hidden="true"
+                >
+                  <circle cx="10" cy="10" r="7.5" />
+                  <path d="M10 6v5M10 14h.01" stroke-linecap="round" />
+                </svg>
+                <p>{{ clientSearchError() }}</p>
+              </div>
+            }
+            @if (clientSearchResults().length > 0) {
+              <ul class="client-search-results" aria-label="Résultats de recherche">
+                @for (client of clientSearchResults(); track client.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="client-search-result"
+                      [class.selected]="selectedClient()?.id === client.id"
+                      [attr.aria-pressed]="selectedClient()?.id === client.id"
+                      (click)="selectClient(client)"
+                    >
+                      <svg
+                        class="client-result-icon"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="8" r="3.5" />
+                        <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+                      </svg>
+                      <span>{{ client.firstName }} {{ client.lastName }}</span>
+                      @if (selectedClient()?.id === client.id) {
+                        <svg
+                          class="client-result-check"
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="m4 10 4 4 8-8" />
+                        </svg>
+                      }
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else if (
+              clientSearchCompleted() &&
+              clientSearchQuery().trim() &&
+              !clientSearchError()
+            ) {
+              <p class="discret">Aucun client trouvé.</p>
+            }
+            @if (clientAdditionWarnings().length > 0) {
+              <div class="feedback feedback-warning" role="alert">
+                <svg
+                  class="feedback-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10 2.5 18 17H2L10 2.5Z" />
+                  <path d="M10 7v4M10 14h.01" stroke-linecap="round" />
+                </svg>
+                <div class="feedback-copy">
+                  <p>Confirmation requise :</p>
+                  <ul>
+                    @for (warning of clientAdditionWarnings(); track warning) {
+                      <li>{{ warning }}</li>
+                    }
+                  </ul>
+                </div>
+              </div>
+            }
+            @if (clientAdditionError()) {
+              <div class="feedback feedback-error" role="alert">
+                <svg
+                  class="feedback-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  aria-hidden="true"
+                >
+                  <circle cx="10" cy="10" r="7.5" />
+                  <path d="M10 6v5M10 14h.01" stroke-linecap="round" />
+                </svg>
+                <p>{{ clientAdditionError() }}</p>
+              </div>
+            }
+            <div class="client-add-actions">
+              <button type="button" class="secondaire" (click)="cancelAddClient()">Annuler</button>
+              @if (confirmationPending()) {
+                <button
+                  type="button"
+                  class="accent"
+                  [disabled]="clientAdditionLoading() || !!clientAdditionError()"
+                  (click)="addSelectedClient(true)"
+                >
+                  {{ clientAdditionLoading() ? 'Ajout…' : 'Confirmer malgré l’avertissement' }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="accent"
+                  [disabled]="
+                    !selectedClient() || clientAdditionLoading() || !!clientAdditionError()
+                  "
+                  (click)="addSelectedClient()"
+                >
+                  {{ clientAdditionLoading() ? 'Ajout…' : 'Confirmer l’ajout' }}
+                </button>
+              }
+            </div>
+          </section>
+        }
+
         @if (participants().length === 0) {
-          <p class="empty-participants">Aucun participant inscrit à cette séance.</p>
+          <div class="empty-participants">
+            <svg
+              class="empty-participants-icon"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 40 40"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="15" cy="13" r="6" />
+              <path d="M3.5 34v-3a11.5 11.5 0 0 1 23 0v3" />
+              <path d="M27 8a6 6 0 0 1 0 11.5M31 24a9 9 0 0 1 5.5 8.3V34" />
+            </svg>
+            <p>Aucun participant inscrit à cette séance.</p>
+          </div>
         } @else {
           <div class="participant-table-wrap">
             <table
