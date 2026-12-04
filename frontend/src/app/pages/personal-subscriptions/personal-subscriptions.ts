@@ -9,12 +9,12 @@ import {
 
 /** UC27 : consulter ses abonnements en cours. */
 @Component({
-  selector: 'app-my-subscriptions',
+  selector: 'app-personal-subscriptions',
   imports: [DatePipe],
-  templateUrl: './my-subscriptions.html',
-  styleUrl: './my-subscriptions.css',
+  templateUrl: './personal-subscriptions.html',
+  styleUrl: './personal-subscriptions.css',
 })
-export class MySubscriptions implements OnInit {
+export class PersonalSubscriptions implements OnInit {
   private readonly subscriptionApi = inject(SubscriptionApi);
 
   protected readonly subscriptions = signal<Subscription[]>([]);

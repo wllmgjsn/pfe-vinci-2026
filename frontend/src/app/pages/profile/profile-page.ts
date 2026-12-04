@@ -12,7 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AccountApi, AccountProfile } from '../../core/account-api.service';
-import { MySubscriptions } from '../my-subscriptions/my-subscription';
+import { PersonalSubscriptions } from '../personal-subscriptions/personal-subscriptions';
 
 type EditableField = 'firstName' | 'lastName' | 'birthDate' | 'phoneNumber' | 'address';
 type Draft = Record<EditableField, string> & Record<string, string>;
@@ -40,7 +40,7 @@ const FIELDS: Field[] = [
 
 /** UC35 : consultation et (bientôt) modification du profil de l'utilisateur connecté. */
 @Component({
-  imports: [DatePipe, FormsModule, MySubscriptions],
+  imports: [DatePipe, FormsModule, PersonalSubscriptions],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.css',
   host: { class: 'account-card' },
