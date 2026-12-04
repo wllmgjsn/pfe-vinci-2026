@@ -31,7 +31,10 @@
   @for (day of days(); track day.date.getTime()) {
     <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
     @for (s of day.sessions; track s.id) {
-      <div class="carte session-card">
+      <div
+        class="carte session-card"
+        [class.reservation-inactive]="isClient() && (s.isBooked || !!s.bookingBlockReason)"
+      >
         <div class="session-card-header">
           <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
           @if (s.status === 'Cancelled') {
@@ -46,6 +49,29 @@
         </div>
         @if (s.status === 'Cancelled' && s.cancellationReason) {
           <p class="discret cancellation-reason">{{ s.cancellationReason }}</p>
+        }
+        @if (isClient() && s.status === 'Scheduled' && (s.isBooked || scheduleRemainingPlaces(s) > 0)) {
+          <div class="session-card-actions">
+            @if (s.isBooked) {
+              <span class="reservation-label">Déjà réservée</span>
+            } @else {
+              <button type="button"
+                      [disabled]="bookingId() !== null || !!s.bookingBlockReason"
+                      (click)="book(s.id)">
+                {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
+              </button>
+              @if (s.bookingBlockReason; as reason) {
+                <span class="discret">{{ bookingBlockLabels[reason] }}</span>
+              }
+            }
+          </div>
+        }
+        @if (bookingFeedback(); as feedback) {
+          @if (feedback.sessionId === s.id) {
+            <p class="badge" [class.non]="feedback.error" [class.ok]="!feedback.error" role="status">
+              {{ feedback.text }}
+            </p>
+          }
         }
         @if (canViewParticipants() || canCancelSession(s)) {
           <div class="session-card-actions">

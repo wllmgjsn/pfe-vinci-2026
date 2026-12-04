@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -16,6 +17,7 @@ import { AccountApi } from '../../core/account-api.service';
 import { STAFF_ROLES } from '../../core/staff.guard';
 import {
   Activity,
+  BookingBlockReason,
   ClientSearchResult,
   AttendanceStatus,
   ScheduleApi,
@@ -101,6 +103,18 @@ export class Schedule implements OnInit {
     const dialog = this.cancellationDialog()?.nativeElement;
     if (dialog && !dialog.open) dialog.showModal();
   });
+
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly isClient = computed(() => this.accountApi.current()?.role === 'Client');
+  protected readonly bookingId = signal<number | null>(null);
+  protected readonly bookingBlockLabels: Record<BookingBlockReason, string> = {
+    DeadlinePassed: 'Délai de réservation dépassé',
+    NoActiveSubscription: 'Aucun abonnement actif pour cette activité',
+    OutsideValidity: 'Séance hors de la période de validité',
+    NoCredits: 'Plus de séance sur ton abonnement',
+  };
+  protected readonly bookingFeedback = signal<{ sessionId: number; text: string; error: boolean } | null>(null);
 
   protected readonly sessions = signal<ScheduleSession[]>([]);
   protected readonly loading = signal(true);
@@ -194,12 +208,64 @@ export class Schedule implements OnInit {
   );
 
   async ngOnInit(): Promise<void> {
+    if (!this.accountApi.current()) {
+      // The public schedule remains available while the cookie session is checked.
+      this.accountApi.session().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        error: () => undefined,
+      });
+    }
+
     try {
       this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
     } catch {
       this.error.set("Impossible de charger l'horaire. Réessayez dans un instant.");
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected async book(sessionId: number): Promise<void> {
+    if (this.bookingId() !== null) return;
+
+    this.bookingId.set(sessionId);
+    this.bookingFeedback.set(null);
+    try {
+      const booking = await firstValueFrom(this.scheduleApi.book(sessionId));
+      this.sessions.update((sessions) => sessions.map((session) =>
+        session.id === booking.sessionId
+          ? { ...session, remainingPlaces: booking.remainingPlaces, isBooked: true }
+          : session,
+      ));
+      const credits = booking.remainingCredits;
+      this.bookingFeedback.set({
+        sessionId,
+        text: `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
+        error: false,
+      });
+      await this.refreshAfterBooking();
+    } catch (error) {
+      this.bookingFeedback.set({
+        sessionId,
+        text: error instanceof HttpErrorResponse && error.status === 401
+          ? 'Reconnecte-toi pour réserver une séance.'
+          : error instanceof HttpErrorResponse && typeof error.error?.error === 'string'
+            ? error.error.error
+            : 'Impossible de réserver la séance. Réessaie dans un instant.',
+        error: true,
+      });
+    } finally {
+      this.bookingId.set(null);
+    }
+  }
+
+  private async refreshAfterBooking(): Promise<void> {
+    try {
+      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+    } catch {
+      this.bookingFeedback.update((feedback) => feedback && ({
+        ...feedback,
+        text: `${feedback.text} Recharge l’horaire pour actualiser les autres séances.`,
+      }));
     }
   }
 

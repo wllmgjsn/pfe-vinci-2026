@@ -182,4 +182,69 @@ describe('Parcours du compte', () => {
     expect(page.textContent).toContain('Séance unique');
     expect(page.textContent).toContain('5 semaines');
   });
+
+  it('grise une réservation confirmée et les séances sans crédit, même en rouvrant l’horaire', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/horaire');
+    fixture.detectChanges();
+
+    const startsAt = new Date();
+    startsAt.setHours(23, 59, 0, 0);
+    const session = {
+      activityType: 'Aquabike',
+      startsAt: startsAt.toISOString(),
+      maxParticipants: 16,
+      remainingPlaces: 16,
+      status: 'Scheduled',
+      cancellationReason: null,
+      isBooked: false,
+      bookingBlockReason: null,
+    };
+    const updatedSchedule = [
+      { ...session, id: 1, remainingPlaces: 15, isBooked: true },
+      { ...session, id: 2, bookingBlockReason: 'NoCredits' },
+    ];
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    http.expectOne('/api/sessions').flush([{ id: 1, ...session }, { id: 2, ...session }]);
+
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const buttons = page.querySelectorAll<HTMLButtonElement>('.carte button');
+    expect(buttons).toHaveLength(2);
+
+    buttons[1].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/2/reservations' }).flush(
+      { error: 'Cette séance est complète.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Cette séance est complète.');
+
+    buttons[0].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
+      sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
+    });
+    await Promise.resolve();
+    http.expectOne('/api/sessions').flush(updatedSchedule);
+    await fixture.whenStable();
+
+    const expectInactiveSessions = () => {
+      const [booked, unavailable] = page.querySelectorAll<HTMLElement>('.carte.reservation-inactive');
+      expect(booked.textContent).toContain('15 / 16 places');
+      expect(booked.textContent).toContain('Déjà réservée');
+      expect(booked.querySelector('button')).toBeNull();
+      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
+    };
+    expectInactiveSessions();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
+
+    await router.navigateByUrl('/inscription');
+    await router.navigateByUrl('/horaire');
+    fixture.detectChanges();
+    http.expectOne('/api/sessions').flush(updatedSchedule);
+    await Promise.resolve();
+    await fixture.whenStable();
+    expectInactiveSessions();
+  });
 });

@@ -688,6 +688,10 @@ describe('Horaire - participants', () => {
   ): Promise<void> {
     fixture = TestBed.createComponent(Schedule);
     fixture.detectChanges();
+    if (!TestBed.inject(AccountApi).current()) {
+      http.expectOne({ method: 'GET', url: '/api/auth/session' })
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+    }
     http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
       {
         id: 17,

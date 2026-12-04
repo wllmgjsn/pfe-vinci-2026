@@ -57,8 +57,10 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
         return created;
     }
 
-    public static DateOnly TodayInBrussels() =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Brussels));
+    public static DateOnly TodayInBrussels() => DateInBrussels(DateTime.UtcNow);
+
+    public static DateOnly DateInBrussels(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Brussels));
 
     private static DateTime ToUtc(DateOnly date, TimeOnly time) =>
         TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time, DateTimeKind.Unspecified), Brussels);
