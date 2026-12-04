@@ -1,9 +1,18 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AccountApi, AccountProfile } from '../../core/account-api.service';
+import { MySubscriptions } from '../my-subscriptions/my-subscription';
 
 type EditableField = 'firstName' | 'lastName' | 'birthDate' | 'phoneNumber' | 'address';
 type Draft = Record<EditableField, string> & Record<string, string>;
@@ -31,7 +40,7 @@ const FIELDS: Field[] = [
 
 /** UC35 : consultation et (bientôt) modification du profil de l'utilisateur connecté. */
 @Component({
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, MySubscriptions],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.css',
   host: { class: 'account-card' },
@@ -39,7 +48,10 @@ const FIELDS: Field[] = [
 export class ProfilePage implements OnInit {
   private readonly accountApi = inject(AccountApi);
   private readonly router = inject(Router);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
 
+  protected readonly session = this.accountApi.current;
   protected readonly fields = FIELDS;
   protected readonly profile = signal<AccountProfile | null>(null);
   protected readonly loading = signal(true);
@@ -72,12 +84,21 @@ export class ProfilePage implements OnInit {
       : (profile[field.key as 'email' | 'createdAt'] ?? '');
   }
 
+  /** Ouvre ou referme un champ ; à l'ouverture, le curseur est placé dedans. */
   protected toggle(key: string): void {
+    const opening = !this.editing().has(key);
     this.editing.update((current) => {
       const next = new Set(current);
       if (!next.delete(key)) next.add(key);
       return next;
     });
+    if (opening) {
+      // La saisie n'existe dans la page qu'après le prochain rendu.
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLInputElement>(`input[aria-labelledby="label-${key}"]`)?.focus(),
+        { injector: this.injector },
+      );
+    }
   }
 
   /** Vrai dès qu'un champ diffère de ce que le backend a renvoyé. */

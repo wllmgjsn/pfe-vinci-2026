@@ -1,5 +1,10 @@
+
+@if (profile() && session()?.role === 'Client') {
+  <app-my-subscriptions />
+}
+
+<h1 id="page-title">Mes informations</h1>
 <section class="card" aria-labelledby="page-title">
-  <h1 id="page-title">Mon profil</h1>
 
   @if (loading()) {
     <p class="intro" role="status">Chargement du profil…</p>
@@ -59,3 +64,5 @@
     <p class="feedback error" role="alert">{{ error() }}</p>
   }
 </section>
+
+

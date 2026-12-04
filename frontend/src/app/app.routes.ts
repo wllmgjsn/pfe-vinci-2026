@@ -14,11 +14,6 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
   },
   {
-    path: 'mes-abonnements',
-    canActivate: [clientGuard],
-    loadComponent: () => import('./pages/my-subscriptions/my-subscription').then((page) => page.MySubscriptions),
-  },
-  {
     path: 'create-client-profile',
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
