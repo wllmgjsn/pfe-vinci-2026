@@ -102,6 +102,11 @@ public class SessionService
         }
 
         var sessionDate = GetSessionDate(session.StartsAt);
+
+        // A waiting pack may have to start before being used.
+        await SubscriptionQueue.PromoteNextAsync(
+            _db, clientId, session.ActivityType, SessionGenerator.TodayInBrussels(), cancellationToken);
+
         var eligibleSubscription = await LockEligibleSubscriptionAsync(
             clientId,
             session.ActivityType,
