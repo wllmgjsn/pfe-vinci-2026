@@ -22,7 +22,7 @@ public enum BookingFailure
 
 public sealed record BookingResult(BookingResponse? Booking = null, BookingFailure? Failure = null);
 
-public sealed class BookingService(AppDbContext db)
+public sealed class BookingService(AppDbContext db, SessionService sessionService)
 {
     private const int MaxAttempts = 3;
 
@@ -58,12 +58,11 @@ public sealed class BookingService(AppDbContext db)
     private async Task<BookingResult> BookOnceAsync(
         int clientId, int sessionId, CancellationToken cancellationToken)
     {
-        // Capacity and credits are checked and committed against the same snapshot.
+        // Match the staff endpoints: lock the session first, then the subscription to debit.
         await using var transaction = await db.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable, cancellationToken);
+            IsolationLevel.ReadCommitted, cancellationToken);
 
-        var session = await db.Sessions.AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+        var session = await sessionService.LockSessionAsync(sessionId, cancellationToken);
         if (session is null)
         {
             return new(Failure: BookingFailure.SessionNotFound);
@@ -95,9 +94,8 @@ public sealed class BookingService(AppDbContext db)
 
         var today = SessionGenerator.DateInBrussels(now);
         var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
-        var subscriptions = await ActiveSubscriptions(db, clientId, today)
-            .ToListAsync(cancellationToken);
-        var (subscription, failure) = FindSubscription(subscriptions, session.ActivityType, sessionDate);
+        var (subscription, failure) = await LockSubscriptionForBookingAsync(
+            clientId, session.ActivityType, today, sessionDate, cancellationToken);
         if (subscription is null)
         {
             return new(Failure: failure);
@@ -128,13 +126,45 @@ public sealed class BookingService(AppDbContext db)
             subscription.Plan.SessionCount - subscription.SessionsUsed));
     }
 
+    private async Task<(Subscription? Subscription, BookingFailure? Failure)> LockSubscriptionForBookingAsync(
+        int clientId, ActivityType activity, DateOnly today, DateOnly sessionDate,
+        CancellationToken cancellationToken)
+    {
+        var candidates = await ActiveSubscriptions(db, clientId, today)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        while (true)
+        {
+            var (candidate, failure) = FindSubscription(candidates, activity, sessionDate);
+            if (candidate is null)
+            {
+                return (null, failure);
+            }
+
+            var locked = await sessionService.LockSubscriptionAsync(candidate.Id, cancellationToken);
+            await db.Entry(locked).Reference(s => s.Plan).LoadAsync(cancellationToken);
+            if (locked.Status != SubscriptionStatus.Active || locked.StartDate is null
+                || locked.EndDate is null || locked.StartDate > today || locked.EndDate < today)
+            {
+                candidates.Remove(candidate);
+                continue;
+            }
+
+            candidates[candidates.IndexOf(candidate)] = locked;
+            if (FindSubscription([locked], activity, sessionDate).Subscription is not null)
+            {
+                return (locked, null);
+            }
+        }
+    }
+
     internal static IQueryable<Subscription> ActiveSubscriptions(
         AppDbContext db, int clientId, DateOnly day) =>
         db.Subscriptions.Include(s => s.Plan)
             .Where(s => s.ClientId == clientId && s.Status == SubscriptionStatus.Active
                 && s.StartDate <= day && s.EndDate >= day)
             .OrderBy(s => s.EndDate)
-            .ThenBy(s => s.PurchasedAt)
             .ThenBy(s => s.Id);
 
     internal static (Subscription? Subscription, BookingFailure? Failure) FindSubscription(

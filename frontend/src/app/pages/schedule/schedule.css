@@ -1,0 +1,292 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+h2::first-letter {
+  text-transform: uppercase;
+}
+
+.session-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+}
+
+.session-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.session-card-header .prix {
+  font-size: 1.4rem;
+}
+
+.session-card-header .badge {
+  text-align: right;
+}
+
+.session-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.session-card-actions button {
+  width: auto;
+  flex: 1 1 11rem;
+}
+
+.participant-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--petrole);
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--petrole);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.participant-button:hover {
+  border-color: var(--petrole-fonce);
+  background: #f0f6f5;
+}
+
+.participant-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+}
+
+.cancellation-reason {
+  margin: 0;
+}
+
+.participants-dialog {
+  width: min(50rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(90vh, 52rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  overflow: auto;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--texte);
+  box-shadow: 0 1rem 3rem rgb(4 58 63 / 16%);
+}
+
+.participants-dialog::backdrop {
+  background: rgb(4 35 38 / 42%);
+  backdrop-filter: blur(3px);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--bord);
+}
+
+.dialog-header h2 {
+  margin: 0;
+  color: var(--petrole-fonce);
+  font-size: 1.4rem;
+}
+
+.dialog-session-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0;
+  color: var(--gris);
+  font-size: 0.88rem;
+}
+
+.dialog-session-meta span:first-child {
+  color: var(--petrole);
+  font-weight: 600;
+}
+
+.dialog-session-meta span:last-child {
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.close-button {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--bord);
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--petrole);
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.close-button:hover {
+  background: var(--fond);
+}
+
+.participants-content {
+  padding-top: 1rem;
+}
+
+.capacity-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.cancellation-session-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+  background: var(--fond);
+}
+
+.cancellation-session-summary .feedback {
+  flex: 1 1 100%;
+}
+
+.capacity-summary > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.7rem 0.5rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+  background: #fff;
+  text-align: center;
+}
+
+.capacity-summary strong {
+  color: var(--petrole);
+  font: 700 1.35rem/1.2 var(--titres);
+}
+
+.capacity-summary span {
+  color: var(--gris);
+  font-size: 0.75rem;
+}
+
+.participant-table-wrap {
+  overflow: hidden;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+}
+
+.participant-table {
+  min-width: 100%;
+  border-radius: 0;
+}
+
+.participant-table th {
+  padding-block: 0.7rem;
+  background: var(--fond);
+  color: var(--gris);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.participant-table td {
+  padding-block: 0.75rem;
+  color: var(--petrole-fonce);
+  font-size: 0.85rem;
+}
+
+.participant-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.subscription-status {
+  background: #edf3f1;
+  color: var(--petrole-fonce);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+@media (max-width: 520px) {
+  .participants-dialog {
+    width: calc(100vw - 1rem);
+    max-height: calc(100vh - 1rem);
+    padding: 1rem;
+  }
+
+  .session-card {
+    padding: 0.85rem;
+  }
+
+  .session-card-actions {
+    flex-direction: column;
+  }
+
+  .session-card-actions button {
+    width: 100%;
+    flex: auto;
+  }
+
+  .session-card-header .badge {
+    max-width: 65%;
+    text-align: right;
+  }
+
+  .dialog-header h2 {
+    font-size: 1.2rem;
+  }
+
+  .capacity-summary {
+    gap: 0.4rem;
+  }
+
+  .capacity-summary > div {
+    padding: 0.7rem 0.25rem;
+  }
+
+  .capacity-summary strong {
+    font-size: 1.25rem;
+  }
+
+  .capacity-summary span {
+    font-size: 0.68rem;
+  }
+
+  .participant-table-wrap {
+    overflow-x: auto;
+  }
+
+  .participant-table {
+    min-width: 35rem;
+  }
+}
+
+.session-card.reservation-inactive {
+  background: #eef0ef;
+  border-color: #d7ddda;
+}
+
+.reservation-label {
+  color: #43504b;
+  font-weight: 600;
+}

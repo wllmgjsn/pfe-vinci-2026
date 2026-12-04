@@ -1,16 +1,41 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, finalize, firstValueFrom, of, Subject, switchMap, tap, timer } from 'rxjs';
 import { AccountApi } from '../../core/account-api.service';
-import { Activity, BookingBlockReason, ScheduleApi, ScheduleSession } from '../../core/schedule-api.service';
+import { STAFF_ROLES } from '../../core/staff.guard';
+import {
+  Activity,
+  BookingBlockReason,
+  ClientSearchResult,
+  ScheduleApi,
+  ScheduleSession,
+  SessionParticipant,
+} from '../../core/schedule-api.service';
 
 /** Une journée de l'horaire et ses séances, triées par heure. */
 interface ScheduleDay {
   date: Date;
   sessions: ScheduleSession[];
 }
+
+const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
+  PendingPayment: 'En attente de paiement',
+  Upcoming: 'À venir',
+  Active: 'Actif',
+  Expired: 'Expiré',
+};
 
 function startOfWeek(date: Date): Date {
   const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -36,16 +61,27 @@ function isSameDay(a: Date, b: Date): boolean {
 @Component({
   imports: [DatePipe],
   templateUrl: './schedule.html',
-  styles: [
-    ':host { display: block; width: 100%; }',
-    'h2::first-letter { text-transform: uppercase; }',
-    '.carte.reservation-inactive { background: #eef0ef; border-color: #d7ddda; }',
-    '.reservation-label { color: #43504b; font-weight: 600; }',
-  ],
+  styleUrls: ['./schedule.css', './schedule-add-client.css'],
 })
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);
   private readonly accountApi = inject(AccountApi);
+  private readonly participantsDialog =
+    viewChild<ElementRef<HTMLDialogElement>>('participantsDialog');
+  private readonly cancellationDialog =
+    viewChild<ElementRef<HTMLDialogElement>>('cancellationDialog');
+  private requestSequence = 0;
+  private cancellationParticipantRequestSequence = 0;
+
+  private readonly openParticipantsDialog = effect(() => {
+    const dialog = this.participantsDialog()?.nativeElement;
+    if (dialog && !dialog.open) dialog.showModal();
+  });
+  private readonly openCancellationDialog = effect(() => {
+    const dialog = this.cancellationDialog()?.nativeElement;
+    if (dialog && !dialog.open) dialog.showModal();
+  });
+
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isClient = computed(() => this.accountApi.current()?.role === 'Client');
@@ -64,18 +100,85 @@ export class Schedule implements OnInit {
   protected readonly week = signal(0);
   protected readonly activities: Activity[] = ['Aquabike', 'Aquagym', 'Aquapower'];
   protected readonly activity = signal<Activity>('Aquabike');
-
-  protected readonly weekStart = computed(() =>
-    addDays(startOfWeek(new Date()), this.week() * 7),
+  protected readonly canViewParticipants = computed(() =>
+    STAFF_ROLES.includes(this.accountApi.current()?.role ?? ''),
   );
+  protected readonly canAddClientToSession = computed(
+    () => this.accountApi.current()?.role === 'Admin',
+  );
+  protected readonly selectedSession = signal<ScheduleSession | null>(null);
+  protected readonly cancellationSession = signal<ScheduleSession | null>(null);
+  protected readonly participants = signal<SessionParticipant[]>([]);
+  protected readonly participantsLoading = signal(false);
+  protected readonly participantsError = signal('');
+  protected readonly addClientMode = signal(false);
+  protected readonly clientSearchQuery = signal('');
+  protected readonly clientSearchResults = signal<ClientSearchResult[]>([]);
+  protected readonly selectedClient = signal<ClientSearchResult | null>(null);
+  protected readonly clientSearchLoading = signal(false);
+  protected readonly clientSearchCompleted = signal(false);
+  protected readonly clientSearchError = signal('');
+  protected readonly clientAdditionLoading = signal(false);
+  protected readonly clientAdditionError = signal('');
+  protected readonly clientAdditionWarnings = signal<string[]>([]);
+  protected readonly confirmationPending = signal(false);
+  protected readonly additionNotice = signal('');
+  protected readonly participantPendingRemoval = signal<SessionParticipant | null>(null);
+  protected readonly participantRemovalLoading = signal(false);
+  protected readonly participantRemovalError = signal('');
+  protected readonly participantRemovalNotice = signal('');
+  protected readonly cancellationParticipants = signal<SessionParticipant[]>([]);
+  protected readonly cancellationParticipantsLoading = signal(false);
+  protected readonly cancellationParticipantsError = signal('');
+  protected readonly cancellationCompleted = signal(false);
+  protected readonly cancellationReason = signal('');
+  protected readonly cancellationLoading = signal(false);
+  protected readonly cancellationError = signal('');
+  protected readonly cancellationNotice = signal('');
+  private readonly clientSearchTerms = new Subject<string>();
+
+  constructor() {
+    this.clientSearchTerms
+      .pipe(
+        switchMap((term) => {
+          const query = term.trim();
+          this.clientSearchCompleted.set(false);
+          this.clientSearchError.set('');
+
+          if (!query) {
+            this.clientSearchLoading.set(false);
+            return of<ClientSearchResult[] | null>([]);
+          }
+
+          this.clientSearchLoading.set(true);
+          return timer(300).pipe(
+            switchMap(() => this.scheduleApi.searchClients(query)),
+            tap(() => this.clientSearchCompleted.set(true)),
+            catchError((error: unknown) => {
+              this.clientSearchError.set(this.clientSearchErrorMessage(error));
+              return of<ClientSearchResult[] | null>(null);
+            }),
+            finalize(() => this.clientSearchLoading.set(false)),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((clients) => {
+        if (clients !== null) this.clientSearchResults.set(clients);
+      });
+  }
+
+  protected readonly weekStart = computed(() => addDays(startOfWeek(new Date()), this.week() * 7));
 
   protected readonly days = computed<ScheduleDay[]>(() =>
     Array.from({ length: 7 }, (_, i) => addDays(this.weekStart(), i))
       .map((date) => ({
         date,
         sessions: this.sessions()
-        .filter((s) => s.activityType === this.activity() && isSameDay(new Date(s.startsAt), date))
-        .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+          .filter(
+            (s) => s.activityType === this.activity() && isSameDay(new Date(s.startsAt), date),
+          )
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
       }))
       .filter((day) => day.sessions.length > 0),
   );
@@ -144,5 +247,460 @@ export class Schedule implements OnInit {
 
   protected changeWeek(delta: number): void {
     this.week.update((w) => w + delta);
+  }
+
+  protected viewParticipants(session: ScheduleSession): void {
+    this.selectedSession.set(session);
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalNotice.set('');
+    void this.loadParticipants(session);
+  }
+
+  protected retryParticipants(): void {
+    const session = this.selectedSession();
+    if (session) void this.loadParticipants(session);
+  }
+
+  protected openAddClient(): void {
+    this.addClientMode.set(true);
+    this.additionNotice.set('');
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
+    this.resetClientSearch();
+  }
+
+  protected canCancelSession(session: ScheduleSession): boolean {
+    return (
+      this.accountApi.current()?.role === 'Admin' &&
+      session.status === 'Scheduled' &&
+      Date.parse(session.startsAt) > Date.now()
+    );
+  }
+
+  protected openCancelSession(session: ScheduleSession): void {
+    this.cancellationSession.set(session);
+    this.cancellationCompleted.set(false);
+    this.cancellationReason.set('');
+    this.cancellationError.set('');
+    this.cancellationNotice.set('');
+    void this.loadCancellationParticipants(session);
+  }
+
+  protected updateCancellationReason(event: Event): void {
+    const input = event.target;
+    if (!(input instanceof HTMLTextAreaElement)) return;
+    this.cancellationReason.set(input.value);
+    this.cancellationError.set('');
+  }
+
+  protected cancelSessionCancellation(): void {
+    const dialog = this.cancellationDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    else this.clearCancellationDialog();
+  }
+
+  protected closeCancellationOnBackdrop(event: MouseEvent): void {
+    if (event.target === this.cancellationDialog()?.nativeElement) {
+      this.cancelSessionCancellation();
+    }
+  }
+
+  protected onCancellationDialogClosed(): void {
+    this.clearCancellationDialog();
+  }
+
+  protected retryCancellationParticipants(): void {
+    const session = this.cancellationSession();
+    if (session) void this.loadCancellationParticipants(session);
+  }
+
+  protected async confirmSessionCancellation(): Promise<void> {
+    const session = this.cancellationSession();
+    const reason = this.cancellationReason().trim();
+    if (
+      !session ||
+      !reason ||
+      this.cancellationParticipantsLoading() ||
+      this.cancellationParticipantsError() ||
+      this.cancellationLoading()
+    ) {
+      return;
+    }
+
+    this.cancellationLoading.set(true);
+    this.cancellationError.set('');
+    this.cancellationNotice.set('');
+    try {
+      await firstValueFrom(this.scheduleApi.cancelSession(session.id, { reason }));
+      this.sessions.update((sessions) =>
+        sessions.map((item) =>
+          item.id === session.id
+            ? { ...item, status: 'Cancelled', cancellationReason: reason }
+            : item,
+        ),
+      );
+      this.cancellationCompleted.set(true);
+      this.cancellationParticipants.set([]);
+      this.cancellationReason.set('');
+      this.cancellationNotice.set(
+        'La séance a été annulée et les crédits correspondants ont été restitués.',
+      );
+      this.cancellationLoading.set(false);
+      await Promise.all([
+        this.loadCancellationParticipants(session),
+        this.refreshScheduleAfterCancellation(),
+      ]);
+    } catch (error) {
+      this.handleSessionCancellationError(error);
+    } finally {
+      this.cancellationLoading.set(false);
+    }
+  }
+
+  protected cancelAddClient(): void {
+    this.addClientMode.set(false);
+    this.resetClientSearch();
+  }
+
+  protected updateClientSearchQuery(event: Event): void {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+
+    this.clientSearchQuery.set(input.value);
+    this.clientSearchResults.set([]);
+    this.selectedClient.set(null);
+    this.clientSearchCompleted.set(false);
+    this.clientSearchLoading.set(Boolean(input.value.trim()));
+    this.clientSearchError.set('');
+    this.clientAdditionError.set('');
+    this.clientAdditionWarnings.set([]);
+    this.confirmationPending.set(false);
+    this.clientSearchTerms.next(input.value);
+  }
+
+  protected selectClient(client: ClientSearchResult): void {
+    this.selectedClient.set(client);
+    this.clientAdditionError.set('');
+    this.confirmationPending.set(false);
+    this.clientAdditionWarnings.set([]);
+  }
+
+  protected async addSelectedClient(confirmOverride = false): Promise<void> {
+    const session = this.selectedSession();
+    const client = this.selectedClient();
+    if (!session || !client) return;
+
+    this.clientAdditionLoading.set(true);
+    this.clientAdditionError.set('');
+    this.additionNotice.set('');
+    try {
+      await firstValueFrom(
+        this.scheduleApi.addClientToSession(session.id, {
+          clientId: client.id,
+          confirmOverride,
+        }),
+      );
+      this.confirmationPending.set(false);
+      this.clientAdditionWarnings.set([]);
+      this.additionNotice.set(`${client.firstName} ${client.lastName} a été ajouté à la séance.`);
+      this.addClientMode.set(false);
+      this.resetClientSearch();
+      await Promise.all([this.loadParticipants(session), this.refreshScheduleAfterAddition()]);
+    } catch (error) {
+      this.handleClientAdditionError(error);
+    } finally {
+      this.clientAdditionLoading.set(false);
+    }
+  }
+
+  protected canRemoveParticipant(
+    session: ScheduleSession,
+    participant: SessionParticipant,
+  ): boolean {
+    return (
+      this.canAddClientToSession() &&
+      session.status === 'Scheduled' &&
+      Date.parse(session.startsAt) > Date.now() &&
+      participant.status === 'Confirmed'
+    );
+  }
+
+  protected requestParticipantRemoval(participant: SessionParticipant): void {
+    const session = this.selectedSession();
+    if (!session || !this.canRemoveParticipant(session, participant)) return;
+
+    this.addClientMode.set(false);
+    this.resetClientSearch();
+    this.participantPendingRemoval.set(participant);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
+  }
+
+  protected cancelParticipantRemoval(): void {
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalError.set('');
+  }
+
+  protected async confirmParticipantRemoval(): Promise<void> {
+    const session = this.selectedSession();
+    const participant = this.participantPendingRemoval();
+    if (!session || !participant || this.participantRemovalLoading()) return;
+
+    this.participantRemovalLoading.set(true);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
+    try {
+      await firstValueFrom(
+        this.scheduleApi.removeClientFromSession(session.id, participant.clientId),
+      );
+      this.participantPendingRemoval.set(null);
+      this.participantRemovalNotice.set(
+        `${participant.firstName} ${participant.lastName} a été retiré; un crédit a été restitué.`,
+      );
+      await Promise.all([
+        this.loadParticipants(session),
+        this.refreshScheduleAfterParticipantRemoval(),
+      ]);
+    } catch (error) {
+      this.handleParticipantRemovalError(error);
+    } finally {
+      this.participantRemovalLoading.set(false);
+    }
+  }
+
+  protected closeParticipants(): void {
+    const dialog = this.participantsDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    else this.clearParticipantsDialog();
+  }
+
+  protected closeOnBackdrop(event: MouseEvent): void {
+    if (event.target === this.participantsDialog()?.nativeElement) {
+      this.closeParticipants();
+    }
+  }
+
+  protected onParticipantsDialogClosed(): void {
+    this.clearParticipantsDialog();
+  }
+
+  protected remainingPlaces(session: ScheduleSession): number {
+    return Math.max(session.maxParticipants - this.participants().length, 0);
+  }
+
+  protected scheduleRemainingPlaces(session: ScheduleSession): number {
+    return Math.max(session.remainingPlaces, 0);
+  }
+
+  protected subscriptionStatusLabel(status: string): string {
+    return SUBSCRIPTION_STATUS_LABELS[status] ?? status;
+  }
+
+  private async loadParticipants(session: ScheduleSession): Promise<void> {
+    const requestId = ++this.requestSequence;
+    this.participants.set([]);
+    this.participantsError.set('');
+    this.participantsLoading.set(true);
+
+    try {
+      const participants = await firstValueFrom(this.scheduleApi.getParticipants(session.id));
+      if (requestId === this.requestSequence) this.participants.set(participants);
+    } catch (error) {
+      if (requestId === this.requestSequence) {
+        this.participantsError.set(
+          error instanceof HttpErrorResponse && error.status === 404
+            ? 'Cette séance est introuvable.'
+            : 'Les participants n’ont pas pu être chargés. Réessaie dans un instant.',
+        );
+      }
+    } finally {
+      if (requestId === this.requestSequence) this.participantsLoading.set(false);
+    }
+  }
+
+  private async loadCancellationParticipants(session: ScheduleSession): Promise<void> {
+    const requestId = ++this.cancellationParticipantRequestSequence;
+    this.cancellationParticipants.set([]);
+    this.cancellationParticipantsError.set('');
+    this.cancellationParticipantsLoading.set(true);
+
+    try {
+      const participants = await firstValueFrom(this.scheduleApi.getParticipants(session.id));
+      if (requestId === this.cancellationParticipantRequestSequence) {
+        this.cancellationParticipants.set(participants);
+      }
+    } catch (error) {
+      if (requestId === this.cancellationParticipantRequestSequence) {
+        this.cancellationParticipantsError.set(
+          error instanceof HttpErrorResponse && error.status === 404
+            ? 'Cette séance est introuvable.'
+            : 'Le nombre de participants n’a pas pu être chargé. Réessayez.',
+        );
+      }
+    } finally {
+      if (requestId === this.cancellationParticipantRequestSequence) {
+        this.cancellationParticipantsLoading.set(false);
+      }
+    }
+  }
+
+  private async refreshScheduleAfterAddition(): Promise<void> {
+    try {
+      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+    } catch {
+      this.additionNotice.set(
+        'Le client a été ajouté, mais le nombre de places n’a pas pu être actualisé.',
+      );
+    }
+  }
+
+  private async refreshScheduleAfterCancellation(): Promise<void> {
+    try {
+      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+    } catch {
+      this.cancellationNotice.set(
+        'La séance a été annulée, mais l’horaire n’a pas pu être actualisé.',
+      );
+    }
+  }
+
+  private async refreshScheduleAfterParticipantRemoval(): Promise<void> {
+    try {
+      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+    } catch {
+      this.participantRemovalNotice.set(
+        'Le client a été retiré, mais les places restantes n’ont pas pu être actualisées.',
+      );
+    }
+  }
+
+  private handleParticipantRemovalError(error: unknown): void {
+    if (!(error instanceof HttpErrorResponse)) {
+      this.participantRemovalError.set('Le retrait du participant a échoué. Réessayez.');
+      return;
+    }
+
+    const body = error.error as { code?: unknown };
+    const code = typeof body?.code === 'string' ? body.code : '';
+    this.participantRemovalError.set(
+      code === 'attendance_already_recorded'
+        ? 'Une présence ou une absence a déjà été enregistrée pour ce participant.'
+        : code === 'reservation_already_cancelled'
+          ? 'Cette réservation est déjà annulée.'
+          : code === 'session_unavailable'
+            ? 'La séance est annulée ou a déjà commencé.'
+            : error.status === 401 || error.status === 403
+              ? 'Vous n’êtes pas autorisé à retirer ce participant.'
+              : error.status === 404
+                ? 'Le participant ou la réservation est introuvable.'
+                : 'Le retrait du participant a échoué. Réessayez.',
+    );
+  }
+
+  private handleSessionCancellationError(error: unknown): void {
+    if (!(error instanceof HttpErrorResponse)) {
+      this.cancellationError.set('L’annulation de la séance a échoué. Réessayez.');
+      return;
+    }
+
+    const body = error.error as { code?: unknown };
+    const code = typeof body?.code === 'string' ? body.code : '';
+    this.cancellationError.set(
+      code === 'session_started'
+        ? 'Cette séance a déjà commencé et ne peut pas être annulée.'
+        : code === 'session_already_cancelled'
+          ? 'Cette séance est déjà annulée.'
+          : error.status === 401 || error.status === 403
+            ? 'Vous n’êtes pas autorisé à annuler cette séance.'
+            : error.status === 404
+              ? 'Cette séance est introuvable.'
+              : code === 'invalid_cancellation_reason'
+                ? 'Saisissez un motif de 255 caractères maximum.'
+                : 'L’annulation de la séance a échoué. Réessayez.',
+    );
+  }
+
+  private handleClientAdditionError(error: unknown): void {
+    if (!(error instanceof HttpErrorResponse)) {
+      this.clientAdditionError.set('L’ajout du client a échoué. Réessayez.');
+      return;
+    }
+
+    const body = error.error as { code?: unknown; warnings?: unknown };
+    const code = typeof body?.code === 'string' ? body.code : '';
+    if (code === 'confirmation_required') {
+      this.clientAdditionWarnings.set(
+        Array.isArray(body.warnings)
+          ? body.warnings.filter((warning): warning is string => typeof warning === 'string')
+          : [],
+      );
+      this.confirmationPending.set(true);
+      return;
+    }
+
+    this.confirmationPending.set(false);
+    this.clientAdditionError.set(
+      code === 'subscription_required'
+        ? 'Ajout impossible : aucun abonnement valide ne peut être associé à cette réservation.'
+        : code === 'already_reserved'
+          ? 'Ce client est déjà inscrit à cette séance.'
+          : code === 'session_unavailable'
+            ? 'Cette séance est annulée ou a déjà commencé.'
+            : error.status === 401 || error.status === 403
+              ? 'Vous n’êtes pas autorisé à ajouter un client à cette séance.'
+              : error.status === 404
+                ? 'Le client ou la séance est introuvable.'
+                : 'L’ajout du client a échoué. Réessayez.',
+    );
+  }
+
+  private clientSearchErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
+      return 'Vous n’êtes pas autorisé à rechercher des clients.';
+    }
+    return 'La recherche des clients a échoué. Réessayez.';
+  }
+
+  private resetClientSearch(): void {
+    this.clientSearchQuery.set('');
+    this.clientSearchTerms.next('');
+    this.clientSearchResults.set([]);
+    this.selectedClient.set(null);
+    this.clientSearchLoading.set(false);
+    this.clientSearchCompleted.set(false);
+    this.clientSearchError.set('');
+    this.clientAdditionLoading.set(false);
+    this.clientAdditionError.set('');
+    this.clientAdditionWarnings.set([]);
+    this.confirmationPending.set(false);
+  }
+
+  private clearParticipantsDialog(): void {
+    this.requestSequence++;
+    this.selectedSession.set(null);
+    this.participants.set([]);
+    this.participantsLoading.set(false);
+    this.participantsError.set('');
+    this.addClientMode.set(false);
+    this.additionNotice.set('');
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalLoading.set(false);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
+    this.resetClientSearch();
+  }
+
+  private clearCancellationDialog(): void {
+    this.cancellationParticipantRequestSequence++;
+    this.cancellationSession.set(null);
+    this.cancellationParticipants.set([]);
+    this.cancellationParticipantsLoading.set(false);
+    this.cancellationParticipantsError.set('');
+    this.cancellationCompleted.set(false);
+    this.cancellationReason.set('');
+    this.cancellationLoading.set(false);
+    this.cancellationError.set('');
+    this.cancellationNotice.set('');
   }
 }
