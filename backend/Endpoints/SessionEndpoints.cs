@@ -1,11 +1,11 @@
-using backend.Services;
-using backend.Models;
 using backend.Contracts.ScheduledSessions;
+using backend.Models;
+using backend.Services;
 using Microsoft.AspNetCore.Authorization;
 
 namespace backend.Endpoints;
 
-public static class SessionEndpoints 
+public static class SessionEndpoints
 {
     public static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -18,11 +18,10 @@ public static class SessionEndpoints
         return endpoints;
     }
 
-
-    private static async Task<IResult> GetSchedule( SessionService sessionService)
+    private static async Task<IResult> GetSchedule(SessionService sessionService)
     {
-       List<ScheduleSessionResponse> sessions = await sessionService.GetSchedule();     
-       return Results.Ok(sessions);
+        List<ScheduleSessionResponse> sessions = await sessionService.GetSchedule();
+        return Results.Ok(sessions);
     }
 
     private static async Task<IResult> GetParticipants(
@@ -30,8 +29,7 @@ public static class SessionEndpoints
         SessionService sessionService,
         CancellationToken cancellationToken)
     {
-        var participants = await sessionService.GetParticipants(sessionId, cancellationToken);
+        var participants = await sessionService.GetParticipantsAsync(sessionId, cancellationToken);
         return participants is null ? Results.NotFound() : Results.Ok(participants);
     }
-
 }
