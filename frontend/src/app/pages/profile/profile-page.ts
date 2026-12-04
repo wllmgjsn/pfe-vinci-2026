@@ -10,12 +10,16 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { AccountApi, AccountProfile } from '../../core/account-api.service';
+import { ClientApi } from '../../core/client-api.service';
 import { PersonalSubscriptions } from '../personal-subscriptions/personal-subscriptions';
 
 type EditableField = 'firstName' | 'lastName' | 'birthDate' | 'phoneNumber' | 'address';
 type Draft = Record<EditableField, string> & Record<string, string>;
+/** Son propre profil, ou la fiche d'un client dont l'e-mail peut manquer. */
+type Profile = Omit<AccountProfile, 'email'> & { email: string | null };
 
 interface Field {
   key: EditableField | 'email' | 'createdAt';
@@ -38,22 +42,32 @@ const FIELDS: Field[] = [
   { key: 'createdAt', label: 'Membre depuis', empty: '', isDate: true },
 ];
 
-/** UC35 : consultation et modification du profil de l'utilisateur connecté. */
+/**
+ * UC35 : consultation et modification du profil de l'utilisateur connecté.
+ * Sur /clients/:id, la même page montre le profil d'un client : modifiable par un admin,
+ * en lecture seule pour un étudiant.
+ */
 @Component({
-  imports: [DatePipe, FormsModule, PersonalSubscriptions],
+  imports: [DatePipe, FormsModule, PersonalSubscriptions, RouterLink],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.css',
   host: { class: 'account-card' },
 })
 export class ProfilePage implements OnInit {
   private readonly accountApi = inject(AccountApi);
+  private readonly clientApi = inject(ClientApi);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);
 
   protected readonly session = this.accountApi.current;
   protected readonly fields = FIELDS;
-  protected readonly profile = signal<AccountProfile | null>(null);
+  /** null : son propre profil. */
+  protected readonly clientId = this.route.snapshot.paramMap.has('id')
+    ? Number(this.route.snapshot.paramMap.get('id'))
+    : null;
+  protected readonly profile = signal<Profile | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly saving = signal(false);
@@ -63,7 +77,10 @@ export class ProfilePage implements OnInit {
   protected draft: Draft = this.toDraft(null);
 
   ngOnInit(): void {
-    this.accountApi.profile().subscribe({
+    const request: Observable<Profile> = this.clientId === null
+      ? this.accountApi.profile()
+      : this.clientApi.get(this.clientId);
+    request.subscribe({
       next: (profile) => {
         this.profile.set(profile);
         this.draft = this.toDraft(profile);
@@ -73,15 +90,24 @@ export class ProfilePage implements OnInit {
         this.loading.set(false);
         if (error.status === 401) {
           void this.router.navigateByUrl('/connexion');
-        } else {
+        } else if (this.clientId === null) {
           this.error.set('Impossible de charger ton profil. Réessaie dans un instant.');
+        } else {
+          this.error.set(error.status === 404
+            ? 'Ce client n’existe pas.'
+            : 'Impossible de charger ce profil. Réessaie dans un instant.');
         }
       },
     });
   }
 
+  /** Le backend refuse de toute façon la modification d'un client par un non-admin. */
+  protected canEdit(): boolean {
+    return this.clientId === null || this.session()?.role === 'Admin';
+  }
+
   /** Valeur affichée : le brouillon pour les champs modifiables, sinon la valeur du profil. */
-  protected value(profile: AccountProfile, field: Field): string {
+  protected value(profile: Profile, field: Field): string {
     return field.inputType
       ? this.draft[field.key as EditableField]
       : (profile[field.key as 'email' | 'createdAt'] ?? '');
@@ -113,22 +139,25 @@ export class ProfilePage implements OnInit {
   }
 
   protected save(): void {
-    if (this.saving() || !this.hasChanges()) return;
+    if (!this.canEdit() || this.saving() || !this.hasChanges()) return;
 
     this.saving.set(true);
     this.saved.set(false);
     this.saveErrors.set([]);
 
     const { firstName, lastName, birthDate, phoneNumber, address } = this.draft;
-    this.accountApi
-      .updateProfile({
-        firstName,
-        lastName,
-        // Le backend attend null, et non une chaîne vide, pour une date absente.
-        birthDate: birthDate || null,
-        phoneNumber,
-        address,
-      })
+    const changes = {
+      firstName,
+      lastName,
+      // Le backend attend null, et non une chaîne vide, pour une date absente.
+      birthDate: birthDate || null,
+      phoneNumber,
+      address,
+    };
+    const request: Observable<Profile> = this.clientId === null
+      ? this.accountApi.updateProfile(changes)
+      : this.clientApi.update(this.clientId, changes);
+    request
       .subscribe({
         next: (profile) => {
           this.profile.set(profile);
@@ -153,7 +182,7 @@ export class ProfilePage implements OnInit {
       });
   }
 
-  private toDraft(profile: AccountProfile | null): Draft {
+  private toDraft(profile: Profile | null): Draft {
     return {
       firstName: profile?.firstName ?? '',
       lastName: profile?.lastName ?? '',

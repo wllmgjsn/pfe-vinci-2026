@@ -16,7 +16,7 @@
       {{ clients.length ? clients.length + ' client(s) trouvé(s)' : 'Aucun client trouvé.' }}
     </p>
     @for (client of clients; track client.id) {
-      <div class="carte">
+      <a class="carte" [routerLink]="['/clients', client.id]">
         <strong>{{ client.firstName }} {{ client.lastName }}</strong>
         <div class="discret">
           {{ client.email }}
@@ -24,7 +24,7 @@
             · {{ client.phoneNumber }}
           }
         </div>
-      </div>
+      </a>
     }
   }
 </section>

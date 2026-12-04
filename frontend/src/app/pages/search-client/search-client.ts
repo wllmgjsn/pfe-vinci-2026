@@ -1,12 +1,24 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, tap } from 'rxjs';
 import { ClientApi, ClientSearchResult } from '../../core/client-api.service';
 
 /** UC31 : recherche d'un client par les admins et les étudiants. */
 @Component({
+  imports: [RouterLink],
   templateUrl: './search-client.html',
+  styles: `
+    a.carte {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+    }
+    a.carte:hover {
+      border-color: var(--petrole);
+    }
+  `,
   host: { class: 'account-card' },
 })
 export class SearchClient {

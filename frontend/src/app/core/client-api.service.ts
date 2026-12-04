@@ -17,6 +17,23 @@ export interface ClientProfile {
   email: string;
 }
 
+/** Fiche d'un client ; l'e-mail est absent pour un client joignable uniquement par téléphone. */
+export interface ClientDetails {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phoneNumber: string | null;
+  birthDate: string | null;
+  address: string | null;
+  createdAt: string;
+}
+
+export type UpdateClientRequest = Pick<
+  ClientDetails,
+  'firstName' | 'lastName' | 'phoneNumber' | 'birthDate' | 'address'
+>;
+
 export interface ClientSearchResult {
   id: number;
   firstName: string;
@@ -32,6 +49,15 @@ export class ClientApi {
   /** Recherche sur le prénom, le nom ou l’e-mail, limitée à 20 résultats par le backend. */
   search(query: string): Observable<ClientSearchResult[]> {
     return this.http.get<ClientSearchResult[]>('/api/clients', { params: { query } });
+  }
+
+  get(id: number): Observable<ClientDetails> {
+    return this.http.get<ClientDetails>(`/api/clients/${id}`);
+  }
+
+  /** Réservé aux admins. */
+  update(id: number, request: UpdateClientRequest): Observable<ClientDetails> {
+    return this.http.put<ClientDetails>(`/api/clients/${id}`, request);
   }
 
   /** 201 : profil créé. 200 : un client utilise déjà cet e-mail. */

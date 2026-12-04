@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   Subscription,
@@ -7,7 +7,7 @@ import {
   SubscriptionStatus,
 } from '../../core/subscription-api.service';
 
-/** UC27 : consulter ses abonnements en cours. */
+/** UC27 : abonnements en cours, les siens ou ceux d'un client consulté par l'équipe. */
 @Component({
   selector: 'app-personal-subscriptions',
   imports: [DatePipe],
@@ -16,6 +16,9 @@ import {
 })
 export class PersonalSubscriptions implements OnInit {
   private readonly subscriptionApi = inject(SubscriptionApi);
+
+  /** null : le client connecté. */
+  readonly clientId = input<number | null>(null);
 
   protected readonly subscriptions = signal<Subscription[]>([]);
   protected readonly loading = signal(true);
@@ -28,10 +31,14 @@ export class PersonalSubscriptions implements OnInit {
   };
 
   async ngOnInit(): Promise<void> {
+    const clientId = this.clientId();
+    const request = clientId === null
+      ? this.subscriptionApi.getMine()
+      : this.subscriptionApi.getForClient(clientId);
     try {
-      this.subscriptions.set(await firstValueFrom(this.subscriptionApi.getMine()));
+      this.subscriptions.set(await firstValueFrom(request));
     } catch {
-      this.error.set('Impossible de charger vos abonnements. Réessayez dans un instant.');
+      this.error.set('Impossible de charger les abonnements. Réessayez dans un instant.');
     } finally {
       this.loading.set(false);
     }
