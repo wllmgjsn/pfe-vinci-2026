@@ -147,6 +147,28 @@ public sealed class AccountService(
         return new CreateClientProfileResult(Client: ToProfile(user));
     }
 
+    public async Task<List<ClientSearchResult>> SearchClientsAsync(
+        string? query,
+        CancellationToken cancellationToken)
+    {
+        var term = query?.Trim();
+        if (string.IsNullOrEmpty(term))
+        {
+            return [];
+        }
+
+        return await db.Users
+            .AsNoTracking()
+            .Where(user => user.Role == Role.Client
+                && (EF.Functions.ILike(user.FirstName, $"%{term}%")
+                    || EF.Functions.ILike(user.LastName, $"%{term}%")))
+            .OrderBy(user => user.LastName)
+            .ThenBy(user => user.FirstName)
+            .Take(20)
+            .Select(user => new ClientSearchResult(user.Id, user.FirstName, user.LastName))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<User?> AuthenticateClientAsync(
         LoginRequest request, CancellationToken cancellationToken)
     {
