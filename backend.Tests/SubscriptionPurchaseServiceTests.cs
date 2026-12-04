@@ -19,7 +19,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
 
-        var result = await CreateService(db).PreviewAsync(client.Id, new(plan.Id, null));
+        var result = await CreateService(db).PreviewAsync(client.Id, new(plan.Id));
 
         Assert.Equal(PurchaseStatus.Ok, result.Status);
         Assert.False(result.Summary!.IsQueued);
@@ -35,7 +35,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var current = await AddActiveAsync(db, client, plan);
 
-        var result = await CreateService(db).PreviewAsync(client.Id, new(plan.Id, null));
+        var result = await CreateService(db).PreviewAsync(client.Id, new(plan.Id));
 
         Assert.True(result.Summary!.IsQueued);
         Assert.Equal(current.EndDate!.Value.AddDays(1), result.Summary.StartDate);
@@ -48,54 +48,23 @@ public sealed class SubscriptionPurchaseServiceTests
         var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5, isActive: false);
 
-        var result = await CreateService(db).CreateAsync(client.Id, new(plan.Id, null));
+        var result = await CreateService(db).CreateAsync(client.Id, new(plan.Id));
 
         Assert.Equal(PurchaseStatus.PlanNotFound, result.Status);
         Assert.Empty(db.Subscriptions);
     }
 
     [Fact]
-    public async Task OneOffSessionNeedsADate()
+    public async Task OneOffSessionIsNotSoldAsASubscription()
     {
         await using var db = CreateDatabase();
         var client = await AddClientAsync(db);
         var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
 
-        var result = await CreateService(db).CreateAsync(client.Id, new(oneOff.Id, null));
+        var result = await CreateService(db).CreateAsync(client.Id, new(oneOff.Id));
 
-        Assert.Equal(PurchaseStatus.SessionDateRequired, result.Status);
-    }
-
-    [Fact]
-    public async Task OneOffSessionNeedsASessionOnThatDate()
-    {
-        await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
-        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
-        await AddSessionAsync(db, DateTime.UtcNow.AddDays(3));
-
-        var result = await CreateService(db).CreateAsync(client.Id, new(oneOff.Id, Today.AddDays(10)));
-
-        Assert.Equal(PurchaseStatus.NoSessionOnDate, result.Status);
-    }
-
-    [Fact]
-    public async Task OneOffSessionIsCreatedForItsDate()
-    {
-        await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
-        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
-        var startsAt = DateTime.UtcNow.AddDays(3);
-        await AddSessionAsync(db, startsAt);
-        var sessionDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
-            startsAt, TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels")));
-
-        var result = await CreateService(db).CreateAsync(client.Id, new(oneOff.Id, sessionDate));
-
-        var subscription = await db.Subscriptions.SingleAsync();
-        Assert.Equal(PurchaseStatus.Ok, result.Status);
-        Assert.Equal(sessionDate, subscription.StartDate);
-        Assert.Equal(sessionDate, subscription.EndDate);
+        Assert.Equal(PurchaseStatus.PlanNotFound, result.Status);
+        Assert.Empty(db.Subscriptions);
     }
 
     [Fact]
@@ -105,7 +74,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
 
-        var result = await CreateService(db).CreateAsync(client.Id, new(plan.Id, null));
+        var result = await CreateService(db).CreateAsync(client.Id, new(plan.Id));
 
         var subscription = await db.Subscriptions.SingleAsync();
         Assert.Equal(subscription.Id, result.Summary!.SubscriptionId);
@@ -121,7 +90,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var service = CreateService(db);
-        var created = await service.CreateAsync(client.Id, new(plan.Id, null));
+        var created = await service.CreateAsync(client.Id, new(plan.Id));
 
         var result = await service.SimulatePaymentAsync(client.Id, created.Summary!.SubscriptionId!.Value);
 
@@ -138,7 +107,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var other = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var service = CreateService(db);
-        var created = await service.CreateAsync(owner.Id, new(plan.Id, null));
+        var created = await service.CreateAsync(owner.Id, new(plan.Id));
 
         var result = await service.SimulatePaymentAsync(other.Id, created.Summary!.SubscriptionId!.Value);
 
@@ -153,7 +122,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var service = CreateService(db);
-        var created = await service.CreateAsync(client.Id, new(plan.Id, null));
+        var created = await service.CreateAsync(client.Id, new(plan.Id));
 
         var result = await service.CancelAsync(client.Id, created.Summary!.SubscriptionId!.Value);
 
@@ -168,7 +137,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var service = CreateService(db);
-        var created = await service.CreateAsync(client.Id, new(plan.Id, null));
+        var created = await service.CreateAsync(client.Id, new(plan.Id));
         var subscriptionId = created.Summary!.SubscriptionId!.Value;
         await service.SimulatePaymentAsync(client.Id, subscriptionId);
 
@@ -239,16 +208,5 @@ public sealed class SubscriptionPurchaseServiceTests
         db.Subscriptions.Add(subscription);
         await db.SaveChangesAsync();
         return subscription;
-    }
-
-    private static async Task AddSessionAsync(AppDbContext db, DateTime startsAtUtc)
-    {
-        db.Sessions.Add(new Session
-        {
-            ActivityType = ActivityType.Aquabike,
-            StartsAt = startsAtUtc,
-            Status = SessionStatus.Scheduled
-        });
-        await db.SaveChangesAsync();
     }
 }

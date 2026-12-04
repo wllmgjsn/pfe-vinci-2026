@@ -100,16 +100,11 @@ public static class SubscriptionPurchaseEndpoints
             NumberStyles.None,
             CultureInfo.InvariantCulture,
             out clientId);
-
     private static IResult ToResult(PurchaseResult result, Func<PurchaseSummaryResponse, IResult> onOk) =>
         result.Status switch
         {
             PurchaseStatus.Ok => onOk(result.Summary!),
             PurchaseStatus.PlanNotFound => Results.NotFound(),
-            PurchaseStatus.SessionDateRequired =>
-                Results.UnprocessableEntity(new { code = "session_date_required" }),
-            PurchaseStatus.NoSessionOnDate =>
-                Results.UnprocessableEntity(new { code = "no_session_on_date" }),
             _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
         };
 

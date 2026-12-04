@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Services;
 
-public enum PurchaseStatus { Ok, PlanNotFound, SessionDateRequired, NoSessionOnDate }
+public enum PurchaseStatus { Ok, PlanNotFound }
 
 public sealed record PurchaseResult(PurchaseStatus Status, PurchaseSummaryResponse? Summary = null);
 
@@ -15,8 +15,6 @@ public sealed record PendingPurchaseResult(PendingPurchaseStatus Status, Payment
 
 public class SubscriptionPurchaseService
 {
-    private static readonly TimeZoneInfo Brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
-
     private readonly AppDbContext _db;
     private readonly SubscriptionService _subscriptionService;
 
@@ -36,13 +34,7 @@ public class SubscriptionPurchaseService
             return new(PurchaseStatus.PlanNotFound);
         }
 
-        var dateStatus = await CheckSessionDateAsync(plan, request.SessionDate, cancellationToken);
-        if (dateStatus != PurchaseStatus.Ok)
-        {
-            return new(dateStatus);
-        }
-
-        return new(PurchaseStatus.Ok, await BuildSummaryAsync(clientId, plan, request.SessionDate, null, cancellationToken));
+        return new(PurchaseStatus.Ok, await BuildSummaryAsync(clientId, plan, null, cancellationToken));
     }
 
     // Creates the purchase, waiting for payment. The price always comes from the plan.
@@ -55,20 +47,11 @@ public class SubscriptionPurchaseService
             return new(PurchaseStatus.PlanNotFound);
         }
 
-        var dateStatus = await CheckSessionDateAsync(plan, request.SessionDate, cancellationToken);
-        if (dateStatus != PurchaseStatus.Ok)
-        {
-            return new(dateStatus);
-        }
-
-        var sessionDate = IsOneOff(plan) ? request.SessionDate : null;
         var subscription = new Subscription
         {
             ClientId = clientId,
             PlanId = plan.Id,
             PricePaid = plan.Price,
-            StartDate = sessionDate,
-            EndDate = sessionDate,
             Status = SubscriptionStatus.PendingPayment,
             PaymentMethod = PaymentMethod.Online,
             PurchasedAt = DateTime.UtcNow
@@ -76,7 +59,7 @@ public class SubscriptionPurchaseService
         _db.Subscriptions.Add(subscription);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return new(PurchaseStatus.Ok, await BuildSummaryAsync(clientId, plan, sessionDate, subscription.Id, cancellationToken));
+        return new(PurchaseStatus.Ok, await BuildSummaryAsync(clientId, plan, subscription.Id, cancellationToken));
     }
 
     // Simulated online payment: always accepted.
@@ -122,47 +105,20 @@ public class SubscriptionPurchaseService
         return new(PendingPurchaseStatus.Ok);
     }
 
-    // Same plans as the /formules page.
+    // Active Aquabike packs only. One-off sessions are sold with the booking.
     private Task<SubscriptionPlan?> FindPlanAsync(int planId, CancellationToken cancellationToken) =>
         _db.SubscriptionPlans.SingleOrDefaultAsync(
-            plan => plan.Id == planId && plan.IsActive && plan.ActivityType == ActivityType.Aquabike,
+            plan =>
+                plan.Id == planId &&
+                plan.IsActive &&
+                plan.ActivityType == ActivityType.Aquabike &&
+                plan.ValidityDuration > 0,
             cancellationToken);
-
-    // A one-off session needs a date with a session still to come.
-    private async Task<PurchaseStatus> CheckSessionDateAsync(
-        SubscriptionPlan plan, DateOnly? sessionDate, CancellationToken cancellationToken)
-    {
-        if (!IsOneOff(plan))
-        {
-            return PurchaseStatus.Ok;
-        }
-
-        if (sessionDate is null)
-        {
-            return PurchaseStatus.SessionDateRequired;
-        }
-
-        var dayStart = ToUtc(sessionDate.Value);
-        var dayEnd = ToUtc(sessionDate.Value.AddDays(1));
-        var from = dayStart > DateTime.UtcNow ? dayStart : DateTime.UtcNow;
-
-        var hasSession = await _db.Sessions.AnyAsync(session =>
-                session.ActivityType == plan.ActivityType &&
-                session.Status == SessionStatus.Scheduled &&
-                session.StartsAt > from &&
-                session.StartsAt < dayEnd,
-            cancellationToken);
-
-        return hasSession ? PurchaseStatus.Ok : PurchaseStatus.NoSessionOnDate;
-    }
 
     private async Task<PurchaseSummaryResponse> BuildSummaryAsync(
-        int clientId, SubscriptionPlan plan, DateOnly? sessionDate, int? subscriptionId,
-        CancellationToken cancellationToken)
+        int clientId, SubscriptionPlan plan, int? subscriptionId, CancellationToken cancellationToken)
     {
-        var (isQueued, startDate) = IsOneOff(plan)
-            ? (false, sessionDate!.Value)
-            : await EstimateStartAsync(clientId, plan.ActivityType, cancellationToken);
+        var (isQueued, startDate) = await EstimateStartAsync(clientId, plan.ActivityType, cancellationToken);
 
         return new PurchaseSummaryResponse(
             subscriptionId,
@@ -215,9 +171,4 @@ public class SubscriptionPurchaseService
 
         return (true, start);
     }
-
-    private static bool IsOneOff(SubscriptionPlan plan) => plan.ValidityDuration == 0;
-
-    private static DateTime ToUtc(DateOnly date) =>
-        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Brussels);
 }
