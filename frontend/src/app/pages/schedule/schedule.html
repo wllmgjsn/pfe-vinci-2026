@@ -439,6 +439,11 @@
                       >
                         {{ attendanceStatusLabel(participant.status) }}
                       </span>
+                      @if (!canUpdateAttendance()) {
+                        <p class="discret">
+                          Les présences seront disponibles le jour de la séance.
+                        </p>
+                      }
                       <div class="attendance-actions" [attr.aria-busy]="attendanceUpdating()">
                         <button
                           type="button"
@@ -446,7 +451,11 @@
                           [class.accent]="participant.status === 'Present'"
                           [class.secondaire]="participant.status !== 'Present'"
                           [attr.aria-pressed]="participant.status === 'Present'"
-                          [disabled]="attendanceUpdating() || participant.status === 'Present'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Present'
+                          "
                           [attr.aria-label]="
                             'Marquer ' +
                             participant.firstName +
@@ -464,7 +473,11 @@
                           [class.accent]="participant.status === 'Absent'"
                           [class.secondaire]="participant.status !== 'Absent'"
                           [attr.aria-pressed]="participant.status === 'Absent'"
-                          [disabled]="attendanceUpdating() || participant.status === 'Absent'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Absent'
+                          "
                           [attr.aria-label]="
                             'Marquer ' +
                             participant.firstName +

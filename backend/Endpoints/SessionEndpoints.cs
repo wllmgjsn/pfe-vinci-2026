@@ -71,7 +71,15 @@ public static class SessionEndpoints
             request.Status,
             cancellationToken);
 
-        return updated ? Results.NoContent() : Results.NotFound();
+        return updated switch
+        {
+            UpdateAttendanceStatus.Updated => Results.NoContent(),
+            UpdateAttendanceStatus.FutureSession =>
+                Results.Conflict(new { code = "attendance_not_allowed_for_future_session" }),
+            UpdateAttendanceStatus.SessionNotFound or UpdateAttendanceStatus.ReservationNotFound =>
+                Results.NotFound(),
+            _ => throw new ArgumentOutOfRangeException(nameof(updated), updated, "Unknown attendance update result.")
+        };
     }
 
     private static async Task<IResult> AddClientToSession(

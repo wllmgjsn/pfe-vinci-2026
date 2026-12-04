@@ -410,12 +410,27 @@ public class SessionService
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcStartsAt, SessionTimeZone));
     }
 
-    public async Task<bool> UpdateAttendanceAsync(
+    public async Task<UpdateAttendanceStatus> UpdateAttendanceAsync(
         int sessionId,
         int clientId,
         AttendanceStatus status,
         CancellationToken cancellationToken)
     {
+        var session = await _db.Sessions
+            .SingleOrDefaultAsync(session => session.Id == sessionId, cancellationToken);
+
+        if (session is null)
+        {
+            return UpdateAttendanceStatus.SessionNotFound;
+        }
+
+        var today = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, SessionTimeZone));
+        if (GetSessionDate(session.StartsAt) > today)
+        {
+            return UpdateAttendanceStatus.FutureSession;
+        }
+
         var reservationStatus = status switch
         {
             AttendanceStatus.Present => ReservationStatus.Present,
@@ -433,11 +448,11 @@ public class SessionService
 
         if (reservation is null)
         {
-            return false;
+            return UpdateAttendanceStatus.ReservationNotFound;
         }
 
         reservation.Status = reservationStatus;
         await _db.SaveChangesAsync(cancellationToken);
-        return true;
+        return UpdateAttendanceStatus.Updated;
     }
 }

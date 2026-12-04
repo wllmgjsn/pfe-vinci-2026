@@ -62,6 +62,21 @@ function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
+const SESSION_DATE_FORMATTER = new Intl.DateTimeFormat('fr-CA', {
+  timeZone: 'Europe/Brussels',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function dateInSessionTimeZone(value: Date): number {
+  const parts = SESSION_DATE_FORMATTER.formatToParts(value);
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const day = Number(parts.find((part) => part.type === 'day')?.value);
+  return year * 10_000 + month * 100 + day;
+}
+
 /** UC03 : consulter l'horaire et les places restantes. */
 @Component({
   imports: [DatePipe],
@@ -417,7 +432,7 @@ export class Schedule implements OnInit {
     status: AttendanceStatus,
   ): Promise<void> {
     const session = this.selectedSession();
-    if (!session || this.attendanceUpdating()) return;
+    if (!session || !this.canUpdateAttendance() || this.attendanceUpdating()) return;
 
     this.attendanceError.set('');
     this.attendanceUpdating.set(true);
@@ -433,13 +448,26 @@ export class Schedule implements OnInit {
           ),
         );
       }
-    } catch {
+    } catch (error) {
       if (this.selectedSession()?.id === session.id) {
-        this.attendanceError.set('Le statut de présence n’a pas pu être enregistré. Réessaie.');
+        const body = error instanceof HttpErrorResponse ? error.error : null;
+        this.attendanceError.set(
+          body?.code === 'attendance_not_allowed_for_future_session'
+            ? 'Les présences ne peuvent être enregistrées que le jour de la séance ou après.'
+            : 'Le statut de présence n’a pas pu être enregistré. Réessaie.',
+        );
       }
     } finally {
       this.attendanceUpdating.set(false);
     }
+  }
+
+  protected canUpdateAttendance(): boolean {
+    const session = this.selectedSession();
+    return (
+      session !== null &&
+      dateInSessionTimeZone(new Date(session.startsAt)) <= dateInSessionTimeZone(new Date())
+    );
   }
 
   protected closeParticipants(): void {
