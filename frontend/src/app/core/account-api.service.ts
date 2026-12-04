@@ -31,6 +31,11 @@ export interface AccountProfile {
   createdAt: string;
 }
 
+export type UpdateAccountProfileRequest = Pick<
+  AccountProfile,
+  'firstName' | 'lastName' | 'phoneNumber' | 'birthDate' | 'address'
+>;
+
 export interface RegisterAccountResponse {
   id: number;
   email: string;
@@ -65,6 +70,15 @@ export class AccountApi {
   profile(): Observable<AccountProfile> {
     return this.http.get<AccountProfile>('/api/account/profile')
       .pipe(tap({ error: (error) => this.forgetIfUnauthorized(error) }));
+  }
+
+  updateProfile(request: UpdateAccountProfileRequest): Observable<AccountProfile> {
+    return this.http.put<AccountProfile>('/api/account/profile', request).pipe(tap({
+      // Le prénom affiché dans l'en-tête vient de la session.
+      next: ({ firstName }) =>
+        this.currentSession.update((session) => session && { ...session, firstName }),
+      error: (error) => this.forgetIfUnauthorized(error),
+    }));
   }
 
   logout(): Observable<void> {

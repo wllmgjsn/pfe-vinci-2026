@@ -198,6 +198,14 @@ public sealed class AccountService(
         UpdateAccountProfileRequest request,
         CancellationToken cancellationToken)
     {
+        var user = await db.Users.FirstOrDefaultAsync(
+            user => user.Id == id && user.Email != null && user.PasswordHash != null,
+            cancellationToken);
+        if (user is null)
+        {
+            return new UpdateProfileResult();
+        }
+
         var firstName = request.FirstName?.Trim();
         var lastName = request.LastName?.Trim();
         var phoneNumber = request.PhoneNumber?.Trim();
@@ -206,8 +214,17 @@ public sealed class AccountService(
         var errors = new Dictionary<string, string[]>();
         AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
         AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
-        AddRequiredAndLengthError(errors, "address", address, 255, "L’adresse");
-        AddBirthDateError(errors, request.BirthDate);
+
+        // Address and birth date may stay empty, but a saved value cannot be erased.
+        if (!string.IsNullOrEmpty(address) || user.Address is not null)
+        {
+            AddRequiredAndLengthError(errors, "address", address, 255, "L’adresse");
+        }
+
+        if (request.BirthDate is not null || user.BirthDate is not null)
+        {
+            AddBirthDateError(errors, request.BirthDate);
+        }
 
         // The phone number is optional: an empty value removes it.
         AddPhoneError(errors, phoneNumber);
@@ -217,19 +234,11 @@ public sealed class AccountService(
             return new UpdateProfileResult(Errors: errors);
         }
 
-        var user = await db.Users.FirstOrDefaultAsync(
-            user => user.Id == id && user.Email != null && user.PasswordHash != null,
-            cancellationToken);
-        if (user is null)
-        {
-            return new UpdateProfileResult();
-        }
-
         user.FirstName = firstName!;
         user.LastName = lastName!;
         user.PhoneNumber = string.IsNullOrEmpty(phoneNumber) ? null : phoneNumber;
         user.BirthDate = request.BirthDate;
-        user.Address = address;
+        user.Address = string.IsNullOrEmpty(address) ? null : address;
         await db.SaveChangesAsync(cancellationToken);
 
         return new UpdateProfileResult(User: user);

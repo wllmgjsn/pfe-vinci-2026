@@ -38,7 +38,7 @@ const FIELDS: Field[] = [
   { key: 'createdAt', label: 'Membre depuis', empty: '', isDate: true },
 ];
 
-/** UC35 : consultation et (bientôt) modification du profil de l'utilisateur connecté. */
+/** UC35 : consultation et modification du profil de l'utilisateur connecté. */
 @Component({
   imports: [DatePipe, FormsModule, PersonalSubscriptions],
   templateUrl: './profile-page.html',
@@ -56,6 +56,9 @@ export class ProfilePage implements OnInit {
   protected readonly profile = signal<AccountProfile | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
+  protected readonly saving = signal(false);
+  protected readonly saved = signal(false);
+  protected readonly saveErrors = signal<string[]>([]);
   protected readonly editing = signal<ReadonlySet<string>>(new Set());
   protected draft: Draft = this.toDraft(null);
 
@@ -110,7 +113,44 @@ export class ProfilePage implements OnInit {
   }
 
   protected save(): void {
-    // TODO : envoyer this.draft au backend (UC35).
+    if (this.saving() || !this.hasChanges()) return;
+
+    this.saving.set(true);
+    this.saved.set(false);
+    this.saveErrors.set([]);
+
+    const { firstName, lastName, birthDate, phoneNumber, address } = this.draft;
+    this.accountApi
+      .updateProfile({
+        firstName,
+        lastName,
+        // Le backend attend null, et non une chaîne vide, pour une date absente.
+        birthDate: birthDate || null,
+        phoneNumber,
+        address,
+      })
+      .subscribe({
+        next: (profile) => {
+          this.profile.set(profile);
+          this.draft = this.toDraft(profile);
+          this.editing.set(new Set());
+          this.saving.set(false);
+          this.saved.set(true);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.saving.set(false);
+          if (error.status === 401) {
+            void this.router.navigateByUrl('/connexion');
+            return;
+          }
+          const errors: Record<string, string[]> | undefined = error.error?.errors;
+          this.saveErrors.set(
+            error.status === 400 && errors
+              ? Object.values(errors).flat()
+              : ['La sauvegarde a échoué. Réessaie dans un instant.'],
+          );
+        },
+      });
   }
 
   private toDraft(profile: AccountProfile | null): Draft {

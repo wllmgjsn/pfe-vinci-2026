@@ -58,7 +58,19 @@
         }
       </dl>
 
-      <button type="submit" class="save" [disabled]="!hasChanges()">Sauvegarder mes informations</button>
+      @if (saveErrors().length) {
+        <div class="feedback error" role="alert">
+          @for (message of saveErrors(); track message) {
+            <div>{{ message }}</div>
+          }
+        </div>
+      } @else if (saved() && !hasChanges()) {
+        <p class="feedback success" role="status">Vos informations ont été sauvegardées.</p>
+      }
+
+      <button type="submit" class="save" [disabled]="saving() || !hasChanges()">
+        {{ saving() ? 'Sauvegarde…' : 'Sauvegarder mes informations' }}
+      </button>
     </form>
   } @else if (error()) {
     <p class="feedback error" role="alert">{{ error() }}</p>
