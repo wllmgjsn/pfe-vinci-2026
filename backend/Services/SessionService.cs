@@ -15,21 +15,51 @@ public class SessionService
     private readonly AppDbContext _db;
     public SessionService(AppDbContext db) { _db = db; }
 
-    public async Task<List<ScheduleSessionResponse>> GetSchedule()
-    => await (
-        from s in _db.Sessions
-        orderby s.StartsAt
-        let reservedPlaces = s.Reservations.Count(r => r.Status != ReservationStatus.Cancelled)
-        let remainingPlaces = s.MaxParticipants - reservedPlaces
-        select new ScheduleSessionResponse(
-            s.Id,
-            s.ActivityType.ToString(),
-            s.StartsAt,
-            s.MaxParticipants,
-            remainingPlaces > 0 ? remainingPlaces : 0,
-            s.Status.ToString(),
-            s.CancellationReason))
-        .ToListAsync();
+    public async Task<List<ScheduleSessionResponse>> GetSchedule(
+        int? clientId = null, CancellationToken cancellationToken = default)
+    {
+        var occupied = OccupiedPlaces(_db.Reservations);
+        var sessions = await _db.Sessions
+            .OrderBy(s => s.StartsAt)
+            .Select(s => new
+            {
+                s.Id,
+                s.ActivityType,
+                s.StartsAt,
+                s.MaxParticipants,
+                RemainingPlaces = Math.Max(0, s.MaxParticipants - occupied.Count(r => r.SessionId == s.Id)),
+                s.Status,
+                s.CancellationReason,
+                IsBooked = clientId != null
+                    && occupied.Any(r => r.ClientId == clientId && r.SessionId == s.Id)
+            })
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var subscriptions = clientId is int id
+            ? await BookingService.ActiveSubscriptions(_db, id, SessionGenerator.DateInBrussels(now))
+                .AsNoTracking().ToListAsync(cancellationToken)
+            : [];
+
+        return sessions.Select(s =>
+        {
+            BookingFailure? reason = null;
+            if (clientId != null && !s.IsBooked && s.Status == SessionStatus.Scheduled && s.RemainingPlaces > 0)
+            {
+                reason = s.StartsAt <= now
+                    ? BookingFailure.DeadlinePassed
+                    : BookingService.FindSubscription(subscriptions, s.ActivityType,
+                        SessionGenerator.DateInBrussels(s.StartsAt)).Failure;
+            }
+
+            return new ScheduleSessionResponse(s.Id, s.ActivityType.ToString(), s.StartsAt,
+                s.MaxParticipants, s.RemainingPlaces, s.Status.ToString(), s.CancellationReason,
+                s.IsBooked, reason?.ToString());
+        }).ToList();
+    }
+
+    internal static IQueryable<Reservation> OccupiedPlaces(IQueryable<Reservation> reservations) =>
+        reservations.Where(r => r.Status != ReservationStatus.Cancelled);
 
     public async Task<List<SessionParticipantResponse>?> GetParticipantsAsync(
         int sessionId,
@@ -300,7 +330,7 @@ public class SessionService
         return new RemoveClientFromSessionResult(RemoveClientFromSessionStatus.Removed);
     }
 
-    private async Task<Session?> LockSessionAsync(
+    internal async Task<Session?> LockSessionAsync(
         int sessionId,
         CancellationToken cancellationToken) =>
         _db.Database.IsRelational()
@@ -312,7 +342,7 @@ public class SessionService
                 item => item.Id == sessionId,
                 cancellationToken);
 
-    private async Task<Subscription> LockSubscriptionAsync(
+    internal async Task<Subscription> LockSubscriptionAsync(
         int subscriptionId,
         CancellationToken cancellationToken) =>
         _db.Database.IsRelational()

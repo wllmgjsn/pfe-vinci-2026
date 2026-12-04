@@ -314,3 +314,13 @@ h2::first-letter {
     min-width: 35rem;
   }
 }
+
+.session-card.reservation-inactive {
+  background: #eef0ef;
+  border-color: #d7ddda;
+}
+
+.reservation-label {
+  color: #43504b;
+  font-weight: 600;
+}

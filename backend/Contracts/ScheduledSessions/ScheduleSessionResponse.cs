@@ -7,5 +7,7 @@ public record ScheduleSessionResponse(
     int MaxParticipants,
     int RemainingPlaces,
     string Status,
-    string? CancellationReason);
+    string? CancellationReason,
+    bool IsBooked = false,
+    string? BookingBlockReason = null);
 
