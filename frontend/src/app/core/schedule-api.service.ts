@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 export type SessionStatus = 'Scheduled' | 'Cancelled';
 export type Activity = 'Aquabike' | 'Aquagym' | 'Aquapower';
+export type AttendanceStatus = 'Present' | 'Absent';
 
 /** Séance renvoyée par GET /api/sessions (ScheduleSessionResponse côté backend). */
 export interface ScheduleSession {
@@ -52,6 +53,17 @@ export class ScheduleApi {
 
   getParticipants(sessionId: number): Observable<SessionParticipant[]> {
     return this.http.get<SessionParticipant[]>(`${this.baseUrl}/${sessionId}/participants`);
+  }
+
+  updateAttendance(
+    sessionId: number,
+    clientId: number,
+    status: AttendanceStatus,
+  ): Observable<void> {
+    return this.http.put<void>(
+      `${this.baseUrl}/${sessionId}/participants/${clientId}/attendance`,
+      { status },
+    );
   }
 
   searchClients(query: string): Observable<ClientSearchResult[]> {

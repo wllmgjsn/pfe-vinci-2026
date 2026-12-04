@@ -62,6 +62,10 @@ await DbSeeder.SeedSubscriptionPlansAsync(app.Services);
 await DbSeeder.SeedSubscriptionsAsync(app.Services);
 await DbSeeder.SeedTimeSlotsAsync(app.Services);
 await DbSeeder.SeedSessionsAsync(app.Services);
+if (app.Environment.IsDevelopment())
+{
+    await DbSeeder.SeedAttendanceReservationAsync(app.Services);
+}
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
@@ -71,6 +75,7 @@ app.MapAuthEndpoints();
 app.MapSubscriptionPlanEndpoints();
 app.MapSessionEndpoints();
 app.MapClientEndpoints();
+app.MapAccountEndpoints();
 app.MapSubscriptionEndpoints();
 app.MapSubscriptionPurchaseEndpoints();
 

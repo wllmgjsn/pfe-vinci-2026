@@ -1,0 +1,50 @@
+<h1>Mes abonnements</h1>
+
+@if (loading()) {
+  <p role="status">Chargement…</p>
+} @else if (error()) {
+  <p class="feedback error" role="alert">{{ error() }}</p>
+} @else {
+  <div class="grille">
+    @for (subscription of subscriptions(); track subscription.id) {
+      <article class="carte">
+        <div class="ligne entre">
+          <h2>{{ subscription.activityType }} · {{ subscription.planName }}</h2>
+          <span
+            class="badge"
+            [class.ok]="subscription.status === 'Active'"
+            [class.attention]="subscription.status === 'PendingPayment'"
+          >
+            {{ statusLabels[subscription.status] }}
+          </span>
+        </div>
+
+        <p class="restantes">
+          <strong class="prix">{{ subscription.remainingSessions }}</strong>
+          séance(s) restante(s) sur {{ subscription.sessionCount }}
+        </p>
+
+        <dl>
+          @if (subscription.status === 'Upcoming' && subscription.startDate) {
+            <div>
+              <dt>À partir du</dt>
+              <dd>{{ subscription.startDate | date: 'EEE d MMM y' }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Valable jusqu’au</dt>
+            <dd>
+              @if (subscription.endDate) {
+                {{ subscription.endDate | date: 'EEE d MMM y' }}
+              } @else {
+                Date connue à l’activation
+              }
+            </dd>
+          </div>
+        </dl>
+      </article>
+    } @empty {
+      <p>Aucun abonnement en cours.</p>
+    }
+  </div>
+}

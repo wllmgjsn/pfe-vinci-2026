@@ -412,6 +412,7 @@
                   <th scope="col">Prénom</th>
                   <th scope="col">Formule d’abonnement</th>
                   <th scope="col">Statut de l’abonnement</th>
+                  <th scope="col">Présence</th>
                   @if (canAddClientToSession()) {
                     <th scope="col">Action</th>
                   }
@@ -429,6 +430,66 @@
                       <span class="badge subscription-status">
                         {{ subscriptionStatusLabel(participant.subscriptionStatus) }}
                       </span>
+                    </td>
+                    <td data-label="Présence">
+                      <span
+                        class="badge attendance-status"
+                        [class.ok]="participant.status === 'Present'"
+                        [class.non]="participant.status === 'Absent'"
+                      >
+                        {{ attendanceStatusLabel(participant.status) }}
+                      </span>
+                      @if (!canUpdateAttendance()) {
+                        <p class="discret">
+                          Les présences seront disponibles le jour de la séance.
+                        </p>
+                      }
+                      <div class="attendance-actions" [attr.aria-busy]="attendanceUpdating()">
+                        <button
+                          type="button"
+                          class="attendance-button"
+                          [class.accent]="participant.status === 'Present'"
+                          [class.secondaire]="participant.status !== 'Present'"
+                          [attr.aria-pressed]="participant.status === 'Present'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Present'
+                          "
+                          [attr.aria-label]="
+                            'Marquer ' +
+                            participant.firstName +
+                            ' ' +
+                            participant.lastName +
+                            ' présent'
+                          "
+                          (click)="updateAttendance(participant, 'Present')"
+                        >
+                          Présent
+                        </button>
+                        <button
+                          type="button"
+                          class="attendance-button"
+                          [class.accent]="participant.status === 'Absent'"
+                          [class.secondaire]="participant.status !== 'Absent'"
+                          [attr.aria-pressed]="participant.status === 'Absent'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Absent'
+                          "
+                          [attr.aria-label]="
+                            'Marquer ' +
+                            participant.firstName +
+                            ' ' +
+                            participant.lastName +
+                            ' absent'
+                          "
+                          (click)="updateAttendance(participant, 'Absent')"
+                        >
+                          Absent
+                        </button>
+                      </div>
                     </td>
                     @if (canAddClientToSession()) {
                       <td data-label="Action">
@@ -451,6 +512,9 @@
               </tbody>
             </table>
           </div>
+        }
+        @if (attendanceError()) {
+          <p class="attendance-update-error" role="alert">{{ attendanceError() }}</p>
         }
       }
     </div>

@@ -132,6 +132,120 @@ describe('Horaire - participants', () => {
     expect(page.querySelector('dialog')).toBeNull();
   });
 
+  it('met à jour le statut de présence dans la fenêtre après succès du PUT', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    await renderSchedule();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const presentButton = dialog.querySelector<HTMLButtonElement>(
+      '[aria-label="Marquer Camille Dupont présent"]',
+    )!;
+    presentButton.click();
+
+    const presentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(presentRequest.request.body).toEqual({ status: 'Present' });
+    presentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Présent');
+    expect(
+      dialog.querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont présent"]')
+        ?.disabled,
+    ).toBe(true);
+
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont absent"]')!
+      .click();
+    const absentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(absentRequest.request.body).toEqual({ status: 'Absent' });
+    absentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Absent');
+  });
+
+  it('désactive la prise de présence avant le jour de la séance', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(12, 0, 0, 0);
+    await renderSchedule(5, 5, tomorrow.toISOString());
+    const page = fixture.nativeElement as HTMLElement;
+
+    if (tomorrow.getDay() === 1) {
+      page.querySelector<HTMLButtonElement>('.entre button:last-child')!.click();
+      fixture.detectChanges();
+    }
+
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('Les présences seront disponibles le jour de la séance.');
+    expect(
+      dialog.querySelector<HTMLButtonElement>(
+        '[aria-label="Marquer Camille Dupont présent"]',
+      )?.disabled,
+    ).toBe(true);
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont présent"]')!
+      .click();
+    http.expectNone({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+  });
+
   it('permet à un administrateur de confirmer un ajout malgré une séance complète', async () => {
     const login = firstValueFrom(
       TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),

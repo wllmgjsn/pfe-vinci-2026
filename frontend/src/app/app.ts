@@ -25,7 +25,6 @@ export class App {
   /** Uniquement les pages qui existent déjà. */
   protected readonly liens = computed<Lien[]>(() => {
     const role = this.session()?.role ?? '';
-    if (role === 'Client') return [{ url: '/mes-abonnements', texte: 'Mes abonnements' }];
     return STAFF_ROLES.includes(role) ? [{ url: '/create-client-profile', texte: 'Nouveau client' }] : [];
   });
 

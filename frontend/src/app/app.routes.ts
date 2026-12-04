@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { clientGuard } from './core/client.guard';
+import { authGuard } from './core/auth.guard';
 import { staffGuard } from './core/staff.guard';
 
 export const routes: Routes = [
@@ -15,9 +15,9 @@ export const routes: Routes = [
   },
   { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
   {
-    path: 'mes-abonnements',
-    canActivate: [clientGuard],
-    loadComponent: () => import('./pages/my-subscriptions/my-subscription').then((page) => page.MySubscriptions),
+    path: 'profil',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
   },
   {
     path: 'create-client-profile',

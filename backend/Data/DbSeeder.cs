@@ -42,6 +42,11 @@ public sealed class SeedTimeSlot
     public List<string> StartTimes { get; set; } = [];   // "18:30", "19:30"...
 }
 
+public sealed class SeedAttendanceReservation
+{
+    public string ClientEmail { get; set; } = "";
+}
+
 public static class DbSeeder
 {
     public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
@@ -232,5 +237,92 @@ public static class DbSeeder
 
         var today = SessionGenerator.TodayInBrussels();
         await generator.GenerateAsync(today, today.AddYears(1).AddDays(-1), cancellationToken);
+    }
+
+    public static async Task SeedAttendanceReservationAsync(
+        IServiceProvider services,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+            .CreateLogger(nameof(DbSeeder));
+
+        var seed = configuration.GetSection("Seed:AttendanceReservation").Get<SeedAttendanceReservation>()
+            ?? throw new InvalidOperationException("Seed:AttendanceReservation configuration is required.");
+        var clientEmail = seed.ClientEmail.Trim().ToLowerInvariant();
+
+        if (clientEmail.Length == 0)
+        {
+            throw new InvalidOperationException("Seed:AttendanceReservation:ClientEmail must not be empty.");
+        }
+
+        var client = await db.Users.SingleOrDefaultAsync(
+            user => user.Email == clientEmail && user.Role == Role.Client,
+            cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"Attendance test client '{clientEmail}' was not found.");
+
+        var session = await db.Sessions
+            .Where(item => item.Status == SessionStatus.Scheduled)
+            .OrderBy(item => item.StartsAt)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException("No scheduled session is available for attendance test data.");
+
+        var existingReservation = await db.Reservations.AnyAsync(
+            reservation => reservation.ClientId == client.Id && reservation.SessionId == session.Id,
+            cancellationToken);
+
+        if (existingReservation)
+        {
+            return;
+        }
+
+        var plan = await db.SubscriptionPlans
+            .Where(item =>
+                item.ActivityType == session.ActivityType &&
+                item.IsActive &&
+                item.ValidityDuration > 0)
+            .OrderBy(item => item.SessionCount)
+            .ThenBy(item => item.ValidityDuration)
+            .ThenBy(item => item.Name)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"No active subscription plan is available for {session.ActivityType}.");
+
+        var startDate = SessionGenerator.TodayInBrussels();
+        var endDate = plan.DurationUnit switch
+        {
+            DurationUnit.Week => startDate.AddDays(plan.ValidityDuration * 7),
+            DurationUnit.Month => startDate.AddMonths(plan.ValidityDuration),
+            _ => throw new InvalidOperationException($"Unsupported plan duration unit: {plan.DurationUnit}.")
+        };
+        var subscription = new Subscription
+        {
+            ClientId = client.Id,
+            PlanId = plan.Id,
+            PricePaid = plan.Price,
+            StartDate = startDate,
+            EndDate = endDate,
+            SessionsUsed = 0,
+            Status = SubscriptionStatus.Active,
+            PaymentMethod = PaymentMethod.Online
+        };
+
+        db.Subscriptions.Add(subscription);
+        db.Reservations.Add(new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            Subscription = subscription,
+            Status = ReservationStatus.Confirmed
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation(
+            "Attendance test reservation created for {Email} in session {SessionId}.",
+            clientEmail,
+            session.Id);
     }
 }

@@ -1,0 +1,147 @@
+/* Carte plus large que les autres pages (.account-card fait 560px). */
+:host {
+  width: min(100%, 960px);
+  margin: 0 auto;
+}
+
+/* Version plus compacte en hauteur pour que la page tienne sans défiler. */
+.card {
+  padding: clamp(20px, 3vw, 32px) clamp(20px, 4vw, 40px);
+}
+
+.card h1 {
+  font-size: clamp(1.6rem, 4vw, 2rem);
+}
+
+.intro {
+  margin: 6px 0 20px;
+}
+
+/* 3 colonnes : Prénom | Nom | Naissance, E-mail (×2) | Téléphone, Adresse (×2) | Membre depuis. */
+.profile {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem 1.25rem;
+  margin: 0;
+}
+
+.profile .wide {
+  grid-column: span 2;
+}
+
+.profile dt {
+  color: var(--gris);
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+
+/* Chaque information est dans une boîte, le crayon au bout à droite. */
+.profile dd.box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 6px 0 12px;
+  border: 1px solid #c8d9dc;
+  border-radius: 9px;
+  background: #fff;
+  color: #173a45;
+  font-weight: 600;
+}
+
+.profile dd.box.readonly {
+  padding-right: 12px;
+  background: var(--fond);
+}
+
+.profile dd.box.editing:focus-within {
+  border-color: #168d92;
+  outline: 3px solid rgb(22 141 146 / 15%);
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Le champ de saisie se fond dans la boîte : c'est la boîte qui porte la bordure. */
+.card .box input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 400;
+}
+
+.card .box input:focus {
+  outline: none;
+}
+
+.empty {
+  color: var(--gris);
+  font-weight: 400;
+  font-style: italic;
+}
+
+/* Remet à zéro le style des boutons de .card pour le petit crayon. */
+.card .pencil {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  min-height: 0;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--petrole);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.card .pencil:hover:not(:disabled),
+.card .pencil.active {
+  background: var(--lime);
+  color: var(--petrole-fonce);
+}
+
+.save {
+  margin-top: 1.25rem;
+}
+
+/* Le bouton ne prend pas toute la largeur de la carte, aligné à droite. */
+.save {
+  display: block;
+  margin-left: auto;
+  padding: 0 1.75rem;
+}
+
+@media (max-width: 720px) {
+  .profile {
+    grid-template-columns: 1fr;
+  }
+
+  .profile .wide {
+    grid-column: auto;
+  }
+
+  .save {
+    width: 100%;
+  }
+}
+
+/* Grisé tant qu'aucune information n'a été modifiée. */
+.card .save:disabled {
+  background: #c8d2d4;
+  color: #6b7c80;
+  cursor: not-allowed;
+  opacity: 1;
+}

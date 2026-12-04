@@ -18,6 +18,7 @@ public class SessionService
     public async Task<List<ScheduleSessionResponse>> GetSchedule()
     => await (
         from s in _db.Sessions
+        orderby s.StartsAt
         let reservedPlaces = s.Reservations.Count(r => r.Status != ReservationStatus.Cancelled)
         let remainingPlaces = s.MaxParticipants - reservedPlaces
         select new ScheduleSessionResponse(
@@ -412,5 +413,51 @@ public class SessionService
     {
         var utcStartsAt = DateTime.SpecifyKind(startsAt, DateTimeKind.Utc);
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcStartsAt, SessionTimeZone));
+    }
+
+    public async Task<UpdateAttendanceStatus> UpdateAttendanceAsync(
+        int sessionId,
+        int clientId,
+        AttendanceStatus status,
+        CancellationToken cancellationToken)
+    {
+        var session = await _db.Sessions
+            .SingleOrDefaultAsync(session => session.Id == sessionId, cancellationToken);
+
+        if (session is null)
+        {
+            return UpdateAttendanceStatus.SessionNotFound;
+        }
+
+        var today = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, SessionTimeZone));
+        if (GetSessionDate(session.StartsAt) > today)
+        {
+            return UpdateAttendanceStatus.FutureSession;
+        }
+
+        var reservationStatus = status switch
+        {
+            AttendanceStatus.Present => ReservationStatus.Present,
+            AttendanceStatus.Absent => ReservationStatus.Absent,
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Invalid attendance status.")
+        };
+
+        var reservation = await _db.Reservations
+            .SingleOrDefaultAsync(
+                reservation =>
+                    reservation.SessionId == sessionId &&
+                    reservation.ClientId == clientId &&
+                    reservation.Status != ReservationStatus.Cancelled,
+                cancellationToken);
+
+        if (reservation is null)
+        {
+            return UpdateAttendanceStatus.ReservationNotFound;
+        }
+
+        reservation.Status = reservationStatus;
+        await _db.SaveChangesAsync(cancellationToken);
+        return UpdateAttendanceStatus.Updated;
     }
 }
