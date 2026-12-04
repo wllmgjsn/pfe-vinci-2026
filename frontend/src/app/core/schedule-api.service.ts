@@ -21,6 +21,7 @@ export interface SessionParticipant {
   clientId: number;
   firstName: string;
   lastName: string;
+  status: string;
   subscriptionPlanName: string;
   subscriptionStatus: string;
 }

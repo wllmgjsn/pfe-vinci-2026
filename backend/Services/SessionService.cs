@@ -29,20 +29,26 @@ public class SessionService
         int sessionId,
         CancellationToken cancellationToken)
     {
-        if (!await _db.Sessions.AnyAsync(session => session.Id == sessionId, cancellationToken))
+        var sessionExists = await _db.Sessions
+            .AnyAsync(session => session.Id == sessionId, cancellationToken);
+
+        if (!sessionExists)
         {
             return null;
         }
 
         return await _db.Reservations
-            .Where(reservation => reservation.SessionId == sessionId
-                && reservation.Status != ReservationStatus.Cancelled)
+            .AsNoTracking()
+            .Where(reservation =>
+                reservation.SessionId == sessionId &&
+                reservation.Status != ReservationStatus.Cancelled)
             .OrderBy(reservation => reservation.Client.LastName)
             .ThenBy(reservation => reservation.Client.FirstName)
             .Select(reservation => new SessionParticipantResponse(
                 reservation.ClientId,
                 reservation.Client.FirstName,
                 reservation.Client.LastName,
+                reservation.Status.ToString(),
                 reservation.Subscription.Plan.Name,
                 reservation.Subscription.Status.ToString()))
             .ToListAsync(cancellationToken);
