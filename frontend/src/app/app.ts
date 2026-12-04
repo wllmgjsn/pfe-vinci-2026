@@ -23,11 +23,11 @@ export class App {
   protected readonly error = signal('');
 
   /** Uniquement les pages qui existent déjà. */
-  protected readonly liens = computed<Lien[]>(() =>
-    STAFF_ROLES.includes(this.session()?.role ?? '')
-      ? [{ url: '/create-client-profile', texte: 'Nouveau client' }]
-      : [],
-  );
+  protected readonly liens = computed<Lien[]>(() => {
+    const role = this.session()?.role ?? '';
+    if (role === 'Client') return [{ url: '/mes-abonnements', texte: 'Mes abonnements' }];
+    return STAFF_ROLES.includes(role) ? [{ url: '/create-client-profile', texte: 'Nouveau client' }] : [];
+  });
 
   protected deconnecter(): void {
     this.error.set('');
