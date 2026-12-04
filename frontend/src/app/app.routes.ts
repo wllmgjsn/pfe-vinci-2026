@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
+import { clientGuard } from './core/client.guard';
 import { staffGuard } from './core/staff.guard';
 
 export const routes: Routes = [
@@ -9,7 +10,7 @@ export const routes: Routes = [
   { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
   {
     path: 'formules/:planId/achat',
-    canActivate: [authGuard],
+    canActivate: [clientGuard],
     loadComponent: () =>
       import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
   },

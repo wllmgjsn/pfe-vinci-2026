@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AccountApi } from '../core/account-api.service';
+import { STAFF_ROLES } from '../core/staff.guard';
 import { SubscriptionPlan, SubscriptionPlanApi } from '../core/subscription-plan-api.service';
 
 @Component({
@@ -12,6 +14,7 @@ import { SubscriptionPlan, SubscriptionPlanApi } from '../core/subscription-plan
 })
 export class SubscriptionPlans implements OnInit {
   private readonly subscriptionPlanApi = inject(SubscriptionPlanApi);
+  private readonly accountApi = inject(AccountApi);
   private readonly priceFormatter = new Intl.NumberFormat('fr-FR', {
     style: 'currency',
     currency: 'EUR',
@@ -20,6 +23,8 @@ export class SubscriptionPlans implements OnInit {
   protected readonly plans = signal<SubscriptionPlan[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
+  // Staff members do not buy subscriptions.
+  protected readonly isStaff = computed(() => STAFF_ROLES.includes(this.accountApi.current()?.role ?? ''));
 
   async ngOnInit(): Promise<void> {
     await this.loadPlans();
@@ -40,6 +45,15 @@ export class SubscriptionPlans implements OnInit {
 
     const unit = plan.validityDuration === 1 ? 'semaine' : 'semaines';
     return `${plan.validityDuration} ${unit}`;
+  }
+
+  // Visitors log in first. One-off sessions are bought from the schedule.
+  protected choiceLink(plan: SubscriptionPlan): string | (string | number)[] {
+    if (!this.accountApi.current()) {
+      return '/connexion';
+    }
+
+    return plan.validityDuration === 0 ? '/horaire' : ['/formules', plan.id, 'achat'];
   }
 
   protected retry(): void {
