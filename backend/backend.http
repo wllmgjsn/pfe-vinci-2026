@@ -14,6 +14,16 @@ Accept: application/json
 
 ###
 
+### Attendance update without login: expected 401
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/2147483647/attendance
+Content-Type: application/json
+
+{
+  "status": "Present"
+}
+
+###
+
 ### Login as a seeded Student; REST Client keeps the authentication cookie for later requests
 # Use the credentials for a Student or Admin from appsettings.Development.json.
 POST {{backend_HostAddress}}/api/auth/login
@@ -27,8 +37,46 @@ Content-Type: application/json
 ###
 
 ### Participants request after login: expected 200 (possibly an empty array without reservation seed data)
+# @name getParticipants
 GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
 Accept: application/json
+
+###
+
+### Mark the first participant as present: expected 204
+# Requires at least one active reservation for the first session.
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/{{getParticipants.response.body.$[0].clientId}}/attendance
+Content-Type: application/json
+
+{
+  "status": "Present"
+}
+
+###
+
+### Mark the first participant as absent: expected 204
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/{{getParticipants.response.body.$[0].clientId}}/attendance
+Content-Type: application/json
+
+{
+  "status": "Absent"
+}
+
+###
+
+### Check the participant status; the first participant should now be Absent
+GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
+Accept: application/json
+
+###
+
+### Attendance update for a non-existent participant: expected 404
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/2147483647/attendance
+Content-Type: application/json
+
+{
+  "status": "Present"
+}
 
 ###
 

@@ -53,4 +53,35 @@ public class SessionService
                 reservation.Subscription.Status.ToString()))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<bool> UpdateAttendanceAsync(
+        int sessionId,
+        int clientId,
+        AttendanceStatus status,
+        CancellationToken cancellationToken)
+    {
+        var reservationStatus = status switch
+        {
+            AttendanceStatus.Present => ReservationStatus.Present,
+            AttendanceStatus.Absent => ReservationStatus.Absent,
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Invalid attendance status.")
+        };
+
+        var reservation = await _db.Reservations
+            .SingleOrDefaultAsync(
+                reservation =>
+                    reservation.SessionId == sessionId &&
+                    reservation.ClientId == clientId &&
+                    reservation.Status != ReservationStatus.Cancelled,
+                cancellationToken);
+
+        if (reservation is null)
+        {
+            return false;
+        }
+
+        reservation.Status = reservationStatus;
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
 }
