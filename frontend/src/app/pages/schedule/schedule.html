@@ -40,10 +40,30 @@
               <span class="discret">{{ s.cancellationReason }}</span>
             }
           </span>
-        } @else if (s.remainingPlaces === 0) {
-          <span class="badge non">Complète</span>
         } @else {
-          <span class="badge ok">{{ s.remainingPlaces }} / {{ s.maxParticipants }} places</span>
+          <span class="ligne">
+            @if (s.remainingPlaces <= 0) {
+              <span class="badge non">Complète</span>
+            } @else {
+              <span class="badge ok">{{ s.remainingPlaces }} / {{ s.maxParticipants }} places</span>
+            }
+            @if (isClient()) {
+              @if (bookedIds().has(s.id)) {
+                <span class="badge ok">Réservée</span>
+              } @else if (s.remainingPlaces > 0) {
+                <button type="button" [disabled]="bookingId() !== null" (click)="book(s.id)">
+                  {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
+                </button>
+              }
+            }
+          </span>
+        }
+        @if (bookingFeedback(); as feedback) {
+          @if (feedback.sessionId === s.id) {
+            <p class="badge" [class.non]="feedback.error" [class.ok]="!feedback.error" role="status">
+              {{ feedback.text }}
+            </p>
+          }
         }
       </div>
     }

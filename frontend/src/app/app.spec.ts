@@ -182,4 +182,45 @@ describe('Parcours du compte', () => {
     expect(page.textContent).toContain('Séance unique');
     expect(page.textContent).toContain('5 semaines');
   });
+
+  it('réserve depuis l’horaire, met à jour les places et affiche le refus du backend', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/horaire');
+    fixture.detectChanges();
+
+    const startsAt = new Date();
+    startsAt.setHours(23, 59, 0, 0);
+    const session = {
+      activityType: 'Aquabike',
+      startsAt: startsAt.toISOString(),
+      maxParticipants: 16,
+      remainingPlaces: 16,
+      status: 'Scheduled',
+      cancellationReason: null,
+    };
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    http.expectOne('/api/sessions').flush([{ id: 1, ...session }, { id: 2, ...session }]);
+
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelectorAll('.carte button')).toHaveLength(2);
+    page.querySelector<HTMLButtonElement>('.carte button')!.click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
+      sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
+    });
+    await fixture.whenStable();
+    expect(page.querySelector('.carte')?.textContent).toContain('15 / 16 places');
+    expect(page.querySelector('.carte')?.textContent).toContain('Réservée');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
+
+    page.querySelector<HTMLButtonElement>('.carte button')!.click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/2/reservations' }).flush(
+      { error: 'Il ne reste plus de séance sur ton abonnement.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain(
+      'Il ne reste plus de séance sur ton abonnement.',
+    );
+  });
 });

@@ -1,6 +1,9 @@
-import { DatePipe, TitleCasePipe } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
+import { AccountApi } from '../../core/account-api.service';
 import { Activity, ScheduleApi, ScheduleSession } from '../../core/schedule-api.service';
 
 /** Une journée de l'horaire et ses séances, triées par heure. */
@@ -31,7 +34,7 @@ function isSameDay(a: Date, b: Date): boolean {
 
 /** UC03 : consulter l'horaire et les places restantes. */
 @Component({
-  imports: [DatePipe, TitleCasePipe],
+  imports: [DatePipe],
   templateUrl: './schedule.html',
   styles: [
   ':host { display: block; width: 100%; }',
@@ -40,6 +43,13 @@ function isSameDay(a: Date, b: Date): boolean {
 })
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);
+  private readonly accountApi = inject(AccountApi);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly isClient = computed(() => this.accountApi.current()?.role === 'Client');
+  protected readonly bookingId = signal<number | null>(null);
+  protected readonly bookedIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly bookingFeedback = signal<{ sessionId: number; text: string; error: boolean } | null>(null);
 
   protected readonly sessions = signal<ScheduleSession[]>([]);
   protected readonly loading = signal(true);
@@ -64,12 +74,53 @@ export class Schedule implements OnInit {
   );
 
   async ngOnInit(): Promise<void> {
+    if (!this.accountApi.current()) {
+      // The public schedule remains available while the cookie session is checked.
+      this.accountApi.session().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        error: () => undefined,
+      });
+    }
+
     try {
       this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
     } catch {
       this.error.set("Impossible de charger l'horaire. Réessayez dans un instant.");
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected async book(sessionId: number): Promise<void> {
+    if (this.bookingId() !== null) return;
+
+    this.bookingId.set(sessionId);
+    this.bookingFeedback.set(null);
+    try {
+      const booking = await firstValueFrom(this.scheduleApi.book(sessionId));
+      this.sessions.update((sessions) => sessions.map((session) =>
+        session.id === booking.sessionId
+          ? { ...session, remainingPlaces: booking.remainingPlaces }
+          : session,
+      ));
+      this.bookedIds.update((ids) => new Set([...ids, booking.sessionId]));
+      const credits = booking.remainingCredits;
+      this.bookingFeedback.set({
+        sessionId,
+        text: `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
+        error: false,
+      });
+    } catch (error) {
+      this.bookingFeedback.set({
+        sessionId,
+        text: error instanceof HttpErrorResponse && error.status === 401
+          ? 'Reconnecte-toi pour réserver une séance.'
+          : error instanceof HttpErrorResponse && typeof error.error?.error === 'string'
+            ? error.error.error
+            : 'Impossible de réserver la séance. Réessaie dans un instant.',
+        error: true,
+      });
+    } finally {
+      this.bookingId.set(null);
     }
   }
 
