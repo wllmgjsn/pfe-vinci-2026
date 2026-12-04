@@ -65,6 +65,10 @@ export class ScheduleApi {
     return this.http.post<SessionParticipant>(`${this.baseUrl}/${sessionId}/participants`, request);
   }
 
+  removeClientFromSession(sessionId: number, clientId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${sessionId}/participants/${clientId}`);
+  }
+
   cancelSession(sessionId: number, request: CancelSessionRequest): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${sessionId}/cancel`, request);
   }

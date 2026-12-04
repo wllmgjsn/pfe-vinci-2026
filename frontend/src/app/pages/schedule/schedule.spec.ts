@@ -326,6 +326,82 @@ describe('Horaire - participants', () => {
     expect(page.querySelector('dialog.cancellation-dialog')).toBeNull();
   });
 
+  it('permet à un administrateur de retirer un participant et actualise la séance', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(3, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Present',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const removeButtons = dialog.querySelectorAll<HTMLButtonElement>('.remove-participant-button');
+    expect(removeButtons.length).toBe(2);
+    expect(removeButtons[0].disabled).toBe(false);
+    expect(removeButtons[1].disabled).toBe(true);
+
+    removeButtons[0].click();
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('Retirer Camille Dupont ?');
+    expect(dialog.querySelector('.removal-panel input')).toBeNull();
+    const confirmButton = dialog.querySelector<HTMLButtonElement>(
+      '.remove-participant-confirm-button',
+    )!;
+    expect(confirmButton).not.toBeNull();
+    confirmButton.click();
+
+    http.expectOne({
+      method: 'DELETE',
+      url: '/api/sessions/17/participants/5',
+    }).flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt,
+        maxParticipants: 5,
+        remainingPlaces: 4,
+        status: 'Scheduled',
+        cancellationReason: null,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Camille Dupont a été retiré');
+    expect(dialog.querySelector('.participant-table')).toBeNull();
+    expect(dialog.textContent).toContain('4');
+  });
+
   it('explique qu’une confirmation ne crée pas un abonnement manquant', async () => {
     const login = firstValueFrom(
       TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
@@ -473,12 +549,22 @@ describe('Horaire - participants', () => {
     await renderSchedule(5, 5, new Date(Date.now() + 60 * 60 * 1000).toISOString());
     const page = fixture.nativeElement as HTMLElement;
     page.querySelector<HTMLButtonElement>('.participant-button')?.click();
-    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(page.querySelector('.add-client-button')).toBeNull();
     expect(page.querySelector('.cancel-session-button')).toBeNull();
+    expect(page.querySelector('.remove-participant-button')).toBeNull();
   });
 
   async function renderSchedule(

@@ -109,6 +109,10 @@ export class Schedule implements OnInit {
   protected readonly clientAdditionWarnings = signal<string[]>([]);
   protected readonly confirmationPending = signal(false);
   protected readonly additionNotice = signal('');
+  protected readonly participantPendingRemoval = signal<SessionParticipant | null>(null);
+  protected readonly participantRemovalLoading = signal(false);
+  protected readonly participantRemovalError = signal('');
+  protected readonly participantRemovalNotice = signal('');
   protected readonly cancellationParticipants = signal<SessionParticipant[]>([]);
   protected readonly cancellationParticipantsLoading = signal(false);
   protected readonly cancellationParticipantsError = signal('');
@@ -181,6 +185,8 @@ export class Schedule implements OnInit {
 
   protected viewParticipants(session: ScheduleSession): void {
     this.selectedSession.set(session);
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalNotice.set('');
     void this.loadParticipants(session);
   }
 
@@ -192,6 +198,9 @@ export class Schedule implements OnInit {
   protected openAddClient(): void {
     this.addClientMode.set(true);
     this.additionNotice.set('');
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
     this.resetClientSearch();
   }
 
@@ -339,6 +348,61 @@ export class Schedule implements OnInit {
     }
   }
 
+  protected canRemoveParticipant(
+    session: ScheduleSession,
+    participant: SessionParticipant,
+  ): boolean {
+    return (
+      this.canAddClientToSession() &&
+      session.status === 'Scheduled' &&
+      Date.parse(session.startsAt) > Date.now() &&
+      participant.status === 'Confirmed'
+    );
+  }
+
+  protected requestParticipantRemoval(participant: SessionParticipant): void {
+    const session = this.selectedSession();
+    if (!session || !this.canRemoveParticipant(session, participant)) return;
+
+    this.addClientMode.set(false);
+    this.resetClientSearch();
+    this.participantPendingRemoval.set(participant);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
+  }
+
+  protected cancelParticipantRemoval(): void {
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalError.set('');
+  }
+
+  protected async confirmParticipantRemoval(): Promise<void> {
+    const session = this.selectedSession();
+    const participant = this.participantPendingRemoval();
+    if (!session || !participant || this.participantRemovalLoading()) return;
+
+    this.participantRemovalLoading.set(true);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
+    try {
+      await firstValueFrom(
+        this.scheduleApi.removeClientFromSession(session.id, participant.clientId),
+      );
+      this.participantPendingRemoval.set(null);
+      this.participantRemovalNotice.set(
+        `${participant.firstName} ${participant.lastName} a été retiré; un crédit a été restitué.`,
+      );
+      await Promise.all([
+        this.loadParticipants(session),
+        this.refreshScheduleAfterParticipantRemoval(),
+      ]);
+    } catch (error) {
+      this.handleParticipantRemovalError(error);
+    } finally {
+      this.participantRemovalLoading.set(false);
+    }
+  }
+
   protected closeParticipants(): void {
     const dialog = this.participantsDialog()?.nativeElement;
     if (dialog?.open) dialog.close();
@@ -435,6 +499,39 @@ export class Schedule implements OnInit {
     }
   }
 
+  private async refreshScheduleAfterParticipantRemoval(): Promise<void> {
+    try {
+      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+    } catch {
+      this.participantRemovalNotice.set(
+        'Le client a été retiré, mais les places restantes n’ont pas pu être actualisées.',
+      );
+    }
+  }
+
+  private handleParticipantRemovalError(error: unknown): void {
+    if (!(error instanceof HttpErrorResponse)) {
+      this.participantRemovalError.set('Le retrait du participant a échoué. Réessayez.');
+      return;
+    }
+
+    const body = error.error as { code?: unknown };
+    const code = typeof body?.code === 'string' ? body.code : '';
+    this.participantRemovalError.set(
+      code === 'attendance_already_recorded'
+        ? 'Une présence ou une absence a déjà été enregistrée pour ce participant.'
+        : code === 'reservation_already_cancelled'
+          ? 'Cette réservation est déjà annulée.'
+          : code === 'session_unavailable'
+            ? 'La séance est annulée ou a déjà commencé.'
+            : error.status === 401 || error.status === 403
+              ? 'Vous n’êtes pas autorisé à retirer ce participant.'
+              : error.status === 404
+                ? 'Le participant ou la réservation est introuvable.'
+                : 'Le retrait du participant a échoué. Réessayez.',
+    );
+  }
+
   private handleSessionCancellationError(error: unknown): void {
     if (!(error instanceof HttpErrorResponse)) {
       this.cancellationError.set('L’annulation de la séance a échoué. Réessayez.');
@@ -521,6 +618,10 @@ export class Schedule implements OnInit {
     this.participantsError.set('');
     this.addClientMode.set(false);
     this.additionNotice.set('');
+    this.participantPendingRemoval.set(null);
+    this.participantRemovalLoading.set(false);
+    this.participantRemovalError.set('');
+    this.participantRemovalNotice.set('');
     this.resetClientSearch();
   }
 

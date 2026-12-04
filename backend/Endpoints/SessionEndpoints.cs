@@ -18,6 +18,12 @@ public static class SessionEndpoints
             .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
             .WithName("AddClientToSession")
             .WithTags("Sessions");
+        endpoints.MapDelete(
+                "/api/sessions/{sessionId:int}/participants/{clientId:int}",
+                RemoveClientFromSession)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("RemoveClientFromSession")
+            .WithTags("Sessions");
         endpoints.MapPost("/api/sessions/{sessionId:int}/cancel", CancelSession)
             .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
             .WithName("CancelSession")
@@ -70,6 +76,32 @@ public static class SessionEndpoints
                     code = "subscription_required",
                     message = "L’ajout est impossible sans abonnement valide associé à la réservation."
                 }),
+            _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
+        };
+    }
+
+    private static async Task<IResult> RemoveClientFromSession(
+        int sessionId,
+        int clientId,
+        SessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessionService.RemoveClientFromSessionAsync(
+            sessionId,
+            clientId,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            RemoveClientFromSessionStatus.Removed => Results.NoContent(),
+            RemoveClientFromSessionStatus.SessionNotFound or
+                RemoveClientFromSessionStatus.ReservationNotFound => Results.NotFound(),
+            RemoveClientFromSessionStatus.SessionUnavailable =>
+                Results.Conflict(new { code = "session_unavailable" }),
+            RemoveClientFromSessionStatus.ReservationAlreadyCancelled =>
+                Results.Conflict(new { code = "reservation_already_cancelled" }),
+            RemoveClientFromSessionStatus.AttendanceAlreadyRecorded =>
+                Results.Conflict(new { code = "attendance_already_recorded" }),
             _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
         };
     }
