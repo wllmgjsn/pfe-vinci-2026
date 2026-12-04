@@ -22,4 +22,31 @@ public async Task<List<ScheduleSessionResponse>> GetSchedule()
             s.CancellationReason))
         .ToListAsync();
 
+    public async Task<List<SessionParticipantResponse>?> GetParticipants(
+        int sessionId,
+        CancellationToken cancellationToken)
+    {
+        var sessionExists = await _db.Sessions
+            .AnyAsync(session => session.Id == sessionId, cancellationToken);
+
+        if (!sessionExists)
+        {
+            return null;
+        }
+
+        return await _db.Reservations
+            .AsNoTracking()
+            .Where(reservation =>
+                reservation.SessionId == sessionId &&
+                reservation.Status != ReservationStatus.Cancelled)
+            .OrderBy(reservation => reservation.Client.LastName)
+            .ThenBy(reservation => reservation.Client.FirstName)
+            .Select(reservation => new SessionParticipantResponse(
+                reservation.ClientId,
+                reservation.Client.FirstName,
+                reservation.Client.LastName,
+                reservation.Status.ToString()))
+            .ToListAsync(cancellationToken);
+    }
+
 }
