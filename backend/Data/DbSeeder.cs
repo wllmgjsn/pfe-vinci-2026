@@ -26,6 +26,15 @@ public sealed class SeedSubscriptionPlan
     public bool IsActive { get; set; } = true;
 }
 
+public sealed class SeedSubscription
+{
+    public string ClientEmail { get; set; } = "";
+    public ActivityType ActivityType { get; set; } = ActivityType.Aquabike;
+    public string PlanName { get; set; } = "";
+    public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Online;
+    public int SessionsUsed { get; set; }
+}
+
 public sealed class SeedTimeSlot
 {
     public ActivityType ActivityType { get; set; }
@@ -122,6 +131,58 @@ public static class DbSeeder
             });
 
             logger.LogInformation("Formule par défaut créée : {Name} ({ActivityType}, {Price} €)", name, seed.ActivityType, seed.Price);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    // Active subscriptions starting today. Must run after users and plans are seeded.
+    // A client who already has a subscription for the plan is skipped.
+    public static async Task SeedSubscriptionsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
+
+        var seedSubscriptions = configuration.GetSection("Seed:Subscriptions").Get<List<SeedSubscription>>() ?? [];
+        var today = SessionGenerator.TodayInBrussels();
+
+        foreach (var seed in seedSubscriptions)
+        {
+            var email = seed.ClientEmail.Trim().ToLowerInvariant();
+            var planName = seed.PlanName.Trim();
+
+            var client = await db.Users.SingleOrDefaultAsync(user => user.Email == email, cancellationToken);
+            var plan = await db.SubscriptionPlans.FirstOrDefaultAsync(
+                p => p.ActivityType == seed.ActivityType && p.Name == planName && p.IsActive, cancellationToken);
+
+            if (client is null || plan is null || seed.SessionsUsed < 0 || seed.SessionsUsed > plan.SessionCount)
+            {
+                logger.LogWarning("Abonnement par défaut ignoré : client, formule ou nombre de séances utilisées invalide ({Email}, {PlanName}).", email, planName);
+                continue;
+            }
+
+            if (await db.Subscriptions.AnyAsync(s => s.ClientId == client.Id && s.PlanId == plan.Id, cancellationToken))
+            {
+                continue;
+            }
+
+            db.Subscriptions.Add(new Subscription
+            {
+                ClientId = client.Id,
+                PlanId = plan.Id,
+                PricePaid = plan.Price,
+                StartDate = today,
+                EndDate = plan.DurationUnit == DurationUnit.Week
+                    ? today.AddDays(7 * plan.ValidityDuration)
+                    : today.AddMonths(plan.ValidityDuration),
+                SessionsUsed = seed.SessionsUsed,
+                Status = SubscriptionStatus.Active,
+                PaymentMethod = seed.PaymentMethod
+            });
+
+            logger.LogInformation("Abonnement par défaut créé : {Email} ({PlanName}, {ActivityType})", email, planName, seed.ActivityType);
         }
 
         await db.SaveChangesAsync(cancellationToken);

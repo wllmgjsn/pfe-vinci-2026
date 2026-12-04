@@ -21,6 +21,21 @@ export interface AccountSession {
   role: string;
 }
 
+export interface AccountProfile {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string | null;
+  birthDate: string | null;
+  address: string | null;
+  createdAt: string;
+}
+
+export type UpdateAccountProfileRequest = Pick<
+  AccountProfile,
+  'firstName' | 'lastName' | 'phoneNumber' | 'birthDate' | 'address'
+>;
+
 export interface RegisterAccountResponse {
   id: number;
   email: string;
@@ -48,6 +63,20 @@ export class AccountApi {
   session(): Observable<AccountSession> {
     return this.http.get<AccountSession>(`${this.baseUrl}/session`).pipe(tap({
       next: (session) => this.currentSession.set(session),
+      error: (error) => this.forgetIfUnauthorized(error),
+    }));
+  }
+
+  profile(): Observable<AccountProfile> {
+    return this.http.get<AccountProfile>('/api/account/profile')
+      .pipe(tap({ error: (error) => this.forgetIfUnauthorized(error) }));
+  }
+
+  updateProfile(request: UpdateAccountProfileRequest): Observable<AccountProfile> {
+    return this.http.put<AccountProfile>('/api/account/profile', request).pipe(tap({
+      // Le prénom affiché dans l'en-tête vient de la session.
+      next: ({ firstName }) =>
+        this.currentSession.update((session) => session && { ...session, firstName }),
       error: (error) => this.forgetIfUnauthorized(error),
     }));
   }
