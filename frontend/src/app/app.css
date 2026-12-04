@@ -1,0 +1,157 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+  background:
+    linear-gradient(90deg, var(--petrole) 40%, rgb(0 80 87 / 0.25)),
+    url('/header-eau.svg') right center / cover no-repeat,
+    var(--petrole);
+  color: #fff;
+}
+
+.marque {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-decoration: none;
+}
+
+.marque span {
+  color: var(--lime);
+}
+
+.marque small {
+  color: #e0fe08;
+  font: 400 0.85rem Kanit, Poppins, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.marque img {
+  display: block;
+  width: 9rem;
+  height: 2.5rem;
+  /* Rogne les marges vides du SVG. */
+  object-fit: cover;
+  object-position: center 58%;
+}
+
+nav,
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+/* Prend la place restante pour que .compte puisse se coller à droite. */
+nav {
+  flex: 1;
+}
+
+.compte {
+  margin-left: auto;
+}
+
+/* Téléphone : le menu passe à la ligne, sous le logo. */
+@media (max-width: 600px) {
+  nav {
+    flex-basis: 100%;
+  }
+}
+
+nav a,
+.compte a,
+.compte button {
+  color: #fff;
+  text-decoration: none;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+}
+
+nav a:hover,
+.compte a:hover {
+  background: var(--petrole-fonce);
+}
+
+a.actif {
+  background: var(--fluo) !important;
+  color: var(--petrole-fonce) !important;
+}
+
+.pastille {
+  background: var(--lime);
+  color: var(--petrole-fonce);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+main {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 5rem;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--petrole-fonce);
+  color: var(--fluo);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+}
+
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-left: auto;
+  color: #fff;
+}
+
+.compte span,
+.deconnexion {
+  padding: 0.35rem 0.7rem;
+}
+
+.deconnexion {
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.deconnexion:hover {
+  background: #043a3f;
+}
+
+.alerte {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: #a82424;
+  color: #fff;
+  text-align: center;
+}
+
+.toast.erreur {
+  background: var(--danger);
+  color: #fff;
+}

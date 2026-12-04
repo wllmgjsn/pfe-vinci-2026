@@ -1,0 +1,241 @@
+using System.ComponentModel.DataAnnotations;
+using backend.Contracts.Auth;
+using backend.Contracts.Clients;
+using backend.Data;
+using backend.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace backend.Services;
+
+public sealed class AccountService(
+    AppDbContext db,
+    IPasswordHasher<User> passwordHasher) : IAccountService
+{
+    public async Task<RegisterAccountResult> RegisterAsync(
+        RegisterAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        var firstName = request.FirstName?.Trim();
+        var lastName = request.LastName?.Trim();
+        var email = request.Email?.Trim().ToLowerInvariant();
+        var address = request.Address?.Trim();
+        var password = request.Password;
+
+        var errors = new Dictionary<string, string[]>();
+        AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
+        AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
+        AddRequiredAndLengthError(errors, "address", address, 255, "L’adresse");
+
+        AddEmailError(errors, email);
+
+        if (request.BirthDate is null
+            || request.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            errors["birthDate"] = ["Une date de naissance valide est obligatoire."];
+        }
+
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
+        {
+            errors["password"] = ["Le mot de passe doit contenir au moins 8 caractères."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new RegisterAccountResult(Errors: errors);
+        }
+
+        var emailExists = await db.Users.AnyAsync(
+            user => user.Email != null && user.Email.ToLower() == email,
+            cancellationToken);
+        if (emailExists)
+        {
+            return new RegisterAccountResult(EmailAlreadyExists: true);
+        }
+
+        var user = new User
+        {
+            Role = Role.Client,
+            FirstName = firstName!,
+            LastName = lastName!,
+            Email = email,
+            BirthDate = request.BirthDate,
+            Address = address,
+            PasswordHash = ""
+        };
+        user.PasswordHash = passwordHasher.HashPassword(user, password!);
+        db.Users.Add(user);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation
+        })
+        {
+            return new RegisterAccountResult(EmailAlreadyExists: true);
+        }
+
+        var response = new RegisterAccountResponse(user.Id, user.Email!, "Client");
+        return new RegisterAccountResult(Account: response);
+    }
+
+    public async Task<CreateClientProfileResult> CreateClientProfileAsync(
+        CreateClientProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var firstName = request.FirstName?.Trim();
+        var lastName = request.LastName?.Trim();
+        var email = request.Email?.Trim().ToLowerInvariant();
+        var address = request.Address?.Trim();
+
+        var errors = new Dictionary<string, string[]>();
+        AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
+        AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
+        AddEmailError(errors, email);
+
+        if (address?.Length > 255)
+        {
+            errors["address"] = ["L’adresse ne peut pas dépasser 255 caractères."];
+        }
+
+        if (request.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            errors["birthDate"] = ["La date de naissance ne peut pas être dans le futur."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new CreateClientProfileResult(Errors: errors);
+        }
+
+        var existing = await FindByEmailAsync(email!, cancellationToken);
+        if (existing is not null)
+        {
+            return ExistingProfile(existing);
+        }
+
+        // No password: the client cannot log in with this profile.
+        var user = new User
+        {
+            Role = Role.Client,
+            FirstName = firstName!,
+            LastName = lastName!,
+            Email = email,
+            BirthDate = request.BirthDate,
+            Address = string.IsNullOrEmpty(address) ? null : address
+        };
+        db.Users.Add(user);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation
+        })
+        {
+            // Created by someone else between the lookup and the insert.
+            db.Entry(user).State = EntityState.Detached;
+            return ExistingProfile((await FindByEmailAsync(email!, cancellationToken))!);
+        }
+
+        return new CreateClientProfileResult(Client: ToProfile(user));
+    }
+
+    public async Task<List<ClientSearchResult>> SearchClientsAsync(
+        string? query,
+        CancellationToken cancellationToken)
+    {
+        var term = query?.Trim();
+        if (string.IsNullOrEmpty(term))
+        {
+            return [];
+        }
+
+        return await db.Users
+            .AsNoTracking()
+            .Where(user => user.Role == Role.Client
+                && (EF.Functions.ILike(user.FirstName, $"%{term}%")
+                    || EF.Functions.ILike(user.LastName, $"%{term}%")))
+            .OrderBy(user => user.LastName)
+            .ThenBy(user => user.FirstName)
+            .Take(20)
+            .Select(user => new ClientSearchResult(user.Id, user.FirstName, user.LastName))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<User?> AuthenticateClientAsync(
+        LoginRequest request, CancellationToken cancellationToken)
+    {
+        var email = request.Email?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(email) || email.Length > 255 || string.IsNullOrEmpty(request.Password))
+        {
+            return null;
+        }
+
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(
+            user => user.Email != null && user.Email.ToLower() == email
+                && user.PasswordHash != null,
+            cancellationToken);
+
+        return user is not null
+            && passwordHasher.VerifyHashedPassword(user, user.PasswordHash!, request.Password)
+                != PasswordVerificationResult.Failed
+            ? user
+            : null;
+    }
+
+    public Task<User?> GetClientAsync(int id, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().FirstOrDefaultAsync(
+                user => user.Id == id && user.Email != null
+                && user.PasswordHash != null,
+            cancellationToken);
+
+    private Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().FirstOrDefaultAsync(
+            user => user.Email != null && user.Email.ToLower() == email,
+            cancellationToken);
+
+    private static CreateClientProfileResult ExistingProfile(User user) =>
+        user.Role == Role.Client
+            ? new CreateClientProfileResult(Client: ToProfile(user), AlreadyExists: true)
+            : new CreateClientProfileResult(EmailBelongsToStaff: true);
+
+    private static ClientProfileResponse ToProfile(User user) =>
+        new(user.Id, user.FirstName, user.LastName, user.Email!);
+
+    private static void AddEmailError(IDictionary<string, string[]> errors, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)
+            || !new EmailAddressAttribute().IsValid(email))
+        {
+            errors["email"] = ["Une adresse e-mail valide est obligatoire."];
+        }
+        else if (email.Length > 255)
+        {
+            errors["email"] = ["L’adresse e-mail ne peut pas dépasser 255 caractères."];
+        }
+    }
+
+    private static void AddRequiredAndLengthError(
+        IDictionary<string, string[]> errors,
+        string field,
+        string? value,
+        int maxLength,
+        string label)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            errors[field] = [$"{label} est obligatoire."];
+        }
+        else if (value.Length > maxLength)
+        {
+            errors[field] = [$"{label} ne peut pas dépasser {maxLength} caractères."];
+        }
+    }
+}

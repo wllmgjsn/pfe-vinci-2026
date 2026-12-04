@@ -1,3 +1,16 @@
 import { Routes } from '@angular/router';
+import { staffGuard } from './core/staff.guard';
 
-export const routes: Routes = [];
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'connexion' },
+  { path: 'connexion', loadComponent: () => import('./pages/login').then((page) => page.Login) },
+  { path: 'inscription', loadComponent: () => import('./pages/registration').then((page) => page.Registration) },
+  { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
+  { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
+  {
+    path: 'create-client-profile',
+    canActivate: [staffGuard],
+    loadComponent: () => import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
+  },
+  { path: '**', redirectTo: 'connexion' },
+];

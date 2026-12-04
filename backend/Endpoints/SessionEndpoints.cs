@@ -1,0 +1,101 @@
+using backend.Contracts.ScheduledSessions;
+using backend.Models;
+using backend.Services;
+using Microsoft.AspNetCore.Authorization;
+
+namespace backend.Endpoints;
+
+public static class SessionEndpoints
+{
+    public static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/sessions", GetSchedule);
+        endpoints.MapGet("/api/sessions/{sessionId:int}/participants", GetParticipants)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
+            .WithName("GetSessionParticipants")
+            .WithTags("Sessions");
+        endpoints.MapPost("/api/sessions/{sessionId:int}/participants", AddClientToSession)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("AddClientToSession")
+            .WithTags("Sessions");
+        endpoints.MapPost("/api/sessions/{sessionId:int}/cancel", CancelSession)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("CancelSession")
+            .WithTags("Sessions");
+
+        return endpoints;
+    }
+
+    private static async Task<IResult> GetSchedule(SessionService sessionService)
+    {
+        List<ScheduleSessionResponse> sessions = await sessionService.GetSchedule();
+        return Results.Ok(sessions);
+    }
+
+    private static async Task<IResult> GetParticipants(
+        int sessionId,
+        SessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        var participants = await sessionService.GetParticipantsAsync(sessionId, cancellationToken);
+        return participants is null ? Results.NotFound() : Results.Ok(participants);
+    }
+
+    private static async Task<IResult> AddClientToSession(
+        int sessionId,
+        AddClientToSessionRequest request,
+        SessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessionService.AddClientToSessionAsync(
+            sessionId,
+            request.ClientId,
+            request.ConfirmOverride,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            AddClientToSessionStatus.Added => Results.Ok(result.Participant),
+            AddClientToSessionStatus.SessionNotFound or AddClientToSessionStatus.ClientNotFound =>
+                Results.NotFound(),
+            AddClientToSessionStatus.SessionUnavailable =>
+                Results.Conflict(new { code = "session_unavailable" }),
+            AddClientToSessionStatus.AlreadyReserved =>
+                Results.Conflict(new { code = "already_reserved" }),
+            AddClientToSessionStatus.ConfirmationRequired =>
+                Results.Conflict(new { code = "confirmation_required", warnings = result.Warnings }),
+            AddClientToSessionStatus.SubscriptionRequired =>
+                Results.UnprocessableEntity(new
+                {
+                    code = "subscription_required",
+                    message = "L’ajout est impossible sans abonnement valide associé à la réservation."
+                }),
+            _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
+        };
+    }
+
+    private static async Task<IResult> CancelSession(
+        int sessionId,
+        CancelSessionRequest request,
+        SessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessionService.CancelSessionAsync(
+            sessionId,
+            request.Reason,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            CancelSessionStatus.Cancelled => Results.NoContent(),
+            CancelSessionStatus.SessionNotFound => Results.NotFound(),
+            CancelSessionStatus.SessionAlreadyCancelled =>
+                Results.Conflict(new { code = "session_already_cancelled" }),
+            CancelSessionStatus.SessionStarted =>
+                Results.Conflict(new { code = "session_started" }),
+            CancelSessionStatus.InvalidReason =>
+                Results.BadRequest(new { code = "invalid_cancellation_reason" }),
+            _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
+        };
+    }
+}
