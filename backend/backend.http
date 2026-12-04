@@ -1,6 +1,37 @@
 @backend_HostAddress = http://localhost:5066
 
-GET {{backend_HostAddress}}/weatherforecast/
+### List sessions and get an ID for the participants requests below
+# The development seeder creates sessions, but currently does not create reservations.
+# @name getSessions
+GET {{backend_HostAddress}}/api/sessions
 Accept: application/json
 
 ###
+
+### Participants request without login: expected 401
+GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
+Accept: application/json
+
+###
+
+### Login as a seeded Student; REST Client keeps the authentication cookie for later requests
+# Use the credentials for a Student or Admin from appsettings.Development.json.
+POST {{backend_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "megane@mail.com",
+  "password": "azertyuiop"
+}
+
+###
+
+### Participants request after login: expected 200 (possibly an empty array without reservation seed data)
+GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
+Accept: application/json
+
+###
+
+### Non-existent session after login: expected 404
+GET {{backend_HostAddress}}/api/sessions/2147483647/participants
+Accept: application/json
