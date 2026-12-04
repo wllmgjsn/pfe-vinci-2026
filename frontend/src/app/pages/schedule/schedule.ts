@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import {
   Component,
   computed,
@@ -81,7 +81,7 @@ function dateInSessionTimeZone(value: Date): number {
 
 /** UC03 : consulter l'horaire et les places restantes. */
 @Component({
-  imports: [DatePipe],
+  imports: [CurrencyPipe, DatePipe],
   templateUrl: './schedule.html',
   styleUrls: ['./schedule.css', './schedule-add-client.css'],
 })
@@ -108,6 +108,7 @@ export class Schedule implements OnInit {
 
   protected readonly isClient = computed(() => this.accountApi.current()?.role === 'Client');
   protected readonly bookingId = signal<number | null>(null);
+  protected readonly singleSessionSelection = signal<number | null>(null);
   protected readonly bookingBlockLabels: Record<BookingBlockReason, string> = {
     DeadlinePassed: 'Délai de réservation dépassé',
     NoActiveSubscription: 'Aucun abonnement actif pour cette activité',
@@ -224,13 +225,16 @@ export class Schedule implements OnInit {
     }
   }
 
-  protected async book(sessionId: number): Promise<void> {
+  protected async book(sessionId: number, singleSessionInCash = false): Promise<void> {
     if (this.bookingId() !== null) return;
 
     this.bookingId.set(sessionId);
     this.bookingFeedback.set(null);
     try {
-      const booking = await firstValueFrom(this.scheduleApi.book(sessionId));
+      const booking = await firstValueFrom(singleSessionInCash
+        ? this.scheduleApi.bookSingleSessionInCash(sessionId)
+        : this.scheduleApi.book(sessionId));
+      this.singleSessionSelection.set(null);
       this.sessions.update((sessions) => sessions.map((session) =>
         session.id === booking.sessionId
           ? { ...session, remainingPlaces: booking.remainingPlaces, isBooked: true }
@@ -239,7 +243,9 @@ export class Schedule implements OnInit {
       const credits = booking.remainingCredits;
       this.bookingFeedback.set({
         sessionId,
-        text: `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
+        text: singleSessionInCash
+          ? 'Séance unique réservée. Le paiement en espèces est à faire sur place.'
+          : `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
         error: false,
       });
       await this.refreshAfterBooking();

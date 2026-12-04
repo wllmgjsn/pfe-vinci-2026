@@ -39,6 +39,9 @@ public static class SessionEndpoints
         endpoints.MapPost("/api/sessions/{sessionId:int}/reservations", BookSession)
             .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
 
+        endpoints.MapPost("/api/sessions/{sessionId:int}/reservations/single/cash", BookSingleSessionInCash)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
+
         return endpoints;
     }
 
@@ -54,8 +57,16 @@ public static class SessionEndpoints
         return Results.Ok(await sessionService.GetSchedule(clientId, cancellationToken));
     }
 
-    private static async Task<IResult> BookSession(
-        int sessionId, HttpContext context, BookingService bookingService,
+    private static Task<IResult> BookSession(
+        int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken) =>
+        CreateBooking(sessionId, context, bookingService, singleSessionInCash: false, cancellationToken);
+
+    private static Task<IResult> BookSingleSessionInCash(
+        int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken) =>
+        CreateBooking(sessionId, context, bookingService, singleSessionInCash: true, cancellationToken);
+
+    private static async Task<IResult> CreateBooking(
+        int sessionId, HttpContext context, BookingService bookingService, bool singleSessionInCash,
         CancellationToken cancellationToken)
     {
         if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var clientId))
@@ -68,7 +79,9 @@ public static class SessionEndpoints
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
-        var result = await bookingService.BookAsync(clientId, sessionId, cancellationToken);
+        var result = singleSessionInCash
+            ? await bookingService.BookSingleSessionAsync(clientId, sessionId, PaymentMethod.Cash, cancellationToken)
+            : await bookingService.BookAsync(clientId, sessionId, cancellationToken);
         return result.Failure switch
         {
             null => Results.Ok(result.Booking),
@@ -80,6 +93,7 @@ public static class SessionEndpoints
             BookingFailure.NoActiveSubscription => Refuse("Tu n’as pas d’abonnement actif pour cette activité."),
             BookingFailure.OutsideValidity => Refuse("La séance est hors de la période de validité de ton abonnement."),
             BookingFailure.NoCredits => Refuse("Il ne reste plus de séance sur ton abonnement."),
+            BookingFailure.SingleSessionUnavailable => Refuse("L’option séance unique est indisponible pour cette séance."),
             BookingFailure.ConcurrentChange => Refuse("Les places ou les crédits ont changé. Réessaie."),
             _ => throw new InvalidOperationException("Unknown booking failure.")
         };

@@ -247,4 +247,54 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expectInactiveSessions();
   });
+
+  it('réserve une séance unique à payer sur place même sans abonnement', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/horaire');
+    fixture.detectChanges();
+
+    const startsAt = new Date();
+    startsAt.setHours(23, 59, 0, 0);
+    const session = {
+      id: 21,
+      activityType: 'Aquabike',
+      startsAt: startsAt.toISOString(),
+      maxParticipants: 16,
+      remainingPlaces: 16,
+      status: 'Scheduled',
+      cancellationReason: null,
+      isBooked: false,
+      bookingBlockReason: 'NoActiveSubscription',
+      singleSessionPrice: 17,
+    };
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    http.expectOne('/api/sessions').flush([session]);
+
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const [regular, single] = page.querySelectorAll<HTMLButtonElement>('.session-card-actions button');
+    expect(regular.disabled).toBe(true);
+    expect(single.disabled).toBe(false);
+    expect(single.textContent).toContain('Séance unique');
+    expect(single.textContent).toContain('17');
+
+    single.click();
+    await fixture.whenStable();
+    http.expectNone('/api/sessions/21/reservations/single/cash');
+    expect(page.querySelector('.session-card')?.textContent).toContain('à payer en espèces sur place');
+    const confirm = [...page.querySelectorAll<HTMLButtonElement>('.session-card-actions button')]
+      .find((button) => button.textContent?.includes('Confirmer la réservation'))!;
+    confirm.click();
+
+    http.expectOne({ method: 'POST', url: '/api/sessions/21/reservations/single/cash' }).flush({
+      sessionId: 21, remainingPlaces: 15, remainingCredits: 0,
+    });
+    await Promise.resolve();
+    http.expectOne('/api/sessions').flush([
+      { ...session, remainingPlaces: 15, isBooked: true, bookingBlockReason: null, singleSessionPrice: null },
+    ]);
+    await fixture.whenStable();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Séance unique réservée.');
+    expect(page.querySelector('.session-card')?.textContent).toContain('Déjà réservée');
+  });
 });

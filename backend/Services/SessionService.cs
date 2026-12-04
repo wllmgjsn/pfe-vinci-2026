@@ -41,10 +41,17 @@ public class SessionService
                 .AsNoTracking().ToListAsync(cancellationToken)
             : [];
 
+        var singleSessionPrice = clientId is not null
+            ? await BookingService.SingleSessionPlans(_db).Select(p => (decimal?)p.Price)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
         return sessions.Select(s =>
         {
+            var canRequestBooking = clientId != null && !s.IsBooked
+                && s.Status == SessionStatus.Scheduled && s.RemainingPlaces > 0;
             BookingFailure? reason = null;
-            if (clientId != null && !s.IsBooked && s.Status == SessionStatus.Scheduled && s.RemainingPlaces > 0)
+            if (canRequestBooking)
             {
                 reason = s.StartsAt <= now
                     ? BookingFailure.DeadlinePassed
@@ -52,9 +59,12 @@ public class SessionService
                         SessionGenerator.DateInBrussels(s.StartsAt)).Failure;
             }
 
+            var price = canRequestBooking && s.StartsAt > now && s.ActivityType == ActivityType.Aquabike
+                ? singleSessionPrice
+                : null;
             return new ScheduleSessionResponse(s.Id, s.ActivityType.ToString(), s.StartsAt,
                 s.MaxParticipants, s.RemainingPlaces, s.Status.ToString(), s.CancellationReason,
-                s.IsBooked, reason?.ToString());
+                s.IsBooked, reason?.ToString(), price);
         }).ToList();
     }
 
