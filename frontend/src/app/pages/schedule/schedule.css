@@ -201,20 +201,6 @@ h2::first-letter {
   font-weight: 500;
 }
 
-.participant-error,
-.empty-participants {
-  padding: 0.85rem;
-  border: 1px solid var(--bord);
-  border-radius: 0.75rem;
-  background: var(--fond);
-  text-align: center;
-}
-
-.participant-error p {
-  margin: 0 0 0.75rem;
-  color: var(--danger);
-}
-
 @media (max-width: 520px) {
   .participants-dialog {
     width: calc(100vw - 1rem);

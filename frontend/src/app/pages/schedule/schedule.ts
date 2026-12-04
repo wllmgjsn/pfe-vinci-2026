@@ -9,12 +9,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { catchError, finalize, firstValueFrom, of, Subject, switchMap, tap, timer } from 'rxjs';
 import { AccountApi } from '../../core/account-api.service';
 import { STAFF_ROLES } from '../../core/staff.guard';
 import {
   Activity,
+  ClientSearchResult,
   ScheduleApi,
   ScheduleSession,
   SessionParticipant,
@@ -57,7 +59,7 @@ function isSameDay(a: Date, b: Date): boolean {
 @Component({
   imports: [DatePipe],
   templateUrl: './schedule.html',
-  styleUrl: './schedule.css',
+  styleUrls: ['./schedule.css', './schedule-add-client.css'],
 })
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);
@@ -80,10 +82,57 @@ export class Schedule implements OnInit {
   protected readonly canViewParticipants = computed(() =>
     STAFF_ROLES.includes(this.accountApi.current()?.role ?? ''),
   );
+  protected readonly canAddClientToSession = computed(
+    () => this.accountApi.current()?.role === 'Admin',
+  );
   protected readonly selectedSession = signal<ScheduleSession | null>(null);
   protected readonly participants = signal<SessionParticipant[]>([]);
   protected readonly participantsLoading = signal(false);
   protected readonly participantsError = signal('');
+  protected readonly addClientMode = signal(false);
+  protected readonly clientSearchQuery = signal('');
+  protected readonly clientSearchResults = signal<ClientSearchResult[]>([]);
+  protected readonly selectedClient = signal<ClientSearchResult | null>(null);
+  protected readonly clientSearchLoading = signal(false);
+  protected readonly clientSearchCompleted = signal(false);
+  protected readonly clientSearchError = signal('');
+  protected readonly clientAdditionLoading = signal(false);
+  protected readonly clientAdditionError = signal('');
+  protected readonly clientAdditionWarnings = signal<string[]>([]);
+  protected readonly confirmationPending = signal(false);
+  protected readonly additionNotice = signal('');
+  private readonly clientSearchTerms = new Subject<string>();
+
+  constructor() {
+    this.clientSearchTerms
+      .pipe(
+        switchMap((term) => {
+          const query = term.trim();
+          this.clientSearchCompleted.set(false);
+          this.clientSearchError.set('');
+
+          if (!query) {
+            this.clientSearchLoading.set(false);
+            return of<ClientSearchResult[] | null>([]);
+          }
+
+          this.clientSearchLoading.set(true);
+          return timer(300).pipe(
+            switchMap(() => this.scheduleApi.searchClients(query)),
+            tap(() => this.clientSearchCompleted.set(true)),
+            catchError((error: unknown) => {
+              this.clientSearchError.set(this.clientSearchErrorMessage(error));
+              return of<ClientSearchResult[] | null>(null);
+            }),
+            finalize(() => this.clientSearchLoading.set(false)),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((clients) => {
+        if (clients !== null) this.clientSearchResults.set(clients);
+      });
+  }
 
   protected readonly weekStart = computed(() => addDays(startOfWeek(new Date()), this.week() * 7));
 
@@ -122,6 +171,68 @@ export class Schedule implements OnInit {
   protected retryParticipants(): void {
     const session = this.selectedSession();
     if (session) void this.loadParticipants(session);
+  }
+
+  protected openAddClient(): void {
+    this.addClientMode.set(true);
+    this.additionNotice.set('');
+    this.resetClientSearch();
+  }
+
+  protected cancelAddClient(): void {
+    this.addClientMode.set(false);
+    this.resetClientSearch();
+  }
+
+  protected updateClientSearchQuery(event: Event): void {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+
+    this.clientSearchQuery.set(input.value);
+    this.clientSearchResults.set([]);
+    this.selectedClient.set(null);
+    this.clientSearchCompleted.set(false);
+    this.clientSearchLoading.set(Boolean(input.value.trim()));
+    this.clientSearchError.set('');
+    this.clientAdditionError.set('');
+    this.clientAdditionWarnings.set([]);
+    this.confirmationPending.set(false);
+    this.clientSearchTerms.next(input.value);
+  }
+
+  protected selectClient(client: ClientSearchResult): void {
+    this.selectedClient.set(client);
+    this.clientAdditionError.set('');
+    this.confirmationPending.set(false);
+    this.clientAdditionWarnings.set([]);
+  }
+
+  protected async addSelectedClient(confirmOverride = false): Promise<void> {
+    const session = this.selectedSession();
+    const client = this.selectedClient();
+    if (!session || !client) return;
+
+    this.clientAdditionLoading.set(true);
+    this.clientAdditionError.set('');
+    this.additionNotice.set('');
+    try {
+      await firstValueFrom(
+        this.scheduleApi.addClientToSession(session.id, {
+          clientId: client.id,
+          confirmOverride,
+        }),
+      );
+      this.confirmationPending.set(false);
+      this.clientAdditionWarnings.set([]);
+      this.additionNotice.set(`${client.firstName} ${client.lastName} a été ajouté à la séance.`);
+      this.addClientMode.set(false);
+      this.resetClientSearch();
+      await Promise.all([this.loadParticipants(session), this.refreshScheduleAfterAddition()]);
+    } catch (error) {
+      this.handleClientAdditionError(error);
+    } finally {
+      this.clientAdditionLoading.set(false);
+    }
   }
 
   protected closeParticipants(): void {
@@ -174,11 +285,79 @@ export class Schedule implements OnInit {
     }
   }
 
+  private async refreshScheduleAfterAddition(): Promise<void> {
+    try {
+      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+    } catch {
+      this.additionNotice.set(
+        'Le client a été ajouté, mais le nombre de places n’a pas pu être actualisé.',
+      );
+    }
+  }
+
+  private handleClientAdditionError(error: unknown): void {
+    if (!(error instanceof HttpErrorResponse)) {
+      this.clientAdditionError.set('L’ajout du client a échoué. Réessayez.');
+      return;
+    }
+
+    const body = error.error as { code?: unknown; warnings?: unknown };
+    const code = typeof body?.code === 'string' ? body.code : '';
+    if (code === 'confirmation_required') {
+      this.clientAdditionWarnings.set(
+        Array.isArray(body.warnings)
+          ? body.warnings.filter((warning): warning is string => typeof warning === 'string')
+          : [],
+      );
+      this.confirmationPending.set(true);
+      return;
+    }
+
+    this.confirmationPending.set(false);
+    this.clientAdditionError.set(
+      code === 'subscription_required'
+        ? 'Ajout impossible : aucun abonnement valide ne peut être associé à cette réservation.'
+        : code === 'already_reserved'
+          ? 'Ce client est déjà inscrit à cette séance.'
+          : code === 'session_unavailable'
+            ? 'Cette séance est annulée ou a déjà commencé.'
+            : error.status === 401 || error.status === 403
+              ? 'Vous n’êtes pas autorisé à ajouter un client à cette séance.'
+              : error.status === 404
+                ? 'Le client ou la séance est introuvable.'
+                : 'L’ajout du client a échoué. Réessayez.',
+    );
+  }
+
+  private clientSearchErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
+      return 'Vous n’êtes pas autorisé à rechercher des clients.';
+    }
+    return 'La recherche des clients a échoué. Réessayez.';
+  }
+
+  private resetClientSearch(): void {
+    this.clientSearchQuery.set('');
+    this.clientSearchTerms.next('');
+    this.clientSearchResults.set([]);
+    this.selectedClient.set(null);
+    this.clientSearchLoading.set(false);
+    this.clientSearchCompleted.set(false);
+    this.clientSearchError.set('');
+    this.clientAdditionLoading.set(false);
+    this.clientAdditionError.set('');
+    this.clientAdditionWarnings.set([]);
+    this.confirmationPending.set(false);
+  }
+
   private clearParticipantsDialog(): void {
     this.requestSequence++;
     this.selectedSession.set(null);
     this.participants.set([]);
     this.participantsLoading.set(false);
     this.participantsError.set('');
+    this.addClientMode.set(false);
+    this.additionNotice.set('');
+    this.resetClientSearch();
   }
 }

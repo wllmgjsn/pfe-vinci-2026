@@ -26,6 +26,17 @@ export interface SessionParticipant {
   subscriptionStatus: string;
 }
 
+export interface ClientSearchResult {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
+export interface AddClientToSessionRequest {
+  clientId: number;
+  confirmOverride: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ScheduleApi {
   private readonly http = inject(HttpClient);
@@ -37,5 +48,19 @@ export class ScheduleApi {
 
   getParticipants(sessionId: number): Observable<SessionParticipant[]> {
     return this.http.get<SessionParticipant[]>(`${this.baseUrl}/${sessionId}/participants`);
+  }
+
+  searchClients(query: string): Observable<ClientSearchResult[]> {
+    return this.http.get<ClientSearchResult[]>('/api/clients', { params: { query } });
+  }
+
+  addClientToSession(
+    sessionId: number,
+    request: AddClientToSessionRequest,
+  ): Observable<SessionParticipant> {
+    return this.http.post<SessionParticipant>(
+      `${this.baseUrl}/${sessionId}/participants`,
+      request,
+    );
   }
 }
