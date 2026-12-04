@@ -10,7 +10,7 @@ public static class ClientEndpoints
     public static IEndpointRouteBuilder MapClientEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/clients", SearchClients)
-            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("SearchClients")
             .WithTags("Clients");
 

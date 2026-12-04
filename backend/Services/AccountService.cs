@@ -158,11 +158,12 @@ public sealed class AccountService(
             .AsNoTracking()
             .Where(user => user.Role == Role.Client
                 && (EF.Functions.ILike(user.FirstName, $"%{term}%")
-                    || EF.Functions.ILike(user.LastName, $"%{term}%")))
+                    || EF.Functions.ILike(user.LastName, $"%{term}%")
+                    || (user.Email != null && EF.Functions.ILike(user.Email, $"%{term}%"))))
             .OrderBy(user => user.LastName)
             .ThenBy(user => user.FirstName)
             .Take(20)
-            .Select(user => new ClientSearchResult(user.Id, user.FirstName, user.LastName))
+            .Select(user => new ClientSearchResult(user.Id, user.FirstName, user.LastName, user.Email, user.PhoneNumber))
             .ToListAsync(cancellationToken);
     }
 

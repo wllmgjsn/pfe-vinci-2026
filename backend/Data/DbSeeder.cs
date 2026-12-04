@@ -13,6 +13,7 @@ public sealed class SeedUser
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";
     public Role Role { get; set; } = Role.Admin;
+    public string PhoneNumber { get; set; } = "";
 }
 
 public sealed class SeedSubscriptionPlan
@@ -80,7 +81,8 @@ public static class DbSeeder
                 FirstName = seed.FirstName.Trim(),
                 LastName = seed.LastName.Trim(),
                 Email = email,
-                PasswordHash = ""
+                PasswordHash = "",
+                PhoneNumber = seed.PhoneNumber?.Trim(),
             };
             user.PasswordHash = passwordHasher.HashPassword(user, seed.Password);
             db.Users.Add(user);
