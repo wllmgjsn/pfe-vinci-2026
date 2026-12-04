@@ -1,7 +1,7 @@
 @backend_HostAddress = http://localhost:5066
 
 ### List sessions and get an ID for the participants requests below
-# The development seeder creates sessions, but currently does not create reservations.
+# Development seed creates a reservation for the first scheduled session.
 # @name getSessions
 GET {{backend_HostAddress}}/api/sessions
 Accept: application/json
@@ -36,7 +36,7 @@ Content-Type: application/json
 
 ###
 
-### Participants request after login: expected 200 (possibly an empty array without reservation seed data)
+### Participants request after login: expected 200 with the seeded participant
 # @name getParticipants
 GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
 Accept: application/json
@@ -44,7 +44,7 @@ Accept: application/json
 ###
 
 ### Mark the first participant as present: expected 204
-# Requires at least one active reservation for the first session.
+# Uses the reservation created by the Development seed.
 PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/{{getParticipants.response.body.$[0].clientId}}/attendance
 Content-Type: application/json
 

@@ -13,6 +13,7 @@ public class SessionService
     public async Task<List<ScheduleSessionResponse>> GetSchedule()
     => await (
         from s in _db.Sessions
+        orderby s.StartsAt
         let reservedPlaces = s.Reservations.Count(r => r.Status != ReservationStatus.Cancelled)
         let remainingPlaces = s.MaxParticipants - reservedPlaces
         select new ScheduleSessionResponse(
