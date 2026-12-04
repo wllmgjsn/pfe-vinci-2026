@@ -64,6 +64,9 @@ public class SubscriptionService
             return new(PaymentConfirmationStatus.NotPending, subscription);
         }
 
+        // The purchase counts from the payment, which also sets its place in the queue.
+        subscription.PurchasedAt = DateTime.UtcNow;
+
         // One-off session: its date is set at purchase, it never waits.
         if (subscription.Plan.ValidityDuration == 0)
         {
