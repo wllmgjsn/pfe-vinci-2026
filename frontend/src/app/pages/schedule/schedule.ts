@@ -15,6 +15,7 @@ import { AccountApi } from '../../core/account-api.service';
 import { STAFF_ROLES } from '../../core/staff.guard';
 import {
   Activity,
+  AttendanceStatus,
   ScheduleApi,
   ScheduleSession,
   SessionParticipant,
@@ -31,6 +32,12 @@ const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
   Upcoming: 'À venir',
   Active: 'Actif',
   Expired: 'Expiré',
+};
+
+const ATTENDANCE_STATUS_LABELS: Readonly<Record<string, string>> = {
+  Confirmed: 'Non renseignée',
+  Present: 'Présent',
+  Absent: 'Absent',
 };
 
 function startOfWeek(date: Date): Date {
@@ -84,6 +91,8 @@ export class Schedule implements OnInit {
   protected readonly participants = signal<SessionParticipant[]>([]);
   protected readonly participantsLoading = signal(false);
   protected readonly participantsError = signal('');
+  protected readonly attendanceUpdating = signal(false);
+  protected readonly attendanceError = signal('');
 
   protected readonly weekStart = computed(() => addDays(startOfWeek(new Date()), this.week() * 7));
 
@@ -124,6 +133,36 @@ export class Schedule implements OnInit {
     if (session) void this.loadParticipants(session);
   }
 
+  protected async updateAttendance(
+    participant: SessionParticipant,
+    status: AttendanceStatus,
+  ): Promise<void> {
+    const session = this.selectedSession();
+    if (!session || this.attendanceUpdating()) return;
+
+    this.attendanceError.set('');
+    this.attendanceUpdating.set(true);
+
+    try {
+      await firstValueFrom(
+        this.scheduleApi.updateAttendance(session.id, participant.clientId, status),
+      );
+      if (this.selectedSession()?.id === session.id) {
+        this.participants.update((participants) =>
+          participants.map((current) =>
+            current.clientId === participant.clientId ? { ...current, status } : current,
+          ),
+        );
+      }
+    } catch {
+      if (this.selectedSession()?.id === session.id) {
+        this.attendanceError.set('Le statut de présence n’a pas pu être enregistré. Réessaie.');
+      }
+    } finally {
+      this.attendanceUpdating.set(false);
+    }
+  }
+
   protected closeParticipants(): void {
     const dialog = this.participantsDialog()?.nativeElement;
     if (dialog?.open) dialog.close();
@@ -150,6 +189,10 @@ export class Schedule implements OnInit {
 
   protected subscriptionStatusLabel(status: string): string {
     return SUBSCRIPTION_STATUS_LABELS[status] ?? status;
+  }
+
+  protected attendanceStatusLabel(status: string): string {
+    return ATTENDANCE_STATUS_LABELS[status] ?? status;
   }
 
   private async loadParticipants(session: ScheduleSession): Promise<void> {
@@ -180,5 +223,6 @@ export class Schedule implements OnInit {
     this.participants.set([]);
     this.participantsLoading.set(false);
     this.participantsError.set('');
+    this.attendanceError.set('');
   }
 }

@@ -201,6 +201,26 @@ h2::first-letter {
   font-weight: 500;
 }
 
+.attendance-status {
+  margin-bottom: 0.4rem;
+}
+
+.attendance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.attendance-button {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.attendance-update-error {
+  margin: 0.75rem 0 0;
+  color: var(--danger);
+}
+
 .participant-error,
 .empty-participants {
   padding: 0.85rem;

@@ -132,6 +132,69 @@ describe('Horaire - participants', () => {
     expect(page.querySelector('dialog')).toBeNull();
   });
 
+  it('met à jour le statut de présence dans la fenêtre après succès du PUT', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    await renderSchedule();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const presentButton = dialog.querySelector<HTMLButtonElement>(
+      '[aria-label="Marquer Camille Dupont présent"]',
+    )!;
+    presentButton.click();
+
+    const presentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(presentRequest.request.body).toEqual({ status: 'Present' });
+    presentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Présent');
+    expect(
+      dialog.querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont présent"]')
+        ?.disabled,
+    ).toBe(true);
+
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont absent"]')!
+      .click();
+    const absentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(absentRequest.request.body).toEqual({ status: 'Absent' });
+    absentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Absent');
+  });
+
   async function renderSchedule(remainingPlaces = 5, maxParticipants = 5): Promise<void> {
     fixture = TestBed.createComponent(Schedule);
     fixture.detectChanges();
