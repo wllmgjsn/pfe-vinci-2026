@@ -21,6 +21,16 @@ export interface AccountSession {
   role: string;
 }
 
+export interface AccountProfile {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string | null;
+  birthDate: string | null;
+  address: string | null;
+  createdAt: string;
+}
+
 export interface RegisterAccountResponse {
   id: number;
   email: string;
@@ -50,6 +60,11 @@ export class AccountApi {
       next: (session) => this.currentSession.set(session),
       error: (error) => this.forgetIfUnauthorized(error),
     }));
+  }
+
+  profile(): Observable<AccountProfile> {
+    return this.http.get<AccountProfile>('/api/account/profile')
+      .pipe(tap({ error: (error) => this.forgetIfUnauthorized(error) }));
   }
 
   logout(): Observable<void> {

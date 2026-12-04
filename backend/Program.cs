@@ -68,5 +68,6 @@ app.MapAuthEndpoints();
 app.MapSubscriptionPlanEndpoints();
 app.MapSessionEndpoints();
 app.MapClientEndpoints();
+app.MapAccountEndpoints();
 
 app.Run();

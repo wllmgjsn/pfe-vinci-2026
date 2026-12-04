@@ -1,0 +1,104 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AccountApi, AccountProfile } from '../../core/account-api.service';
+
+type EditableField = 'firstName' | 'lastName' | 'birthDate' | 'phoneNumber' | 'address';
+type Draft = Record<EditableField, string> & Record<string, string>;
+
+interface Field {
+  key: EditableField | 'email' | 'createdAt';
+  label: string;
+  empty: string;
+  inputType?: 'text' | 'date' | 'tel';
+  isDate?: boolean;
+  wide?: boolean;
+  maxLength?: number;
+}
+
+/** Les champs sans inputType ne sont pas modifiables. */
+const FIELDS: Field[] = [
+  { key: 'firstName', label: 'Prénom', empty: 'Non communiqué', inputType: 'text', maxLength: 50 },
+  { key: 'lastName', label: 'Nom', empty: 'Non communiqué', inputType: 'text', maxLength: 50 },
+  { key: 'birthDate', label: 'Date de naissance', empty: 'Non communiqué', inputType: 'date', isDate: true },
+  { key: 'email', label: 'Adresse e-mail', empty: 'Non communiqué', wide: true },
+  { key: 'phoneNumber', label: 'Téléphone', empty: 'Non communiqué', inputType: 'tel', maxLength: 20 },
+  { key: 'address', label: 'Adresse', empty: 'Non communiqué', inputType: 'text', wide: true, maxLength: 255 },
+  { key: 'createdAt', label: 'Membre depuis', empty: '', isDate: true },
+];
+
+/** UC35 : consultation et (bientôt) modification du profil de l'utilisateur connecté. */
+@Component({
+  imports: [DatePipe, FormsModule],
+  templateUrl: './profile-page.html',
+  styleUrl: './profile-page.css',
+  host: { class: 'account-card' },
+})
+export class ProfilePage implements OnInit {
+  private readonly accountApi = inject(AccountApi);
+  private readonly router = inject(Router);
+
+  protected readonly fields = FIELDS;
+  protected readonly profile = signal<AccountProfile | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal('');
+  protected readonly editing = signal<ReadonlySet<string>>(new Set());
+  protected draft: Draft = this.toDraft(null);
+
+  ngOnInit(): void {
+    this.accountApi.profile().subscribe({
+      next: (profile) => {
+        this.profile.set(profile);
+        this.draft = this.toDraft(profile);
+        this.loading.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.loading.set(false);
+        if (error.status === 401) {
+          void this.router.navigateByUrl('/connexion');
+        } else {
+          this.error.set('Impossible de charger ton profil. Réessaie dans un instant.');
+        }
+      },
+    });
+  }
+
+  /** Valeur affichée : le brouillon pour les champs modifiables, sinon la valeur du profil. */
+  protected value(profile: AccountProfile, field: Field): string {
+    return field.inputType
+      ? this.draft[field.key as EditableField]
+      : (profile[field.key as 'email' | 'createdAt'] ?? '');
+  }
+
+  protected toggle(key: string): void {
+    this.editing.update((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  /** Vrai dès qu'un champ diffère de ce que le backend a renvoyé. */
+  protected hasChanges(): boolean {
+    const original = this.toDraft(this.profile());
+    return (Object.keys(original) as EditableField[]).some(
+      (key) => this.draft[key].trim() !== original[key],
+    );
+  }
+
+  protected save(): void {
+    // TODO : envoyer this.draft au backend (UC35).
+  }
+
+  private toDraft(profile: AccountProfile | null): Draft {
+    return {
+      firstName: profile?.firstName ?? '',
+      lastName: profile?.lastName ?? '',
+      birthDate: profile?.birthDate ?? '',
+      phoneNumber: profile?.phoneNumber ?? '',
+      address: profile?.address ?? '',
+    };
+  }
+}
