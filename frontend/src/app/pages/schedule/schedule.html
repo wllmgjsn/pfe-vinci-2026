@@ -31,23 +31,141 @@
   @for (day of days(); track day.date.getTime()) {
     <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
     @for (s of day.sessions; track s.id) {
-      <div class="carte ligne entre">
-        <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
-        @if (s.status === 'Cancelled') {
-          <span class="ligne">
+      <div class="carte session-card">
+        <div class="session-card-header">
+          <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
+          @if (s.status === 'Cancelled') {
             <span class="badge non">Annulée</span>
-            @if (s.cancellationReason) {
-              <span class="discret">{{ s.cancellationReason }}</span>
-            }
-          </span>
-        } @else if (s.remainingPlaces === 0) {
-          <span class="badge non">Complète</span>
-        } @else {
-          <span class="badge ok">{{ s.remainingPlaces }} / {{ s.maxParticipants }} places</span>
+          } @else if (scheduleRemainingPlaces(s) === 0) {
+            <span class="badge non">Complète</span>
+          } @else {
+            <span class="badge ok">
+              {{ scheduleRemainingPlaces(s) }} / {{ s.maxParticipants }} places restantes
+            </span>
+          }
+        </div>
+        @if (s.status === 'Cancelled' && s.cancellationReason) {
+          <p class="discret cancellation-reason">{{ s.cancellationReason }}</p>
+        }
+        @if (canViewParticipants()) {
+          <button type="button" class="participant-button" (click)="viewParticipants(s)">
+            <svg
+              class="participant-icon"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="10" cy="7" r="4" />
+              <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            Voir les participants
+          </button>
         }
       </div>
     }
   } @empty {
     <p>Aucune séance cette semaine.</p>
   }
+}
+
+@if (selectedSession(); as session) {
+  <dialog
+    #participantsDialog
+    class="participants-dialog"
+    aria-labelledby="participants-title"
+    (click)="closeOnBackdrop($event)"
+    (close)="onParticipantsDialogClosed()"
+  >
+    <header class="dialog-header">
+      <div>
+        <h2 id="participants-title">Participants de la séance</h2>
+        <p class="dialog-session-meta">
+          <span>{{ session.activityType }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="close-button"
+        autofocus
+        aria-label="Fermer la fenêtre des participants"
+        (click)="closeParticipants()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div class="participants-content" [attr.aria-busy]="participantsLoading()">
+      @if (participantsLoading()) {
+        <p class="discret" role="status">Chargement des participants…</p>
+      } @else if (participantsError()) {
+        <div class="participant-error" role="alert">
+          <p>{{ participantsError() }}</p>
+          <button type="button" class="secondaire" (click)="retryParticipants()">Réessayer</button>
+        </div>
+      } @else {
+        <div class="capacity-summary" aria-label="Capacité de la séance">
+          <div>
+            <strong>{{ participants().length }}</strong>
+            <span>inscrit{{ participants().length > 1 ? 's' : '' }}</span>
+          </div>
+          <div>
+            <strong>{{ session.maxParticipants }}</strong>
+            <span>places maximum</span>
+          </div>
+          <div>
+            <strong>{{ remainingPlaces(session) }}</strong>
+            <span
+              >place{{ remainingPlaces(session) > 1 ? 's' : '' }} restante{{
+                remainingPlaces(session) > 1 ? 's' : ''
+              }}</span
+            >
+          </div>
+        </div>
+
+        @if (participants().length === 0) {
+          <p class="empty-participants">Aucun participant inscrit à cette séance.</p>
+        } @else {
+          <div class="participant-table-wrap">
+            <table
+              class="participant-table"
+              aria-label="Liste des participants inscrits à la séance"
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Nom</th>
+                  <th scope="col">Prénom</th>
+                  <th scope="col">Formule d’abonnement</th>
+                  <th scope="col">Statut de l’abonnement</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (participant of participants(); track participant.clientId) {
+                  <tr>
+                    <td data-label="Nom">{{ participant.lastName }}</td>
+                    <td data-label="Prénom">{{ participant.firstName }}</td>
+                    <td data-label="Formule d’abonnement">
+                      {{ participant.subscriptionPlanName }}
+                    </td>
+                    <td data-label="Statut de l’abonnement">
+                      <span class="badge subscription-status">
+                        {{ subscriptionStatusLabel(participant.subscriptionStatus) }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </div>
+  </dialog>
 }

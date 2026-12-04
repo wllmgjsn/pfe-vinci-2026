@@ -10,16 +10,41 @@ public class SessionService
     private readonly AppDbContext _db;
     public SessionService(AppDbContext db) { _db = db; }
 
-public async Task<List<ScheduleSessionResponse>> GetSchedule()
-    => await _db.Sessions
-        .Select(s => new ScheduleSessionResponse(
+    public async Task<List<ScheduleSessionResponse>> GetSchedule()
+    => await (
+        from s in _db.Sessions
+        let reservedPlaces = s.Reservations.Count(r => r.Status != ReservationStatus.Cancelled)
+        let remainingPlaces = s.MaxParticipants - reservedPlaces
+        select new ScheduleSessionResponse(
             s.Id,
-            s.ActivityType.ToString(),  
+            s.ActivityType.ToString(),
             s.StartsAt,
             s.MaxParticipants,
-            s.MaxParticipants - s.Reservations.Count(r => r.Status != ReservationStatus.Cancelled),
+            remainingPlaces > 0 ? remainingPlaces : 0,
             s.Status.ToString(),
             s.CancellationReason))
         .ToListAsync();
 
+    public async Task<List<SessionParticipantResponse>?> GetParticipantsAsync(
+        int sessionId,
+        CancellationToken cancellationToken)
+    {
+        if (!await _db.Sessions.AnyAsync(session => session.Id == sessionId, cancellationToken))
+        {
+            return null;
+        }
+
+        return await _db.Reservations
+            .Where(reservation => reservation.SessionId == sessionId
+                && reservation.Status != ReservationStatus.Cancelled)
+            .OrderBy(reservation => reservation.Client.LastName)
+            .ThenBy(reservation => reservation.Client.FirstName)
+            .Select(reservation => new SessionParticipantResponse(
+                reservation.ClientId,
+                reservation.Client.FirstName,
+                reservation.Client.LastName,
+                reservation.Subscription.Plan.Name,
+                reservation.Subscription.Status.ToString()))
+            .ToListAsync(cancellationToken);
+    }
 }
