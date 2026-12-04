@@ -59,7 +59,7 @@ export class SubscriptionPurchase implements OnInit {
   protected async pay(): Promise<void> {
     await this.run(async () => {
       await firstValueFrom(this.purchaseApi.simulatePayment(this.pendingId()));
-      await this.router.navigateByUrl('/mes-abonnements');
+      await this.router.navigateByUrl('/profil');
     });
   }
 

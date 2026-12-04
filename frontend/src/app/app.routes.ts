@@ -9,7 +9,7 @@ export const routes: Routes = [
   { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
   {
     path: 'formules/:planId/achat',
-    canActivate: [clientGuard],
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
   },
