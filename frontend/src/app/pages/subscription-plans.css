@@ -35,6 +35,8 @@ h1 {
 }
 
 .plan-card {
+  display: flex;
+  flex-direction: column;
   padding: clamp(1.15rem, 3vw, 1.6rem);
   border: 1px solid #d6e8e8;
   border-top: 4px solid #a8ea08;
@@ -108,4 +110,24 @@ dd {
   cursor: pointer;
   font: inherit;
   font-weight: 600;
+}
+
+.plan-card dl {
+  margin-bottom: 1.1rem;
+}
+
+.choose {
+  display: block;
+  margin-top: auto;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  background: #137f86;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.choose:hover {
+  background: #0e6970;
 }

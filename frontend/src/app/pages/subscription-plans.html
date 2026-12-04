@@ -4,32 +4,35 @@
   <p class="intro">Découvrez les formules disponibles et choisissez celle qui vous convient.</p>
 
   @if (loading()) {
-    <p class="message" role="status">Chargement des formules…</p>
+  <p class="message" role="status">Chargement des formules…</p>
   } @else if (error()) {
-    <div class="message error" role="alert">
-      <p>{{ error() }}</p>
-      <button type="button" (click)="retry()">Réessayer</button>
-    </div>
+  <div class="message error" role="alert">
+    <p>{{ error() }}</p>
+    <button type="button" (click)="retry()">Réessayer</button>
+  </div>
   } @else if (plans().length === 0) {
-    <p class="message" role="status">Aucune formule Aquabike n’est disponible pour le moment.</p>
+  <p class="message" role="status">Aucune formule Aquabike n’est disponible pour le moment.</p>
   } @else {
-    <div class="plans-grid">
-      @for (plan of plans(); track plan.id) {
-        <article class="plan-card">
-          <h2>{{ plan.name }}</h2>
-          <p class="price">{{ formatPrice(plan.price) }}</p>
-          <dl>
-            <div>
-              <dt>Séances incluses</dt>
-              <dd>{{ plan.sessionCount }}</dd>
-            </div>
-            <div>
-              <dt>Validité</dt>
-              <dd>{{ validityLabel(plan) }}</dd>
-            </div>
-          </dl>
-        </article>
-      }
-    </div>
+  <div class="plans-grid">
+    @for (plan of plans(); track plan.id) {
+    <article class="plan-card">
+      <h2>{{ plan.name }}</h2>
+      <p class="price">{{ formatPrice(plan.price) }}</p>
+      <dl>
+        <div>
+          <dt>Séances incluses</dt>
+          <dd>{{ plan.sessionCount }}</dd>
+        </div>
+        <div>
+          <dt>Validité</dt>
+          <dd>{{ validityLabel(plan) }}</dd>
+        </div>
+      </dl>
+      <a class="choose" [routerLink]="plan.validityDuration === 0 ? '/horaire' : ['/formules', plan.id, 'achat']">
+        Choisir
+      </a>
+    </article>
+    }
+  </div>
   }
 </section>

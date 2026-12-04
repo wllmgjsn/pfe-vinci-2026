@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { SubscriptionPlan, SubscriptionPlanApi } from '../core/subscription-plan-api.service';
 
 @Component({
+  imports: [RouterLink],
   templateUrl: './subscription-plans.html',
   styleUrl: './subscription-plans.css',
   host: { class: 'plans-page' },
