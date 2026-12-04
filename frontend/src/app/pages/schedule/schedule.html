@@ -47,25 +47,34 @@
         @if (s.status === 'Cancelled' && s.cancellationReason) {
           <p class="discret cancellation-reason">{{ s.cancellationReason }}</p>
         }
-        @if (canViewParticipants()) {
-          <button type="button" class="participant-button" (click)="viewParticipants(s)">
-            <svg
-              class="participant-icon"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="10" cy="7" r="4" />
-              <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-            Voir les participants
-          </button>
+        @if (canViewParticipants() || canCancelSession(s)) {
+          <div class="session-card-actions">
+            @if (canViewParticipants()) {
+              <button type="button" class="participant-button" (click)="viewParticipants(s)">
+                <svg
+                  class="participant-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="10" cy="7" r="4" />
+                  <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Voir les participants
+              </button>
+            }
+            @if (canCancelSession(s)) {
+              <button type="button" class="cancel-session-button" (click)="openCancelSession(s)">
+                Annuler la séance
+              </button>
+            }
+          </div>
         }
       </div>
     }
@@ -144,7 +153,7 @@
 
         <div class="participant-list-header">
           <h3>Liste des participants</h3>
-          @if (canAddClientToSession() && !addClientMode()) {
+          @if (canAddClientToSession() && session.status === 'Scheduled' && !addClientMode()) {
             <button type="button" class="add-client-button" (click)="openAddClient()">
               <svg
                 class="add-client-icon"
@@ -263,9 +272,7 @@
                 }
               </ul>
             } @else if (
-              clientSearchCompleted() &&
-              clientSearchQuery().trim() &&
-              !clientSearchError()
+              clientSearchCompleted() && clientSearchQuery().trim() && !clientSearchError()
             ) {
               <p class="discret">Aucun client trouvé.</p>
             }
@@ -390,6 +397,115 @@
             </table>
           </div>
         }
+      }
+    </div>
+  </dialog>
+}
+
+@if (cancellationSession(); as session) {
+  <dialog
+    #cancellationDialog
+    class="participants-dialog cancellation-dialog"
+    aria-labelledby="cancellation-title"
+    (click)="closeCancellationOnBackdrop($event)"
+    (close)="onCancellationDialogClosed()"
+  >
+    <header class="dialog-header">
+      <div>
+        <h2 id="cancellation-title">Annuler la séance</h2>
+        <p class="dialog-session-meta">
+          <span>{{ session.activityType }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="close-button"
+        aria-label="Fermer la fenêtre d’annulation"
+        [disabled]="cancellationLoading()"
+        (click)="cancelSessionCancellation()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div
+      class="participants-content"
+      [attr.aria-busy]="cancellationParticipantsLoading() || cancellationLoading()"
+    >
+      <div class="cancellation-session-summary">
+        <strong>Participants concernés</strong>
+        @if (cancellationParticipantsLoading()) {
+          <span role="status">Chargement…</span>
+        } @else if (cancellationParticipantsError()) {
+          <div class="feedback feedback-error" role="alert">
+            <p>{{ cancellationParticipantsError() }}</p>
+            <button type="button" class="secondaire" (click)="retryCancellationParticipants()">
+              Réessayer
+            </button>
+          </div>
+        } @else {
+          <span>
+            {{ cancellationParticipants().length }}
+            participant{{ cancellationParticipants().length === 1 ? '' : 's' }}
+          </span>
+        }
+      </div>
+
+      @if (cancellationCompleted()) {
+        <p class="badge ok" role="status">{{ cancellationNotice() }}</p>
+        <div class="client-add-actions">
+          <button type="button" class="secondaire" (click)="cancelSessionCancellation()">
+            Fermer
+          </button>
+        </div>
+      } @else {
+        <section class="add-client-panel cancellation-panel" aria-label="Confirmer l’annulation">
+          <h3>Confirmer l’annulation de la séance</h3>
+          <p class="discret">
+            Les réservations seront annulées et les crédits correspondants restitués.
+          </p>
+          <label class="client-search-field" for="cancellation-reason">
+            Motif (obligatoire)
+            <textarea
+              id="cancellation-reason"
+              rows="3"
+              maxlength="255"
+              required
+              [value]="cancellationReason()"
+              (input)="updateCancellationReason($event)"
+            ></textarea>
+          </label>
+          @if (cancellationError()) {
+            <div class="feedback feedback-error" role="alert">
+              <p>{{ cancellationError() }}</p>
+            </div>
+          }
+          <div class="client-add-actions">
+            <button
+              type="button"
+              class="secondaire"
+              [disabled]="cancellationLoading()"
+              (click)="cancelSessionCancellation()"
+            >
+              Retour
+            </button>
+            <button
+              type="button"
+              class="cancel-session-confirm-button"
+              [disabled]="
+                !cancellationReason().trim() ||
+                cancellationLoading() ||
+                cancellationParticipantsLoading() ||
+                !!cancellationParticipantsError()
+              "
+              (click)="confirmSessionCancellation()"
+            >
+              {{ cancellationLoading() ? 'Annulation…' : 'Confirmer l’annulation' }}
+            </button>
+          </div>
+        </section>
       }
     </div>
   </dialog>

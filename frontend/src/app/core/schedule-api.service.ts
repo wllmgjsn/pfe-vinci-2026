@@ -37,6 +37,10 @@ export interface AddClientToSessionRequest {
   confirmOverride: boolean;
 }
 
+export interface CancelSessionRequest {
+  reason: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ScheduleApi {
   private readonly http = inject(HttpClient);
@@ -58,9 +62,10 @@ export class ScheduleApi {
     sessionId: number,
     request: AddClientToSessionRequest,
   ): Observable<SessionParticipant> {
-    return this.http.post<SessionParticipant>(
-      `${this.baseUrl}/${sessionId}/participants`,
-      request,
-    );
+    return this.http.post<SessionParticipant>(`${this.baseUrl}/${sessionId}/participants`, request);
+  }
+
+  cancelSession(sessionId: number, request: CancelSessionRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${sessionId}/cancel`, request);
   }
 }

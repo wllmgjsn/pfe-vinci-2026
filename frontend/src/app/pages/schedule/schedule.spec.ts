@@ -159,15 +159,17 @@ describe('Horaire - participants', () => {
     search.dispatchEvent(new Event('input'));
     expect(dialog.textContent).not.toContain('Aucun client trouvé.');
     await waitForClientSearch();
-    http.expectOne('/api/clients?query=Camille').flush([
-      { id: 5, firstName: 'Camille', lastName: 'Dupont' },
-    ]);
+    http
+      .expectOne('/api/clients?query=Camille')
+      .flush([{ id: 5, firstName: 'Camille', lastName: 'Dupont' }]);
     await fixture.whenStable();
     fixture.detectChanges();
 
     dialog.querySelector<HTMLButtonElement>('.client-search-result')!.click();
     fixture.detectChanges();
-    expect(dialog.querySelector('.client-search-result')?.getAttribute('aria-pressed')).toBe('true');
+    expect(dialog.querySelector('.client-search-result')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     dialog.querySelector<HTMLButtonElement>('.client-add-actions .accent')!.click();
     const initialRequest = http.expectOne({
       method: 'POST',
@@ -229,6 +231,101 @@ describe('Horaire - participants', () => {
     expect(dialog.textContent).toContain('a été ajouté à la séance');
   });
 
+  it('annule depuis la carte dans une modale indépendante avec le nombre de participants', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(5, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    const cancelButton = page.querySelector<HTMLButtonElement>(
+      '.session-card-actions .cancel-session-button',
+    )!;
+    const participantsButton = page.querySelector('.participant-button');
+    expect(participantsButton).not.toBeNull();
+    expect(cancelButton.parentElement).toBe(participantsButton?.parentElement);
+    cancelButton.click();
+    fixture.detectChanges();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector<HTMLDialogElement>('dialog.cancellation-dialog[open]')!;
+    expect(page.querySelector('dialog[aria-labelledby="participants-title"]')).toBeNull();
+    expect(dialog.textContent).toContain('Aquabike');
+    expect(dialog.querySelector('.dialog-session-meta')?.textContent).toContain('2026');
+    expect(dialog.querySelector('.dialog-session-meta')?.textContent).toContain('à');
+    expect(dialog.textContent).toContain('2 participants');
+    expect(dialog.textContent).toContain('Confirmer l’annulation de la séance');
+
+    const confirmButton = dialog.querySelector<HTMLButtonElement>(
+      '.cancel-session-confirm-button',
+    )!;
+    expect(confirmButton.disabled).toBe(true);
+    const reason = dialog.querySelector<HTMLTextAreaElement>('#cancellation-reason')!;
+    reason.value = 'Coach malade';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(confirmButton.disabled).toBe(false);
+    confirmButton.click();
+
+    const cancellationRequest = http.expectOne({
+      method: 'POST',
+      url: '/api/sessions/17/cancel',
+    });
+    expect(cancellationRequest.request.body).toEqual({ reason: 'Coach malade' });
+    cancellationRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt,
+        maxParticipants: 5,
+        remainingPlaces: 5,
+        status: 'Cancelled',
+        cancellationReason: 'Coach malade',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain(
+      'a été annulée et les crédits correspondants ont été restitués',
+    );
+    expect(page.textContent).toContain('Annulée');
+    expect(page.textContent).toContain('Coach malade');
+    dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('dialog.cancellation-dialog')).toBeNull();
+  });
+
   it('explique qu’une confirmation ne crée pas un abonnement manquant', async () => {
     const login = firstValueFrom(
       TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
@@ -239,7 +336,7 @@ describe('Horaire - participants', () => {
     });
     await login;
 
-    await renderSchedule();
+    await renderSchedule(5, 5, new Date(Date.now() + 60 * 60 * 1000).toISOString());
     const page = fixture.nativeElement as HTMLElement;
     page.querySelector<HTMLButtonElement>('.participant-button')?.click();
     http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
@@ -253,9 +350,9 @@ describe('Horaire - participants', () => {
     search.value = 'Camille';
     search.dispatchEvent(new Event('input'));
     await waitForClientSearch();
-    http.expectOne('/api/clients?query=Camille').flush([
-      { id: 5, firstName: 'Camille', lastName: 'Dupont' },
-    ]);
+    http
+      .expectOne('/api/clients?query=Camille')
+      .flush([{ id: 5, firstName: 'Camille', lastName: 'Dupont' }]);
     await fixture.whenStable();
     fixture.detectChanges();
     dialog.querySelector<HTMLButtonElement>('.client-search-result')!.click();
@@ -272,10 +369,12 @@ describe('Horaire - participants', () => {
     fixture.detectChanges();
 
     dialog.querySelector<HTMLButtonElement>('.client-add-actions .accent')!.click();
-    http.expectOne({ method: 'POST', url: '/api/sessions/17/participants' }).flush(
-      { code: 'subscription_required' },
-      { status: 422, statusText: 'Unprocessable Entity' },
-    );
+    http
+      .expectOne({ method: 'POST', url: '/api/sessions/17/participants' })
+      .flush(
+        { code: 'subscription_required' },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -317,9 +416,9 @@ describe('Horaire - participants', () => {
     expect(obsoleteRequest.cancelled).toBe(true);
     http.expectNone('/api/clients?query=Olivier');
     await waitForClientSearch();
-    http.expectOne('/api/clients?query=Olivier').flush([
-      { id: 10, firstName: 'Olivier', lastName: 'Tennis' },
-    ]);
+    http
+      .expectOne('/api/clients?query=Olivier')
+      .flush([{ id: 10, firstName: 'Olivier', lastName: 'Tennis' }]);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -371,7 +470,7 @@ describe('Horaire - participants', () => {
     });
     await login;
 
-    await renderSchedule();
+    await renderSchedule(5, 5, new Date(Date.now() + 60 * 60 * 1000).toISOString());
     const page = fixture.nativeElement as HTMLElement;
     page.querySelector<HTMLButtonElement>('.participant-button')?.click();
     http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
@@ -379,6 +478,7 @@ describe('Horaire - participants', () => {
     fixture.detectChanges();
 
     expect(page.querySelector('.add-client-button')).toBeNull();
+    expect(page.querySelector('.cancel-session-button')).toBeNull();
   });
 
   async function renderSchedule(

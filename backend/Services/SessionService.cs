@@ -69,14 +69,7 @@ public class SessionService
             IsolationLevel.ReadCommitted,
             cancellationToken);
 
-        var session = _db.Database.IsRelational()
-            ? await _db.Sessions
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Sessions\" WHERE \"Id\" = {sessionId} FOR UPDATE")
-                .SingleOrDefaultAsync(cancellationToken)
-            : await _db.Sessions.SingleOrDefaultAsync(
-                item => item.Id == sessionId,
-                cancellationToken);
+        var session = await LockSessionAsync(sessionId, cancellationToken);
 
         if (session is null)
         {
@@ -190,6 +183,97 @@ public class SessionService
                 eligibleSubscription.Status.ToString()));
     }
 
+    public async Task<CancelSessionResult> CancelSessionAsync(
+        int sessionId,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var normalizedReason = reason?.Trim();
+        if (string.IsNullOrEmpty(normalizedReason) || normalizedReason.Length > 255)
+        {
+            return new CancelSessionResult(CancelSessionStatus.InvalidReason);
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+
+        var session = await LockSessionAsync(sessionId, cancellationToken);
+        if (session is null)
+        {
+            return new CancelSessionResult(CancelSessionStatus.SessionNotFound);
+        }
+
+        if (session.Status == SessionStatus.Cancelled)
+        {
+            return new CancelSessionResult(CancelSessionStatus.SessionAlreadyCancelled);
+        }
+
+        if (session.StartsAt <= DateTime.UtcNow)
+        {
+            return new CancelSessionResult(CancelSessionStatus.SessionStarted);
+        }
+
+        var reservations = await _db.Reservations
+            .Where(reservation =>
+                reservation.SessionId == sessionId &&
+                reservation.Status != ReservationStatus.Cancelled)
+            .OrderBy(reservation => reservation.SubscriptionId)
+            .ThenBy(reservation => reservation.ClientId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var refund in reservations.GroupBy(reservation => reservation.SubscriptionId)
+                     .OrderBy(group => group.Key))
+        {
+            var subscription = await LockSubscriptionAsync(refund.Key, cancellationToken);
+            subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - refund.Count());
+        }
+
+        session.Status = SessionStatus.Cancelled;
+        session.CancellationReason = normalizedReason;
+
+        foreach (var reservation in reservations)
+        {
+            reservation.Status = ReservationStatus.Cancelled;
+            _db.Notifications.Add(new Notification
+            {
+                RecipientId = reservation.ClientId,
+                Message =
+                    $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} est annulée. " +
+                    $"Motif : {normalizedReason}"
+            });
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new CancelSessionResult(CancelSessionStatus.Cancelled);
+    }
+
+    private async Task<Session?> LockSessionAsync(
+        int sessionId,
+        CancellationToken cancellationToken) =>
+        _db.Database.IsRelational()
+            ? await _db.Sessions
+                .FromSqlInterpolated(
+                    $"SELECT * FROM \"Sessions\" WHERE \"Id\" = {sessionId} FOR UPDATE")
+                .SingleOrDefaultAsync(cancellationToken)
+            : await _db.Sessions.SingleOrDefaultAsync(
+                item => item.Id == sessionId,
+                cancellationToken);
+
+    private async Task<Subscription> LockSubscriptionAsync(
+        int subscriptionId,
+        CancellationToken cancellationToken) =>
+        _db.Database.IsRelational()
+            ? await _db.Subscriptions
+                .FromSqlInterpolated(
+                    $"SELECT * FROM \"Subscriptions\" WHERE \"Id\" = {subscriptionId} FOR UPDATE")
+                .SingleAsync(cancellationToken)
+            : await _db.Subscriptions.SingleAsync(
+                item => item.Id == subscriptionId,
+                cancellationToken);
+
     private async Task<Subscription?> LockEligibleSubscriptionAsync(
         int clientId,
         ActivityType activityType,
@@ -213,15 +297,8 @@ public class SessionService
 
         foreach (var subscriptionId in candidateIds)
         {
-            var subscription = _db.Database.IsRelational()
-                ? await _db.Subscriptions
-                    .FromSqlInterpolated(
-                        $"SELECT * FROM \"Subscriptions\" WHERE \"Id\" = {subscriptionId} FOR UPDATE")
-                    .Include(item => item.Plan)
-                    .SingleAsync(cancellationToken)
-                : await _db.Subscriptions
-                    .Include(item => item.Plan)
-                    .SingleAsync(item => item.Id == subscriptionId, cancellationToken);
+            var subscription = await LockSubscriptionAsync(subscriptionId, cancellationToken);
+            await _db.Entry(subscription).Reference(item => item.Plan).LoadAsync(cancellationToken);
 
             if (IsEligible(subscription, activityType, sessionDate))
             {
@@ -245,6 +322,12 @@ public class SessionService
         (subscription.Plan.ValidityDuration != 0 ||
             (subscription.StartDate == sessionDate && subscription.EndDate == sessionDate)) &&
         subscription.SessionsUsed < subscription.Plan.SessionCount;
+
+    private static DateTime GetSessionDateTime(DateTime startsAt)
+    {
+        var utcStartsAt = DateTime.SpecifyKind(startsAt, DateTimeKind.Utc);
+        return TimeZoneInfo.ConvertTimeFromUtc(utcStartsAt, SessionTimeZone);
+    }
 
     private static DateOnly GetSessionDate(DateTime startsAt)
     {

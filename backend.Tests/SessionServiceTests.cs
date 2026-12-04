@@ -159,6 +159,102 @@ public sealed class SessionServiceTests
         Assert.Equal(1, subscription.SessionsUsed);
     }
 
+    [Fact]
+    public async Task CancellingFutureSessionCancelsReservationsRefundsSubscriptionAndNotifiesClient()
+    {
+        await using var db = CreateDatabase();
+        var (client, session, subscription) = await SeedClientAndSession(db);
+        var reservation = new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            SubscriptionId = subscription.Id
+        };
+        subscription.SessionsUsed = 1;
+        db.Reservations.Add(reservation);
+        await db.SaveChangesAsync();
+        var service = new SessionService(db);
+
+        var result = await service.CancelSessionAsync(
+            session.Id, "Coach malade", CancellationToken.None);
+
+        Assert.Equal(CancelSessionStatus.Cancelled, result.Status);
+        Assert.Equal(SessionStatus.Cancelled, session.Status);
+        Assert.Equal("Coach malade", session.CancellationReason);
+        Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
+        Assert.Equal(0, subscription.SessionsUsed);
+        var notification = await db.Notifications.SingleAsync();
+        Assert.Equal(client.Id, notification.RecipientId);
+        Assert.Contains("Coach malade", notification.Message);
+    }
+
+    [Fact]
+    public async Task RepeatedCancellationDoesNotRefundTwiceOrDecrementBelowZero()
+    {
+        await using var db = CreateDatabase();
+        var (client, session, subscription) = await SeedClientAndSession(db);
+        db.Reservations.Add(new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            SubscriptionId = subscription.Id
+        });
+        await db.SaveChangesAsync();
+        var service = new SessionService(db);
+
+        var first = await service.CancelSessionAsync(
+            session.Id, "Problème technique", CancellationToken.None);
+        var second = await service.CancelSessionAsync(
+            session.Id, "Autre motif", CancellationToken.None);
+
+        Assert.Equal(CancelSessionStatus.Cancelled, first.Status);
+        Assert.Equal(CancelSessionStatus.SessionAlreadyCancelled, second.Status);
+        Assert.Equal(0, subscription.SessionsUsed);
+        Assert.Single(await db.Notifications.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CancellationRejectsStartedSessionsWithoutChangingReservationsOrCredits()
+    {
+        await using var db = CreateDatabase();
+        var (client, session, subscription) = await SeedClientAndSession(db);
+        session.StartsAt = DateTime.UtcNow.AddMinutes(-1);
+        subscription.SessionsUsed = 1;
+        var reservation = new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            SubscriptionId = subscription.Id
+        };
+        db.Reservations.Add(reservation);
+        await db.SaveChangesAsync();
+        var service = new SessionService(db);
+
+        var result = await service.CancelSessionAsync(
+            session.Id, "Coach malade", CancellationToken.None);
+
+        Assert.Equal(CancelSessionStatus.SessionStarted, result.Status);
+        Assert.Equal(SessionStatus.Scheduled, session.Status);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+        Assert.Equal(1, subscription.SessionsUsed);
+        Assert.Empty(await db.Notifications.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task CancellationRequiresNonBlankReason(string reason)
+    {
+        await using var db = CreateDatabase();
+        var (_, session, _) = await SeedClientAndSession(db);
+        var service = new SessionService(db);
+
+        var result = await service.CancelSessionAsync(session.Id, reason, CancellationToken.None);
+
+        Assert.Equal(CancelSessionStatus.InvalidReason, result.Status);
+        Assert.Equal(SessionStatus.Scheduled, session.Status);
+    }
+
     private static AppDbContext CreateDatabase()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
