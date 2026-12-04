@@ -27,6 +27,21 @@ export interface SessionParticipant {
   subscriptionStatus: string;
 }
 
+export interface ClientSearchResult {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
+export interface AddClientToSessionRequest {
+  clientId: number;
+  confirmOverride: boolean;
+}
+
+export interface CancelSessionRequest {
+  reason: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ScheduleApi {
   private readonly http = inject(HttpClient);
@@ -49,5 +64,24 @@ export class ScheduleApi {
       `${this.baseUrl}/${sessionId}/participants/${clientId}/attendance`,
       { status },
     );
+  }
+
+  searchClients(query: string): Observable<ClientSearchResult[]> {
+    return this.http.get<ClientSearchResult[]>('/api/clients', { params: { query } });
+  }
+
+  addClientToSession(
+    sessionId: number,
+    request: AddClientToSessionRequest,
+  ): Observable<SessionParticipant> {
+    return this.http.post<SessionParticipant>(`${this.baseUrl}/${sessionId}/participants`, request);
+  }
+
+  removeClientFromSession(sessionId: number, clientId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${sessionId}/participants/${clientId}`);
+  }
+
+  cancelSession(sessionId: number, request: CancelSessionRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${sessionId}/cancel`, request);
   }
 }

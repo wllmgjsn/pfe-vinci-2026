@@ -9,12 +9,26 @@ public static class ClientEndpoints
 {
     public static IEndpointRouteBuilder MapClientEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/clients", SearchClients)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("SearchClients")
+            .WithTags("Clients");
+
         endpoints.MapPost("/api/clients", CreateClientProfile)
             .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("CreateClientProfile")
             .WithTags("Clients");
 
         return endpoints;
+    }
+
+    private static async Task<IResult> SearchClients(
+        string? query,
+        IAccountService accountService,
+        CancellationToken cancellationToken)
+    {
+        var clients = await accountService.SearchClientsAsync(query, cancellationToken);
+        return Results.Ok(clients);
     }
 
     private static async Task<IResult> CreateClientProfile(

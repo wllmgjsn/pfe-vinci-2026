@@ -28,9 +28,19 @@ h2::first-letter {
   text-align: right;
 }
 
+.session-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.session-card-actions button {
+  width: auto;
+  flex: 1 1 11rem;
+}
+
 .participant-button {
   display: flex;
-  width: 100%;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
@@ -142,6 +152,22 @@ h2::first-letter {
   margin-bottom: 1rem;
 }
 
+.cancellation-session-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+  background: var(--fond);
+}
+
+.cancellation-session-summary .feedback {
+  flex: 1 1 100%;
+}
+
 .capacity-summary > div {
   display: grid;
   justify-items: center;
@@ -244,6 +270,15 @@ h2::first-letter {
 
   .session-card {
     padding: 0.85rem;
+  }
+
+  .session-card-actions {
+    flex-direction: column;
+  }
+
+  .session-card-actions button {
+    width: 100%;
+    flex: auto;
   }
 
   .session-card-header .badge {

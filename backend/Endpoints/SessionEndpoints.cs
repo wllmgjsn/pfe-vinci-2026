@@ -20,6 +20,20 @@ public static class SessionEndpoints
             .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("UpdateSessionAttendance")
             .WithTags("Sessions");
+        endpoints.MapPost("/api/sessions/{sessionId:int}/participants", AddClientToSession)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("AddClientToSession")
+            .WithTags("Sessions");
+        endpoints.MapDelete(
+                "/api/sessions/{sessionId:int}/participants/{clientId:int}",
+                RemoveClientFromSession)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("RemoveClientFromSession")
+            .WithTags("Sessions");
+        endpoints.MapPost("/api/sessions/{sessionId:int}/cancel", CancelSession)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("CancelSession")
+            .WithTags("Sessions");
 
         return endpoints;
     }
@@ -58,5 +72,89 @@ public static class SessionEndpoints
             cancellationToken);
 
         return updated ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static async Task<IResult> AddClientToSession(
+        int sessionId,
+        AddClientToSessionRequest request,
+        SessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessionService.AddClientToSessionAsync(
+            sessionId,
+            request.ClientId,
+            request.ConfirmOverride,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            AddClientToSessionStatus.Added => Results.Ok(result.Participant),
+            AddClientToSessionStatus.SessionNotFound or AddClientToSessionStatus.ClientNotFound =>
+                Results.NotFound(),
+            AddClientToSessionStatus.SessionUnavailable =>
+                Results.Conflict(new { code = "session_unavailable" }),
+            AddClientToSessionStatus.AlreadyReserved =>
+                Results.Conflict(new { code = "already_reserved" }),
+            AddClientToSessionStatus.ConfirmationRequired =>
+                Results.Conflict(new { code = "confirmation_required", warnings = result.Warnings }),
+            AddClientToSessionStatus.SubscriptionRequired =>
+                Results.UnprocessableEntity(new
+                {
+                    code = "subscription_required",
+                    message = "L’ajout est impossible sans abonnement valide associé à la réservation."
+                }),
+            _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
+        };
+    }
+
+    private static async Task<IResult> RemoveClientFromSession(
+        int sessionId,
+        int clientId,
+        SessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessionService.RemoveClientFromSessionAsync(
+            sessionId,
+            clientId,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            RemoveClientFromSessionStatus.Removed => Results.NoContent(),
+            RemoveClientFromSessionStatus.SessionNotFound or
+                RemoveClientFromSessionStatus.ReservationNotFound => Results.NotFound(),
+            RemoveClientFromSessionStatus.SessionUnavailable =>
+                Results.Conflict(new { code = "session_unavailable" }),
+            RemoveClientFromSessionStatus.ReservationAlreadyCancelled =>
+                Results.Conflict(new { code = "reservation_already_cancelled" }),
+            RemoveClientFromSessionStatus.AttendanceAlreadyRecorded =>
+                Results.Conflict(new { code = "attendance_already_recorded" }),
+            _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
+        };
+    }
+
+    private static async Task<IResult> CancelSession(
+        int sessionId,
+        CancelSessionRequest request,
+        SessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessionService.CancelSessionAsync(
+            sessionId,
+            request.Reason,
+            cancellationToken);
+
+        return result.Status switch
+        {
+            CancelSessionStatus.Cancelled => Results.NoContent(),
+            CancelSessionStatus.SessionNotFound => Results.NotFound(),
+            CancelSessionStatus.SessionAlreadyCancelled =>
+                Results.Conflict(new { code = "session_already_cancelled" }),
+            CancelSessionStatus.SessionStarted =>
+                Results.Conflict(new { code = "session_started" }),
+            CancelSessionStatus.InvalidReason =>
+                Results.BadRequest(new { code = "invalid_cancellation_reason" }),
+            _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
+        };
     }
 }
