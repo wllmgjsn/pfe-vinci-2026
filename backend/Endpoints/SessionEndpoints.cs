@@ -16,8 +16,17 @@ public static class SessionEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> GetSchedule(SessionService sessionService) =>
-        Results.Ok(await sessionService.GetSchedule());
+    private static async Task<IResult> GetSchedule(
+        SessionService sessionService, HttpContext context, CancellationToken cancellationToken)
+    {
+        int? clientId = context.User.IsInRole(nameof(Role.Client))
+            && int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : null;
+
+        context.Response.Headers.CacheControl = "private, no-store";
+        return Results.Ok(await sessionService.GetSchedule(clientId, cancellationToken));
+    }
 
     private static async Task<IResult> BookSession(
         int sessionId, HttpContext context, BookingService bookingService,

@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 export type SessionStatus = 'Scheduled' | 'Cancelled';
+export type BookingBlockReason = 'DeadlinePassed' | 'NoActiveSubscription' | 'OutsideValidity' | 'NoCredits';
 export type Activity = 'Aquabike' | 'Aquagym' | 'Aquapower';
 
 /** Séance renvoyée par GET /api/sessions (ScheduleSessionResponse côté backend). */
@@ -14,6 +15,8 @@ export interface ScheduleSession {
   remainingPlaces: number;
   status: SessionStatus;
   cancellationReason: string | null;
+  isBooked: boolean;
+  bookingBlockReason: BookingBlockReason | null;
 }
 
 export interface BookingResponse {

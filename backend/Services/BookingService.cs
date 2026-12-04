@@ -95,33 +95,12 @@ public sealed class BookingService(AppDbContext db)
 
         var today = SessionGenerator.DateInBrussels(now);
         var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
-        var subscriptions = await db.Subscriptions
-            .Include(s => s.Plan)
-            .Where(s => s.ClientId == clientId && s.Status == SubscriptionStatus.Active
-                && s.StartDate <= today && s.EndDate >= today
-                && s.Plan.ActivityType == session.ActivityType)
-            .OrderBy(s => s.EndDate)
-            .ThenBy(s => s.PurchasedAt)
-            .ThenBy(s => s.Id)
+        var subscriptions = await ActiveSubscriptions(db, clientId, today)
             .ToListAsync(cancellationToken);
-
-        if (subscriptions.Count == 0)
-        {
-            return new(Failure: BookingFailure.NoActiveSubscription);
-        }
-
-        var validSubscriptions = subscriptions
-            .Where(s => s.StartDate <= sessionDate && s.EndDate >= sessionDate)
-            .ToList();
-        if (validSubscriptions.Count == 0)
-        {
-            return new(Failure: BookingFailure.OutsideValidity);
-        }
-
-        var subscription = validSubscriptions.FirstOrDefault(s => s.SessionsUsed < s.Plan.SessionCount);
+        var (subscription, failure) = FindSubscription(subscriptions, session.ActivityType, sessionDate);
         if (subscription is null)
         {
-            return new(Failure: BookingFailure.NoCredits);
+            return new(Failure: failure);
         }
 
         // Rechecking the clock also covers a booking that reached the cutoff during validation.
@@ -147,6 +126,28 @@ public sealed class BookingService(AppDbContext db)
 
         return new(Booking: new BookingResponse(sessionId, session.MaxParticipants - occupied - 1,
             subscription.Plan.SessionCount - subscription.SessionsUsed));
+    }
+
+    internal static IQueryable<Subscription> ActiveSubscriptions(
+        AppDbContext db, int clientId, DateOnly day) =>
+        db.Subscriptions.Include(s => s.Plan)
+            .Where(s => s.ClientId == clientId && s.Status == SubscriptionStatus.Active
+                && s.StartDate <= day && s.EndDate >= day)
+            .OrderBy(s => s.EndDate)
+            .ThenBy(s => s.PurchasedAt)
+            .ThenBy(s => s.Id);
+
+    internal static (Subscription? Subscription, BookingFailure? Failure) FindSubscription(
+        IEnumerable<Subscription> subscriptions, ActivityType activity, DateOnly date)
+    {
+        var matching = subscriptions.Where(s => s.Plan.ActivityType == activity).ToList();
+        if (matching.Count == 0) return (null, BookingFailure.NoActiveSubscription);
+
+        var valid = matching.Where(s => s.StartDate <= date && s.EndDate >= date).ToList();
+        if (valid.Count == 0) return (null, BookingFailure.OutsideValidity);
+
+        var subscription = valid.FirstOrDefault(s => s.SessionsUsed < s.Plan.SessionCount);
+        return (subscription, subscription is null ? BookingFailure.NoCredits : null);
     }
 
     private static PostgresException? FindPostgresError(Exception? error)

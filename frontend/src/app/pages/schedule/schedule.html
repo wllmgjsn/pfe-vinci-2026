@@ -31,7 +31,8 @@
   @for (day of days(); track day.date.getTime()) {
     <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
     @for (s of day.sessions; track s.id) {
-      <div class="carte ligne entre">
+      <div class="carte ligne entre"
+           [class.reservation-inactive]="isClient() && (s.isBooked || !!s.bookingBlockReason)">
         <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
         @if (s.status === 'Cancelled') {
           <span class="ligne">
@@ -48,12 +49,17 @@
               <span class="badge ok">{{ s.remainingPlaces }} / {{ s.maxParticipants }} places</span>
             }
             @if (isClient()) {
-              @if (bookedIds().has(s.id)) {
-                <span class="badge ok">Réservée</span>
+              @if (s.isBooked) {
+                <span class="reservation-label">Déjà réservée</span>
               } @else if (s.remainingPlaces > 0) {
-                <button type="button" [disabled]="bookingId() !== null" (click)="book(s.id)">
+                <button type="button"
+                        [disabled]="bookingId() !== null || !!s.bookingBlockReason"
+                        (click)="book(s.id)">
                   {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
                 </button>
+                @if (s.bookingBlockReason; as reason) {
+                  <span class="discret">{{ bookingBlockLabels[reason] }}</span>
+                }
               }
             }
           </span>

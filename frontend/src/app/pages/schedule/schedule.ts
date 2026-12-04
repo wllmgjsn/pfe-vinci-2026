@@ -4,7 +4,7 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { AccountApi } from '../../core/account-api.service';
-import { Activity, ScheduleApi, ScheduleSession } from '../../core/schedule-api.service';
+import { Activity, BookingBlockReason, ScheduleApi, ScheduleSession } from '../../core/schedule-api.service';
 
 /** Une journée de l'horaire et ses séances, triées par heure. */
 interface ScheduleDay {
@@ -37,9 +37,11 @@ function isSameDay(a: Date, b: Date): boolean {
   imports: [DatePipe],
   templateUrl: './schedule.html',
   styles: [
-  ':host { display: block; width: 100%; }',
-  'h2::first-letter { text-transform: uppercase; }',
-],
+    ':host { display: block; width: 100%; }',
+    'h2::first-letter { text-transform: uppercase; }',
+    '.carte.reservation-inactive { background: #eef0ef; border-color: #d7ddda; }',
+    '.reservation-label { color: #43504b; font-weight: 600; }',
+  ],
 })
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);
@@ -48,7 +50,12 @@ export class Schedule implements OnInit {
 
   protected readonly isClient = computed(() => this.accountApi.current()?.role === 'Client');
   protected readonly bookingId = signal<number | null>(null);
-  protected readonly bookedIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly bookingBlockLabels: Record<BookingBlockReason, string> = {
+    DeadlinePassed: 'Délai de réservation dépassé',
+    NoActiveSubscription: 'Aucun abonnement actif pour cette activité',
+    OutsideValidity: 'Séance hors de la période de validité',
+    NoCredits: 'Plus de séance sur ton abonnement',
+  };
   protected readonly bookingFeedback = signal<{ sessionId: number; text: string; error: boolean } | null>(null);
 
   protected readonly sessions = signal<ScheduleSession[]>([]);
@@ -99,16 +106,16 @@ export class Schedule implements OnInit {
       const booking = await firstValueFrom(this.scheduleApi.book(sessionId));
       this.sessions.update((sessions) => sessions.map((session) =>
         session.id === booking.sessionId
-          ? { ...session, remainingPlaces: booking.remainingPlaces }
+          ? { ...session, remainingPlaces: booking.remainingPlaces, isBooked: true }
           : session,
       ));
-      this.bookedIds.update((ids) => new Set([...ids, booking.sessionId]));
       const credits = booking.remainingCredits;
       this.bookingFeedback.set({
         sessionId,
         text: `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
         error: false,
       });
+      await this.refreshAfterBooking();
     } catch (error) {
       this.bookingFeedback.set({
         sessionId,
@@ -121,6 +128,17 @@ export class Schedule implements OnInit {
       });
     } finally {
       this.bookingId.set(null);
+    }
+  }
+
+  private async refreshAfterBooking(): Promise<void> {
+    try {
+      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+    } catch {
+      this.bookingFeedback.update((feedback) => feedback && ({
+        ...feedback,
+        text: `${feedback.text} Recharge l’horaire pour actualiser les autres séances.`,
+      }));
     }
   }
 
