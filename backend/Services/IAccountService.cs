@@ -16,4 +16,8 @@ public interface IAccountService
     Task<CreateClientProfileResult> CreateClientProfileAsync(
         CreateClientProfileRequest request,
         CancellationToken cancellationToken);
+
+    Task<List<ClientSearchResult>> SearchClientsAsync(
+        string? query,
+        CancellationToken cancellationToken);
 }
