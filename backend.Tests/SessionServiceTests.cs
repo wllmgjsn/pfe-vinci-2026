@@ -255,6 +255,150 @@ public sealed class SessionServiceTests
         Assert.Equal(SessionStatus.Scheduled, session.Status);
     }
 
+    [Fact]
+    public async Task RemovesOnlyTargetConfirmedReservationAndRefundsItOnce()
+    {
+        await using var db = CreateDatabase();
+        var (client, session, subscription) = await SeedClientAndSession(db);
+        var otherClient = CreateClient("other@example.com");
+        var otherPlan = new SubscriptionPlan
+        {
+            ActivityType = ActivityType.Aquabike,
+            Name = "Forfait du second client",
+            Price = 50,
+            SessionCount = 10,
+            ValidityDuration = 1,
+            DurationUnit = DurationUnit.Month
+        };
+        var otherSubscription = new Subscription
+        {
+            Client = otherClient,
+            Plan = otherPlan,
+            PricePaid = 50,
+            StartDate = DateOnly.FromDateTime(session.StartsAt).AddDays(-1),
+            EndDate = DateOnly.FromDateTime(session.StartsAt).AddDays(30),
+            SessionsUsed = 1,
+            Status = SubscriptionStatus.Active,
+            PaymentMethod = PaymentMethod.Cash
+        };
+        db.AddRange(otherClient, otherPlan, otherSubscription);
+        subscription.SessionsUsed = 1;
+        await db.SaveChangesAsync();
+        var targetReservation = new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            SubscriptionId = subscription.Id
+        };
+        var otherReservation = new Reservation
+        {
+            ClientId = otherClient.Id,
+            SessionId = session.Id,
+            SubscriptionId = otherSubscription.Id
+        };
+        db.Reservations.AddRange(targetReservation, otherReservation);
+        await db.SaveChangesAsync();
+        var service = new SessionService(db);
+
+        var removed = await service.RemoveClientFromSessionAsync(
+            session.Id, client.Id, CancellationToken.None);
+        var repeated = await service.RemoveClientFromSessionAsync(
+            session.Id, client.Id, CancellationToken.None);
+
+        Assert.Equal(RemoveClientFromSessionStatus.Removed, removed.Status);
+        Assert.Equal(RemoveClientFromSessionStatus.ReservationAlreadyCancelled, repeated.Status);
+        Assert.Equal(ReservationStatus.Cancelled, targetReservation.Status);
+        Assert.Equal(ReservationStatus.Confirmed, otherReservation.Status);
+        Assert.Equal(0, subscription.SessionsUsed);
+        Assert.Equal(1, otherSubscription.SessionsUsed);
+        var notification = await db.Notifications.SingleAsync();
+        Assert.Equal(client.Id, notification.RecipientId);
+        Assert.Contains("retirée", notification.Message);
+    }
+
+    [Fact]
+    public async Task RefundDoesNotMakeSubscriptionCounterNegative()
+    {
+        await using var db = CreateDatabase();
+        var (client, session, subscription) = await SeedClientAndSession(db);
+        var reservation = new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            SubscriptionId = subscription.Id
+        };
+        db.Reservations.Add(reservation);
+        await db.SaveChangesAsync();
+
+        var result = await new SessionService(db).RemoveClientFromSessionAsync(
+            session.Id, client.Id, CancellationToken.None);
+
+        Assert.Equal(RemoveClientFromSessionStatus.Removed, result.Status);
+        Assert.Equal(0, subscription.SessionsUsed);
+        Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
+    }
+
+    [Theory]
+    [InlineData(ReservationStatus.Present)]
+    [InlineData(ReservationStatus.Absent)]
+    public async Task DoesNotRemoveReservationAfterAttendanceWasRecorded(ReservationStatus status)
+    {
+        await using var db = CreateDatabase();
+        var (client, session, subscription) = await SeedClientAndSession(db);
+        subscription.SessionsUsed = 1;
+        var reservation = new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            SubscriptionId = subscription.Id,
+            Status = status
+        };
+        db.Reservations.Add(reservation);
+        await db.SaveChangesAsync();
+
+        var result = await new SessionService(db).RemoveClientFromSessionAsync(
+            session.Id, client.Id, CancellationToken.None);
+
+        Assert.Equal(RemoveClientFromSessionStatus.AttendanceAlreadyRecorded, result.Status);
+        Assert.Equal(status, reservation.Status);
+        Assert.Equal(1, subscription.SessionsUsed);
+        Assert.Empty(await db.Notifications.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(SessionStatus.Cancelled, false)]
+    [InlineData(SessionStatus.Scheduled, true)]
+    public async Task DoesNotRemoveReservationFromCancelledOrStartedSession(
+        SessionStatus status,
+        bool hasStarted)
+    {
+        await using var db = CreateDatabase();
+        var (client, session, subscription) = await SeedClientAndSession(db);
+        session.Status = status;
+        if (hasStarted)
+        {
+            session.StartsAt = DateTime.UtcNow.AddMinutes(-1);
+        }
+
+        subscription.SessionsUsed = 1;
+        var reservation = new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            SubscriptionId = subscription.Id
+        };
+        db.Reservations.Add(reservation);
+        await db.SaveChangesAsync();
+
+        var result = await new SessionService(db).RemoveClientFromSessionAsync(
+            session.Id, client.Id, CancellationToken.None);
+
+        Assert.Equal(RemoveClientFromSessionStatus.SessionUnavailable, result.Status);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+        Assert.Equal(1, subscription.SessionsUsed);
+        Assert.Empty(await db.Notifications.ToListAsync());
+    }
+
     private static AppDbContext CreateDatabase()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()

@@ -222,32 +222,81 @@ public class SessionService
             .ThenBy(reservation => reservation.ClientId)
             .ToListAsync(cancellationToken);
 
-        foreach (var refund in reservations.GroupBy(reservation => reservation.SubscriptionId)
-                     .OrderBy(group => group.Key))
-        {
-            var subscription = await LockSubscriptionAsync(refund.Key, cancellationToken);
-            subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - refund.Count());
-        }
+        await RefundAndCancelReservationsAsync(reservations, cancellationToken);
 
         session.Status = SessionStatus.Cancelled;
         session.CancellationReason = normalizedReason;
 
         foreach (var reservation in reservations)
         {
-            reservation.Status = ReservationStatus.Cancelled;
-            _db.Notifications.Add(new Notification
-            {
-                RecipientId = reservation.ClientId,
-                Message =
-                    $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} est annulée. " +
-                    $"Motif : {normalizedReason}"
-            });
+            AddCancellationNotification(
+                reservation.ClientId,
+                $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} est annulée. " +
+                $"Motif : {normalizedReason}");
         }
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new CancelSessionResult(CancelSessionStatus.Cancelled);
+    }
+
+    public async Task<RemoveClientFromSessionResult> RemoveClientFromSessionAsync(
+        int sessionId,
+        int clientId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+
+        var session = await LockSessionAsync(sessionId, cancellationToken);
+        if (session is null)
+        {
+            return new RemoveClientFromSessionResult(RemoveClientFromSessionStatus.SessionNotFound);
+        }
+
+        if (session.Status == SessionStatus.Cancelled || session.StartsAt <= DateTime.UtcNow)
+        {
+            return new RemoveClientFromSessionResult(RemoveClientFromSessionStatus.SessionUnavailable);
+        }
+
+        var reservation = await _db.Reservations.SingleOrDefaultAsync(
+            item => item.ClientId == clientId && item.SessionId == sessionId,
+            cancellationToken);
+        if (reservation is null)
+        {
+            return new RemoveClientFromSessionResult(RemoveClientFromSessionStatus.ReservationNotFound);
+        }
+
+        if (reservation.Status == ReservationStatus.Cancelled)
+        {
+            return new RemoveClientFromSessionResult(
+                RemoveClientFromSessionStatus.ReservationAlreadyCancelled);
+        }
+
+        if (reservation.Status is ReservationStatus.Present or ReservationStatus.Absent)
+        {
+            return new RemoveClientFromSessionResult(
+                RemoveClientFromSessionStatus.AttendanceAlreadyRecorded);
+        }
+
+        if (reservation.Status != ReservationStatus.Confirmed)
+        {
+            throw new InvalidOperationException($"Statut de réservation inattendu : {reservation.Status}.");
+        }
+
+        await RefundAndCancelReservationsAsync([reservation], cancellationToken);
+        var sessionStart = GetSessionDateTime(session.StartsAt);
+        AddCancellationNotification(
+            reservation.ClientId,
+            $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm} " +
+            "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.");
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new RemoveClientFromSessionResult(RemoveClientFromSessionStatus.Removed);
     }
 
     private async Task<Session?> LockSessionAsync(
@@ -273,6 +322,31 @@ public class SessionService
             : await _db.Subscriptions.SingleAsync(
                 item => item.Id == subscriptionId,
                 cancellationToken);
+
+    private async Task RefundAndCancelReservationsAsync(
+        IReadOnlyCollection<Reservation> reservations,
+        CancellationToken cancellationToken)
+    {
+        foreach (var group in reservations
+                     .GroupBy(reservation => reservation.SubscriptionId)
+                     .OrderBy(group => group.Key))
+        {
+            var subscription = await LockSubscriptionAsync(group.Key, cancellationToken);
+            subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - group.Count());
+        }
+
+        foreach (var reservation in reservations)
+        {
+            reservation.Status = ReservationStatus.Cancelled;
+        }
+    }
+
+    private void AddCancellationNotification(int recipientId, string message) =>
+        _db.Notifications.Add(new Notification
+        {
+            RecipientId = recipientId,
+            Message = message
+        });
 
     private async Task<Subscription?> LockEligibleSubscriptionAsync(
         int clientId,

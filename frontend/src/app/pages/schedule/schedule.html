@@ -176,6 +176,42 @@
           <p class="badge ok" role="status">{{ additionNotice() }}</p>
         }
 
+        @if (participantRemovalNotice()) {
+          <p class="badge ok" role="status">{{ participantRemovalNotice() }}</p>
+        }
+
+        @if (participantPendingRemoval(); as participant) {
+          <section class="add-client-panel removal-panel" aria-label="Confirmer le retrait">
+            <h3>Retirer {{ participant.firstName }} {{ participant.lastName }} ?</h3>
+            <p class="discret">
+              Sa réservation sera annulée et un crédit sera restitué à son abonnement.
+            </p>
+            @if (participantRemovalError()) {
+              <div class="feedback feedback-error" role="alert">
+                <p>{{ participantRemovalError() }}</p>
+              </div>
+            }
+            <div class="client-add-actions">
+              <button
+                type="button"
+                class="secondaire"
+                [disabled]="participantRemovalLoading()"
+                (click)="cancelParticipantRemoval()"
+              >
+                Retour
+              </button>
+              <button
+                type="button"
+                class="remove-participant-confirm-button cancel-session-confirm-button"
+                [disabled]="participantRemovalLoading() || !!participantRemovalError()"
+                (click)="confirmParticipantRemoval()"
+              >
+                {{ participantRemovalLoading() ? 'Retrait…' : 'Confirmer le retrait' }}
+              </button>
+            </div>
+          </section>
+        }
+
         @if (addClientMode()) {
           <section class="add-client-panel" aria-label="Ajouter un client à la séance">
             <h3>Ajouter un client</h3>
@@ -376,6 +412,9 @@
                   <th scope="col">Prénom</th>
                   <th scope="col">Formule d’abonnement</th>
                   <th scope="col">Statut de l’abonnement</th>
+                  @if (canAddClientToSession()) {
+                    <th scope="col">Action</th>
+                  }
                 </tr>
               </thead>
               <tbody>
@@ -391,6 +430,22 @@
                         {{ subscriptionStatusLabel(participant.subscriptionStatus) }}
                       </span>
                     </td>
+                    @if (canAddClientToSession()) {
+                      <td data-label="Action">
+                        <button
+                          type="button"
+                          class="remove-participant-button"
+                          [disabled]="
+                            !canRemoveParticipant(session, participant) ||
+                            participantRemovalLoading()
+                          "
+                          [attr.aria-label]="'Retirer ' + participant.firstName + ' ' + participant.lastName"
+                          (click)="requestParticipantRemoval(participant)"
+                        >
+                          Retirer
+                        </button>
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
