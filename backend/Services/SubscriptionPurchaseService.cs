@@ -13,7 +13,7 @@ public enum PendingPurchaseStatus { Ok, NotFound, NotPending }
 
 public sealed record PendingPurchaseResult(PendingPurchaseStatus Status, PaymentResponse? Payment = null);
 
-public enum CashSaleStatus { Ok, ClientNotFound, InvalidPlans }
+public enum CashSaleStatus { Ok, ClientNotFound, InvalidPlans, InvalidPaymentMethod }
 
 public class SubscriptionPurchaseService
 {
@@ -107,7 +107,7 @@ public class SubscriptionPurchaseService
         return new(PendingPurchaseStatus.Ok);
     }
 
-    // Counter sale: already paid in cash. Every plan is saved, or none of them.
+    // Counter sale: already paid, in cash or by card on the terminal. Every plan is saved, or none of them.
     public async Task<CashSaleStatus> SellForCashAsync(
         int clientId, CashSaleRequest request, CancellationToken cancellationToken = default)
     {
@@ -116,6 +116,11 @@ public class SubscriptionPurchaseService
         if (!isClient)
         {
             return CashSaleStatus.ClientNotFound;
+        }
+
+        if (request.PaymentMethod is not (PaymentMethod.Cash or PaymentMethod.Card))
+        {
+            return CashSaleStatus.InvalidPaymentMethod;
         }
 
         var planIds = request.PlanIds ?? [];
@@ -140,7 +145,7 @@ public class SubscriptionPurchaseService
                 Plan = plan,
                 PricePaid = plan.Price,
                 Status = SubscriptionStatus.PendingPayment,
-                PaymentMethod = PaymentMethod.Cash,
+                PaymentMethod = request.PaymentMethod.Value,
                 // A one-off session is only valid on the day it is bought.
                 StartDate = isOneOff ? today : null,
                 EndDate = isOneOff ? today : null

@@ -20,6 +20,7 @@ describe('orderLines', () => {
     expect(lines[0].startDate).toBe('2026-12-05');
     expect(lines[0].endDate).toBe('2027-01-09');
     expect(lines[1].startDate).toBe('2027-01-10');
+    expect(lines.map((line) => line.queued)).toEqual([false, true]);
   });
 
   it('enchaîne aussi deux exemplaires de la même formule', () => {

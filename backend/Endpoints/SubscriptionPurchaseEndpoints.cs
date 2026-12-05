@@ -48,6 +48,7 @@ public static class SubscriptionPurchaseEndpoints
         {
             CashSaleStatus.Ok => Results.NoContent(),
             CashSaleStatus.ClientNotFound => Results.NotFound(),
+            CashSaleStatus.InvalidPaymentMethod => Results.BadRequest(new { code = "invalid_payment_method" }),
             _ => Results.BadRequest(new { code = "invalid_plans" })
         };
 

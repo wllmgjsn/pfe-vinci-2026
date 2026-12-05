@@ -155,7 +155,7 @@ public sealed class SubscriptionPurchaseServiceTests
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
 
-        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id, plan.Id, oneOff.Id]));
+        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id, plan.Id, oneOff.Id], PaymentMethod.Cash));
 
         Assert.Equal(CashSaleStatus.Ok, result);
         var saved = await db.Subscriptions.OrderBy(s => s.Id).ToListAsync();
@@ -176,10 +176,27 @@ public sealed class SubscriptionPurchaseServiceTests
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var inactive = await AddPlanAsync(db, sessionCount: 20, weeks: 10, isActive: false);
 
-        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id, inactive.Id]));
+        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id, inactive.Id], PaymentMethod.Cash));
 
         Assert.Equal(CashSaleStatus.InvalidPlans, result);
         Assert.Empty(db.Subscriptions);
+    }
+
+    [Theory]
+    [InlineData(PaymentMethod.Card, CashSaleStatus.Ok, 1)]
+    [InlineData(PaymentMethod.Online, CashSaleStatus.InvalidPaymentMethod, 0)]
+    [InlineData(null, CashSaleStatus.InvalidPaymentMethod, 0)]
+    public async Task CounterSaleOnlyAcceptsCashOrCard(PaymentMethod? method, CashSaleStatus expected, int count)
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+
+        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id], method));
+
+        Assert.Equal(expected, result);
+        Assert.Equal(count, await db.Subscriptions.CountAsync(s => s.PaymentMethod == method));
+        Assert.Equal(count, await db.Subscriptions.CountAsync());
     }
 
     private static SubscriptionPurchaseService CreateService(AppDbContext db) =>

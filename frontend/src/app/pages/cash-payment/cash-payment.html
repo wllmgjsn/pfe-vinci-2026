@@ -64,8 +64,13 @@
               <span>
                 @if (line.plan.validityDuration === 0) {
                   Séance unique, valable le {{ line.startDate | date: 'dd/MM/y' }}, jour de l’achat
+                } @else if (line.queued) {
+                  Commence dès que l’abonnement précédent est terminé (séances toutes utilisées ou validité
+                  dépassée), au plus tard le {{ line.startDate | date: 'dd/MM/y' }}. Valable
+                  {{ validityLabel(line.plan) }} à partir de son début, donc jusqu’au
+                  {{ line.endDate | date: 'dd/MM/y' }} au plus tard.
                 } @else {
-                  Du {{ line.startDate | date: 'dd/MM/y' }} au {{ line.endDate | date: 'dd/MM/y' }}
+                  Valable du {{ line.startDate | date: 'dd/MM/y' }} au {{ line.endDate | date: 'dd/MM/y' }}
                 }
               </span>
             </div>
@@ -73,7 +78,19 @@
           </li>
         }
       </ul>
-      <p class="total"><span>Total à payer en cash</span> <strong>{{ total() | currency: 'EUR' }}</strong></p>
+      <div class="payment-method">
+        <span [class.active]="!byCard()" aria-hidden="true">Cash</span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="Paiement par carte (terminal) au lieu du cash"
+          [checked]="byCard()"
+          [disabled]="saving()"
+          (change)="setByCard($any($event.target).checked)"
+        />
+        <span [class.active]="byCard()" aria-hidden="true">Carte (terminal)</span>
+      </div>
+      <p class="total"><span>Total à payer {{ byCard() ? 'par carte' : 'en cash' }}</span> <strong>{{ total() | currency: 'EUR' }}</strong></p>
       <form class="confirm" (submit)="$event.preventDefault(); submit()">
         <label for="confirmation">Écrivez 'VALIDER' pour valider le paiement</label>
         <div>

@@ -6,7 +6,7 @@ import { Subscription, SubscriptionApi } from '../../core/subscription-api.servi
 import { ActivityPlan, SubscriptionPlanApi } from '../../core/subscription-plan-api.service';
 import { orderLines } from './order-dates';
 
-/** Paiement cash : les formules disponibles, toutes activités confondues. */
+/** Paiement au comptoir (cash ou carte) : les formules disponibles, toutes activités confondues. */
 @Component({
   imports: [CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './cash-payment.html',
@@ -37,6 +37,9 @@ export class CashPayment implements OnInit {
     }
     return [...groups].map(([name, plans]) => ({ name, plans }));
   });
+
+  /** Carte sur le terminal ; sinon cash. */
+  protected readonly byCard = signal(false);
 
   /** Mot à recopier pour débloquer l'enregistrement. */
   protected readonly confirmation = signal('');
@@ -71,6 +74,11 @@ export class CashPayment implements OnInit {
     this.selected.update((selected) => [...selected, plan]);
   }
 
+  protected setByCard(byCard: boolean): void {
+    this.resetConfirmation();
+    this.byCard.set(byCard);
+  }
+
   /** Retire le dernier ajout de cette formule. */
   protected remove(plan: ActivityPlan): void {
     this.resetConfirmation();
@@ -85,10 +93,13 @@ export class CashPayment implements OnInit {
     this.saving.set(true);
     this.saveError.set('');
     const planIds = this.selected().map((plan) => plan.id);
-    this.subscriptionApi.sellForCash(this.clientId, planIds).subscribe({
+    const paymentMethod = this.byCard() ? 'Card' : 'Cash';
+    this.subscriptionApi.sellAtCounter(this.clientId, planIds, paymentMethod).subscribe({
       next: () => {
         this.selected.set([]);
         this.confirmation.set('');
+        // La vente suivante repart du mode par défaut.
+        this.byCard.set(false);
         this.saving.set(false);
         this.saved.set(true);
         // Les dates de la commande suivante tiennent compte de ces abonnements.

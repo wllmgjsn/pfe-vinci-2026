@@ -6,6 +6,8 @@ export interface OrderLine {
   /** 'YYYY-MM-DD' ; une séance unique commence et finit le jour de l'achat. */
   startDate: string;
   endDate: string;
+  /** Attend la fin du précédent : les dates sont alors les plus tardives possibles. */
+  queued: boolean;
 }
 
 /** Même calcul que SubscriptionQueue.ComputeEndDate côté backend. */
@@ -52,12 +54,12 @@ export function orderLines(
   };
 
   return selected.map((plan) => {
-    if (plan.validityDuration === 0) return { plan, startDate: today, endDate: today };
+    if (plan.validityDuration === 0) return { plan, startDate: today, endDate: today, queued: false };
 
     const start = nextStart.get(plan.activityType) ?? firstFreeDay(plan.activityType);
     const end = endDate(plan, start);
     nextStart.set(plan.activityType, nextDay(end));
-    return { plan, startDate: start, endDate: end };
+    return { plan, startDate: start, endDate: end, queued: start > today };
   });
 }
 
