@@ -18,6 +18,8 @@ export interface Subscription {
   remainingSessions: number;
   /** Durée de validité de la formule ; 0 pour une séance unique. */
   validityDuration: number;
+  /** Début de la séance réservée (date et heure ISO) ; null pour un abonnement ou sans réservation. */
+  sessionStartsAt: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

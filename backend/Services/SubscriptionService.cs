@@ -45,7 +45,11 @@ public class SubscriptionService
                 s.EndDate,
                 s.Plan.SessionCount,
                 s.Plan.SessionCount - s.SessionsUsed,
-                s.Plan.ValidityDuration))
+                s.Plan.ValidityDuration,
+                s.Plan.ValidityDuration != 0 ? null : _db.Reservations
+                    .Where(r => r.SubscriptionId == s.Id && r.Status != ReservationStatus.Cancelled)
+                    .Select(r => (DateTime?)r.Session.StartsAt)
+                    .FirstOrDefault()))
             .ToListAsync(cancellationToken);
     }
 

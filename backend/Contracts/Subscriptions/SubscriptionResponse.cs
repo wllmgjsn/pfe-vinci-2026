@@ -11,4 +11,6 @@ public record SubscriptionResponse(
     DateOnly? EndDate,
     int SessionCount,
     int RemainingSessions,
-    int ValidityDuration);
+    int ValidityDuration,
+    // Start (UTC) of the session booked with a one-off; null for a pack or without a booking.
+    DateTime? SessionStartsAt);

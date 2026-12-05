@@ -59,5 +59,7 @@ dt {
 
 dd {
   margin: 0;
+  /* Reste aligné à droite même s’il passe sous son libellé. */
+  margin-left: auto;
   font-weight: 600;
 }

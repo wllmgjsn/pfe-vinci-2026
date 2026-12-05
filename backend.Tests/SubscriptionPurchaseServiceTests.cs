@@ -228,7 +228,10 @@ public sealed class SubscriptionPurchaseServiceTests
 
         // Booked, it has no credit left but is still listed.
         var listed = await new SubscriptionService(db).GetCurrentAsync(client.Id);
-        Assert.Equal(2, listed.Count(s => s.ValidityDuration == 0));
+        Assert.Equal(
+            [first.StartsAt, second.StartsAt],
+            listed.Where(s => s.ValidityDuration == 0).Select(s => s.SessionStartsAt!.Value));
+        Assert.Null(listed.Single(s => s.Id == current.Id).SessionStartsAt);
     }
 
     [Fact]

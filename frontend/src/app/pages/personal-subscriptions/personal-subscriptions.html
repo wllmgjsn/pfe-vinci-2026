@@ -56,12 +56,22 @@
 
         <dl>
           <div>
-            <dt>Date de la séance</dt>
+            <dt>Date</dt>
             <dd>
               @if (session.startDate) {
                 {{ session.startDate | date: 'EEE d MMM y' }}
               } @else {
                 Date à définir
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Heure</dt>
+            <dd>
+              @if (session.sessionStartsAt) {
+                {{ startTime(session.sessionStartsAt) }}
+              } @else {
+                Aucune réservation
               }
             </dd>
           </div>
