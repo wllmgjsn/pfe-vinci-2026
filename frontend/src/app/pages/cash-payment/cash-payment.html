@@ -1,0 +1,80 @@
+<a [routerLink]="['/clients', clientId]">← Retour au client</a>
+
+<h1>Sélectionnez les formules pour le client</h1>
+
+@if (loading()) {
+  <p role="status">Chargement des formules…</p>
+} @else if (error()) {
+  <p class="feedback error" role="alert">{{ error() }}</p>
+} @else {
+  @for (activity of activities(); track activity.name) {
+    <section>
+      <h2>{{ activity.name }}</h2>
+      <div class="grid">
+        @for (plan of activity.plans; track plan.id) {
+          <article class="plan" [class.selected]="quantity(plan) > 0">
+            <h3>{{ plan.name }}</h3>
+            <p class="price">{{ plan.price | currency: 'EUR' }}</p>
+            <dl>
+              <div>
+                <dt>Séances incluses</dt>
+                <dd>{{ plan.sessionCount }}</dd>
+              </div>
+              <div>
+                <dt>Validité</dt>
+                <dd>{{ validityLabel(plan) }}</dd>
+              </div>
+            </dl>
+            <div class="quantity">
+              <button
+                type="button"
+                class="secondaire"
+                [disabled]="quantity(plan) === 0"
+                [attr.aria-label]="'Retirer ' + activity.name + ', ' + plan.name"
+                (click)="remove(plan)"
+              >
+                −
+              </button>
+              <output [attr.aria-label]="'Quantité : ' + activity.name + ', ' + plan.name">{{ quantity(plan) }}</output>
+              <button
+                type="button"
+                [attr.aria-label]="'Ajouter ' + activity.name + ', ' + plan.name"
+                (click)="add(plan)"
+              >
+                +
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  } @empty {
+    <p role="status">Aucune formule n’est disponible.</p>
+  }
+
+  <section class="recap" aria-labelledby="recap-title">
+    <h2 id="recap-title">Récapitulatif de la commande</h2>
+    @if (lines().length) {
+      <ul>
+        @for (line of lines(); track $index) {
+          <li>
+            <div>
+              <strong>{{ line.plan.activityType }} : {{ line.plan.name }}</strong>
+              <span>
+                @if (line.plan.validityDuration === 0) {
+                  Séance unique, valable le {{ line.startDate | date: 'dd/MM/y' }}, jour de l’achat
+                } @else {
+                  Du {{ line.startDate | date: 'dd/MM/y' }} au {{ line.endDate | date: 'dd/MM/y' }}
+                }
+              </span>
+            </div>
+            <span>{{ line.plan.price | currency: 'EUR' }}</span>
+          </li>
+        }
+      </ul>
+      <p class="total"><span>Total à payer en cash</span> <strong>{{ total() | currency: 'EUR' }}</strong></p>
+    } @else {
+      <p>Aucune formule sélectionnée.</p>
+    }
+  </section>
+}
