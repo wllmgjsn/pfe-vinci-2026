@@ -128,3 +128,15 @@ dd {
   margin: 0;
   font-size: 1.15rem;
 }
+
+.confirm {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.confirm div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

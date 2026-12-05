@@ -147,6 +147,41 @@ public sealed class SubscriptionPurchaseServiceTests
         Assert.Single(db.Subscriptions);
     }
 
+    [Fact]
+    public async Task CashSaleSavesEveryPlanAndQueuesTheSecondPack()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+
+        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id, plan.Id, oneOff.Id]));
+
+        Assert.Equal(CashSaleStatus.Ok, result);
+        var saved = await db.Subscriptions.OrderBy(s => s.Id).ToListAsync();
+        Assert.Equal(3, saved.Count);
+        Assert.All(saved, s => Assert.Equal(PaymentMethod.Cash, s.PaymentMethod));
+        Assert.Equal(SubscriptionStatus.Active, saved[0].Status);
+        Assert.Equal(SubscriptionStatus.Upcoming, saved[1].Status);
+        Assert.Equal(SubscriptionStatus.Active, saved[2].Status);
+        Assert.Equal(Today, saved[2].StartDate);
+        Assert.Equal(Today, saved[2].EndDate);
+    }
+
+    [Fact]
+    public async Task CashSaleWithAnInactivePlanSavesNothing()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var inactive = await AddPlanAsync(db, sessionCount: 20, weeks: 10, isActive: false);
+
+        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id, inactive.Id]));
+
+        Assert.Equal(CashSaleStatus.InvalidPlans, result);
+        Assert.Empty(db.Subscriptions);
+    }
+
     private static SubscriptionPurchaseService CreateService(AppDbContext db) =>
         new(db, new SubscriptionService(db));
 

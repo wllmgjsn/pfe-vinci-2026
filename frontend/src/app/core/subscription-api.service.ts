@@ -27,6 +27,11 @@ export class SubscriptionApi {
     return this.http.get<Subscription[]>('/api/subscriptions/me');
   }
 
+  /** Enregistre les formules payées en cash au comptoir, dans l'ordre donné. */
+  sellForCash(clientId: number, planIds: number[]): Observable<void> {
+    return this.http.post<void>(`/api/clients/${clientId}/subscriptions`, { planIds });
+  }
+
   /** Abonnements en cours d'un client, pour les admins et les étudiants. */
   getForClient(clientId: number): Observable<Subscription[]> {
     return this.http.get<Subscription[]>(`/api/clients/${clientId}/subscriptions`);

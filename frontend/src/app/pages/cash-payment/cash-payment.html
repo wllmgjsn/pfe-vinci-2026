@@ -29,7 +29,7 @@
               <button
                 type="button"
                 class="secondaire"
-                [disabled]="quantity(plan) === 0"
+                [disabled]="quantity(plan) === 0 || saving()"
                 [attr.aria-label]="'Retirer ' + activity.name + ', ' + plan.name"
                 (click)="remove(plan)"
               >
@@ -38,6 +38,7 @@
               <output [attr.aria-label]="'Quantité : ' + activity.name + ', ' + plan.name">{{ quantity(plan) }}</output>
               <button
                 type="button"
+                [disabled]="saving()"
                 [attr.aria-label]="'Ajouter ' + activity.name + ', ' + plan.name"
                 (click)="add(plan)"
               >
@@ -73,6 +74,29 @@
         }
       </ul>
       <p class="total"><span>Total à payer en cash</span> <strong>{{ total() | currency: 'EUR' }}</strong></p>
+      <form class="confirm" (submit)="$event.preventDefault(); submit()">
+        <label for="confirmation">Écrivez 'VALIDER' pour valider le paiement</label>
+        <div>
+          <input
+            id="confirmation"
+            type="text"
+            autocomplete="off"
+            [value]="confirmation()"
+            [disabled]="saving()"
+            (input)="confirmation.set($any($event.target).value)"
+          />
+          <button type="submit" [disabled]="!confirmed() || saving()">
+            {{ saving() ? 'Enregistrement…' : 'Valider' }}
+          </button>
+        </div>
+      </form>
+      @if (saveError()) {
+        <p class="feedback error" role="alert">{{ saveError() }}</p>
+      }
+    } @else if (saved()) {
+      <p role="status">
+        Paiement enregistré. <a [routerLink]="['/clients', clientId]">Voir les abonnements du client</a>
+      </p>
     } @else {
       <p>Aucune formule sélectionnée.</p>
     }

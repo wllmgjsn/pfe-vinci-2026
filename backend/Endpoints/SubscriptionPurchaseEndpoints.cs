@@ -30,8 +30,26 @@ public static class SubscriptionPurchaseEndpoints
             .WithName("CancelSubscriptionPurchase")
             .WithTags("Subscriptions");
 
+        // Counter sale, for the client in the URL: staff only.
+        endpoints.MapPost("/api/clients/{clientId:int}/subscriptions", SellForCash)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
+            .WithName("SellSubscriptionsForCash")
+            .WithTags("Clients");
+
         return endpoints;
     }
+
+    private static async Task<IResult> SellForCash(
+        int clientId,
+        CashSaleRequest request,
+        SubscriptionPurchaseService purchaseService,
+        CancellationToken cancellationToken) =>
+        await purchaseService.SellForCashAsync(clientId, request, cancellationToken) switch
+        {
+            CashSaleStatus.Ok => Results.NoContent(),
+            CashSaleStatus.ClientNotFound => Results.NotFound(),
+            _ => Results.BadRequest(new { code = "invalid_plans" })
+        };
 
     private static async Task<IResult> Preview(
         PurchaseSubscriptionRequest request,
@@ -93,7 +111,7 @@ public static class SubscriptionPurchaseEndpoints
         return ToResult(result, Results.NoContent);
     }
 
-    // The client id comes from the cookie only, never from the request.
+    // For a client's own purchase, the id comes from the cookie only, never from the request.
     private static bool TryGetClientId(HttpContext context, out int clientId) =>
         int.TryParse(
             context.User.FindFirstValue(ClaimTypes.NameIdentifier),

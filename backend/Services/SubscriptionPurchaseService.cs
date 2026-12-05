@@ -13,6 +13,8 @@ public enum PendingPurchaseStatus { Ok, NotFound, NotPending }
 
 public sealed record PendingPurchaseResult(PendingPurchaseStatus Status, PaymentResponse? Payment = null);
 
+public enum CashSaleStatus { Ok, ClientNotFound, InvalidPlans }
+
 public class SubscriptionPurchaseService
 {
     private readonly AppDbContext _db;
@@ -103,6 +105,53 @@ public class SubscriptionPurchaseService
         _db.Subscriptions.Remove(subscription);
         await _db.SaveChangesAsync(cancellationToken);
         return new(PendingPurchaseStatus.Ok);
+    }
+
+    // Counter sale: already paid in cash. Every plan is saved, or none of them.
+    public async Task<CashSaleStatus> SellForCashAsync(
+        int clientId, CashSaleRequest request, CancellationToken cancellationToken = default)
+    {
+        var isClient = await _db.Users.AnyAsync(
+            user => user.Id == clientId && user.Role == Role.Client, cancellationToken);
+        if (!isClient)
+        {
+            return CashSaleStatus.ClientNotFound;
+        }
+
+        var planIds = request.PlanIds ?? [];
+        var plans = await _db.SubscriptionPlans
+            .Where(plan => planIds.Contains(plan.Id) && plan.IsActive)
+            .ToDictionaryAsync(plan => plan.Id, cancellationToken);
+        if (planIds.Count == 0 || planIds.Any(planId => !plans.ContainsKey(planId)))
+        {
+            return CashSaleStatus.InvalidPlans;
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var today = SessionGenerator.TodayInBrussels();
+
+        // One at a time, so that each pack queues behind the previous one.
+        foreach (var plan in planIds.Select(planId => plans[planId]))
+        {
+            var isOneOff = plan.ValidityDuration == 0;
+            var subscription = new Subscription
+            {
+                ClientId = clientId,
+                Plan = plan,
+                PricePaid = plan.Price,
+                Status = SubscriptionStatus.PendingPayment,
+                PaymentMethod = PaymentMethod.Cash,
+                // A one-off session is only valid on the day it is bought.
+                StartDate = isOneOff ? today : null,
+                EndDate = isOneOff ? today : null
+            };
+            _db.Subscriptions.Add(subscription);
+            await _db.SaveChangesAsync(cancellationToken);
+            await _subscriptionService.ConfirmPaymentAsync(subscription.Id, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return CashSaleStatus.Ok;
     }
 
     // Active Aquabike packs only. One-off sessions are sold with the booking.

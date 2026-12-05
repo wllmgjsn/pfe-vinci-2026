@@ -38,6 +38,13 @@ export class CashPayment implements OnInit {
     return [...groups].map(([name, plans]) => ({ name, plans }));
   });
 
+  /** Mot à recopier pour débloquer l'enregistrement. */
+  protected readonly confirmation = signal('');
+  protected readonly confirmed = computed(() => this.confirmation().trim() === 'VALIDER');
+  protected readonly saving = signal(false);
+  protected readonly saved = signal(false);
+  protected readonly saveError = signal('');
+
   ngOnInit(): void {
     forkJoin({
       plans: this.planApi.getAllPlans(),
@@ -60,15 +67,50 @@ export class CashPayment implements OnInit {
   }
 
   protected add(plan: ActivityPlan): void {
+    this.resetConfirmation();
     this.selected.update((selected) => [...selected, plan]);
   }
 
   /** Retire le dernier ajout de cette formule. */
   protected remove(plan: ActivityPlan): void {
+    this.resetConfirmation();
     this.selected.update((selected) => {
       const index = selected.lastIndexOf(plan);
       return selected.filter((_, position) => position !== index);
     });
+  }
+
+  protected submit(): void {
+    if (!this.confirmed() || this.saving() || !this.selected().length) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    const planIds = this.selected().map((plan) => plan.id);
+    this.subscriptionApi.sellForCash(this.clientId, planIds).subscribe({
+      next: () => {
+        this.selected.set([]);
+        this.confirmation.set('');
+        this.saving.set(false);
+        this.saved.set(true);
+        // Les dates de la commande suivante tiennent compte de ces abonnements.
+        this.subscriptionApi.getForClient(this.clientId).subscribe({
+          next: (current) => this.current.set(current),
+          error: () => this.error.set('Paiement enregistré. Recharge la page avant une autre vente.'),
+        });
+      },
+      error: () => {
+        this.saving.set(false);
+        this.saveError.set(
+          'L’enregistrement n’a pas pu être confirmé. Vérifie les abonnements du client avant de réessayer.',
+        );
+      },
+    });
+  }
+
+  /** La confirmation vaut pour la commande affichée : la modifier l'annule. */
+  private resetConfirmation(): void {
+    this.confirmation.set('');
+    this.saved.set(false);
+    this.saveError.set('');
   }
 
   protected validityLabel(plan: ActivityPlan): string {
