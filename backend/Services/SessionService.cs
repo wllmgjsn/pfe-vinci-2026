@@ -205,6 +205,10 @@ public class SessionService
         }
 
         eligibleSubscription.SessionsUsed++;
+        NotificationCenter.Notify(
+            _db,
+            clientId,
+            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm}.");
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -281,6 +285,12 @@ public class SessionService
                 $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} est annulée. " +
                 $"Motif : {normalizedReason}");
         }
+
+        await NotificationCenter.NotifyStaffAsync(
+            _db,
+            $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} a été annulée " +
+            $"({reservations.Count} inscrit(s) prévenu(s)). Motif : {normalizedReason}",
+            cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

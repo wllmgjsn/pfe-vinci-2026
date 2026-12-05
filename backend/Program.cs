@@ -78,5 +78,6 @@ app.MapClientEndpoints();
 app.MapAccountEndpoints();
 app.MapSubscriptionEndpoints();
 app.MapSubscriptionPurchaseEndpoints();
+app.MapNotificationEndpoints();
 
 app.Run();
