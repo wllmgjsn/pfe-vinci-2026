@@ -13,7 +13,7 @@ public enum PendingPurchaseStatus { Ok, NotFound, NotPending }
 
 public sealed record PendingPurchaseResult(PendingPurchaseStatus Status, PaymentResponse? Payment = null);
 
-public enum CashSaleStatus { Ok, ClientNotFound, InvalidPlans, InvalidPaymentMethod }
+public enum CashSaleStatus { Ok, ClientNotFound, InvalidPlans, InvalidPaymentMethod, InvalidDates }
 
 public class SubscriptionPurchaseService
 {
@@ -132,13 +132,23 @@ public class SubscriptionPurchaseService
             return CashSaleStatus.InvalidPlans;
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var today = SessionGenerator.TodayInBrussels();
+        var dates = request.OneOffDates ?? [];
+        var oneOffCount = planIds.Count(planId => plans[planId].ValidityDuration == 0);
+        if (dates.Count > 0 && (dates.Count != oneOffCount || dates.Any(date => date < today)))
+        {
+            return CashSaleStatus.InvalidDates;
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var nextDate = 0;
 
         // One at a time, so that each pack queues behind the previous one.
         foreach (var plan in planIds.Select(planId => plans[planId]))
         {
-            var isOneOff = plan.ValidityDuration == 0;
+            // A one-off session is only valid on the day of the session.
+            DateOnly? sessionDate = plan.ValidityDuration > 0 ? null
+                : dates.Count > 0 ? dates[nextDate++] : today;
             var subscription = new Subscription
             {
                 ClientId = clientId,
@@ -146,9 +156,8 @@ public class SubscriptionPurchaseService
                 PricePaid = plan.Price,
                 Status = SubscriptionStatus.PendingPayment,
                 PaymentMethod = request.PaymentMethod.Value,
-                // A one-off session is only valid on the day it is bought.
-                StartDate = isOneOff ? today : null,
-                EndDate = isOneOff ? today : null
+                StartDate = sessionDate,
+                EndDate = sessionDate
             };
             _db.Subscriptions.Add(subscription);
             await _db.SaveChangesAsync(cancellationToken);

@@ -34,13 +34,26 @@ describe('orderLines', () => {
   });
 
   it('ne lie ni les autres activités ni les séances uniques', () => {
-    const selected = [plan(1), plan(2, { validityDuration: 0 }), plan(3, { activityType: 'Aquagym' })];
+    const selected = [
+      plan(1),
+      plan(2, { validityDuration: 0 }),
+      plan(3, { activityType: 'Aquagym' }),
+    ];
 
     const lines = orderLines(selected, [], [], '2026-12-05');
 
     expect(lines[1].startDate).toBe('2026-12-05');
     expect(lines[1].endDate).toBe('2026-12-05');
     expect(lines[2].startDate).toBe('2026-12-05');
+  });
+
+  it('place une séance unique au jour choisi', () => {
+    const oneOff = plan(1, { validityDuration: 0 });
+
+    const lines = orderLines([oneOff, oneOff], [], [], '2026-12-05', [undefined, '2026-12-12']);
+
+    expect(lines.map((line) => line.startDate)).toEqual(['2026-12-05', '2026-12-12']);
+    expect(lines[1].endDate).toBe('2026-12-12');
   });
 
   it('commence après les abonnements en cours et en attente', () => {

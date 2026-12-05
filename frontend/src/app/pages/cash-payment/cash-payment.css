@@ -124,6 +124,17 @@ dd {
   display: grid;
 }
 
+.session-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.date-error {
+  color: #a52a2a;
+}
+
 .total {
   margin: 0;
   font-size: 1.15rem;

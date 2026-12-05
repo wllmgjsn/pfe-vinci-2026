@@ -28,8 +28,18 @@ export class SubscriptionApi {
   }
 
   /** Enregistre les formules payées au comptoir, dans l'ordre donné. */
-  sellAtCounter(clientId: number, planIds: number[], paymentMethod: 'Cash' | 'Card'): Observable<void> {
-    return this.http.post<void>(`/api/clients/${clientId}/subscriptions`, { planIds, paymentMethod });
+  sellAtCounter(
+    clientId: number,
+    planIds: number[],
+    paymentMethod: 'Cash' | 'Card',
+    /** Une date 'YYYY-MM-DD' par séance unique, dans l'ordre des formules. */
+    oneOffDates: string[],
+  ): Observable<void> {
+    return this.http.post<void>(`/api/clients/${clientId}/subscriptions`, {
+      planIds,
+      paymentMethod,
+      oneOffDates,
+    });
   }
 
   /** Abonnements en cours d'un client, pour les admins et les étudiants. */

@@ -15,7 +15,9 @@ import { orderLines } from './order-dates';
 export class CashPayment implements OnInit {
   private readonly planApi = inject(SubscriptionPlanApi);
   private readonly subscriptionApi = inject(SubscriptionApi);
-  private readonly today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
+  protected readonly today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Brussels',
+  }).format(new Date());
 
   protected readonly clientId = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
   protected readonly plans = signal<ActivityPlan[]>([]);
@@ -25,10 +27,18 @@ export class CashPayment implements OnInit {
   private readonly current = signal<Subscription[]>([]);
   /** Dans l'ordre d'ajout, qui est aussi celui des abonnements ; une formule peut y revenir. */
   protected readonly selected = signal<ActivityPlan[]>([]);
+  /** Jour choisi pour les séances uniques, par position dans `selected`. */
+  private readonly oneOffDates = signal<(string | undefined)[]>([]);
   protected readonly lines = computed(() =>
-    orderLines(this.selected(), this.current(), this.plans(), this.today),
+    orderLines(this.selected(), this.current(), this.plans(), this.today, this.oneOffDates()),
   );
-  protected readonly total = computed(() => this.selected().reduce((sum, plan) => sum + plan.price, 0));
+  /** Une date effacée ou passée bloque la validation. */
+  protected readonly datesValid = computed(() =>
+    this.lines().every((line) => line.plan.validityDuration !== 0 || line.startDate >= this.today),
+  );
+  protected readonly total = computed(() =>
+    this.selected().reduce((sum, plan) => sum + plan.price, 0),
+  );
 
   protected readonly activities = computed(() => {
     const groups = new Map<string, ActivityPlan[]>();
@@ -81,40 +91,58 @@ export class CashPayment implements OnInit {
 
   /** Retire le dernier ajout de cette formule. */
   protected remove(plan: ActivityPlan): void {
+    const index = this.selected().lastIndexOf(plan);
+    if (index < 0) return;
     this.resetConfirmation();
-    this.selected.update((selected) => {
-      const index = selected.lastIndexOf(plan);
-      return selected.filter((_, position) => position !== index);
+    const others = <T>(items: T[]) => items.filter((_, position) => position !== index);
+    // Les dates suivent leur ligne.
+    this.oneOffDates.update((dates) => others(Array.from(this.selected(), (_, i) => dates[i])));
+    this.selected.update(others);
+  }
+
+  protected setOneOffDate(index: number, date: string): void {
+    this.resetConfirmation();
+    this.oneOffDates.update((dates) => {
+      const next = [...dates];
+      next[index] = date;
+      return next;
     });
   }
 
   protected submit(): void {
-    if (!this.confirmed() || this.saving() || !this.selected().length) return;
+    if (!this.confirmed() || !this.datesValid() || this.saving() || !this.selected().length) return;
     this.saving.set(true);
     this.saveError.set('');
     const planIds = this.selected().map((plan) => plan.id);
     const paymentMethod = this.byCard() ? 'Card' : 'Cash';
-    this.subscriptionApi.sellAtCounter(this.clientId, planIds, paymentMethod).subscribe({
-      next: () => {
-        this.selected.set([]);
-        this.confirmation.set('');
-        // La vente suivante repart du mode par défaut.
-        this.byCard.set(false);
-        this.saving.set(false);
-        this.saved.set(true);
-        // Les dates de la commande suivante tiennent compte de ces abonnements.
-        this.subscriptionApi.getForClient(this.clientId).subscribe({
-          next: (current) => this.current.set(current),
-          error: () => this.error.set('Paiement enregistré. Recharge la page avant une autre vente.'),
-        });
-      },
-      error: () => {
-        this.saving.set(false);
-        this.saveError.set(
-          'L’enregistrement n’a pas pu être confirmé. Vérifie les abonnements du client avant de réessayer.',
-        );
-      },
-    });
+    const oneOffDates = this.lines()
+      .filter((line) => line.plan.validityDuration === 0)
+      .map((line) => line.startDate);
+    this.subscriptionApi
+      .sellAtCounter(this.clientId, planIds, paymentMethod, oneOffDates)
+      .subscribe({
+        next: () => {
+          this.selected.set([]);
+          this.oneOffDates.set([]);
+          this.confirmation.set('');
+          // La vente suivante repart du mode par défaut.
+          this.byCard.set(false);
+          this.saving.set(false);
+          this.saved.set(true);
+          // Les dates de la commande suivante tiennent compte de ces abonnements.
+          this.subscriptionApi.getForClient(this.clientId).subscribe({
+            next: (current) => this.current.set(current),
+            error: () =>
+              this.error.set('Paiement enregistré. Recharge la page avant une autre vente.'),
+          });
+        },
+        error: () => {
+          this.saving.set(false);
+          this.saveError.set(
+            'L’enregistrement n’a pas pu être confirmé. Vérifie les abonnements du client avant de réessayer.',
+          );
+        },
+      });
   }
 
   /** La confirmation vaut pour la commande affichée : la modifier l'annule. */
@@ -125,7 +153,7 @@ export class CashPayment implements OnInit {
   }
 
   protected validityLabel(plan: ActivityPlan): string {
-    if (plan.validityDuration === 0) return 'Le jour de l’achat';
+    if (plan.validityDuration === 0) return 'Le jour de la séance';
     if (plan.durationUnit === 'Month') return `${plan.validityDuration} mois`;
     return `${plan.validityDuration} ${plan.validityDuration === 1 ? 'semaine' : 'semaines'}`;
   }

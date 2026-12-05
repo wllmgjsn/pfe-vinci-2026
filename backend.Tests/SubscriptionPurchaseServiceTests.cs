@@ -199,6 +199,40 @@ public sealed class SubscriptionPurchaseServiceTests
         Assert.Equal(count, await db.Subscriptions.CountAsync());
     }
 
+    [Fact]
+    public async Task CounterSaleSetsTheChosenDateOnEachOneOffSession()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+        DateOnly[] dates = [Today.AddDays(3), Today.AddDays(10)];
+
+        var result = await CreateService(db).SellForCashAsync(
+            client.Id, new([oneOff.Id, oneOff.Id], PaymentMethod.Cash, dates));
+
+        Assert.Equal(CashSaleStatus.Ok, result);
+        var saved = await db.Subscriptions.OrderBy(s => s.Id).ToListAsync();
+        Assert.Equal(dates, saved.Select(s => s.StartDate!.Value));
+        Assert.Equal(dates, saved.Select(s => s.EndDate!.Value));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1, 2)]
+    public async Task CounterSaleWithWrongDatesSavesNothing(params int[] offsets)
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+        var dates = offsets.Select(offset => Today.AddDays(offset)).ToList();
+
+        var result = await CreateService(db).SellForCashAsync(
+            client.Id, new([oneOff.Id], PaymentMethod.Cash, dates));
+
+        Assert.Equal(CashSaleStatus.InvalidDates, result);
+        Assert.Empty(db.Subscriptions);
+    }
+
     private static SubscriptionPurchaseService CreateService(AppDbContext db) =>
         new(db, new SubscriptionService(db));
 

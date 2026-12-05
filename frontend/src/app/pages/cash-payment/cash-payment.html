@@ -57,22 +57,40 @@
     <h2 id="recap-title">Récapitulatif de la commande</h2>
     @if (lines().length) {
       <ul>
-        @for (line of lines(); track $index) {
+        @for (line of lines(); track $index; let index = $index) {
           <li>
             <div>
               <strong>{{ line.plan.activityType }} : {{ line.plan.name }}</strong>
-              <span>
-                @if (line.plan.validityDuration === 0) {
-                  Séance unique, valable le {{ line.startDate | date: 'dd/MM/y' }}, jour de l’achat
-                } @else if (line.queued) {
-                  Commence dès que l’abonnement précédent est terminé (séances toutes utilisées ou validité
-                  dépassée), au plus tard le {{ line.startDate | date: 'dd/MM/y' }}. Valable
-                  {{ validityLabel(line.plan) }} à partir de son début, donc jusqu’au
-                  {{ line.endDate | date: 'dd/MM/y' }} au plus tard.
-                } @else {
-                  Valable du {{ line.startDate | date: 'dd/MM/y' }} au {{ line.endDate | date: 'dd/MM/y' }}
+              @if (line.plan.validityDuration === 0) {
+                <label class="session-date">
+                  Séance unique, date de la séance
+                  <input
+                    type="date"
+                    required
+                    [min]="today"
+                    [value]="line.startDate"
+                    [disabled]="saving()"
+                    (input)="setOneOffDate(index, $any($event.target).value)"
+                  />
+                </label>
+                @if (line.startDate < today) {
+                  <span class="date-error" role="alert"
+                    >Choisissez une date à partir d’aujourd’hui.</span
+                  >
                 }
-              </span>
+              } @else {
+                <span>
+                  @if (line.queued) {
+                    Commence dès que l’abonnement précédent est terminé (séances toutes utilisées ou
+                    validité dépassée), au plus tard le {{ line.startDate | date: 'dd/MM/y' }}.
+                    Valable {{ validityLabel(line.plan) }} à partir de son début, donc jusqu’au
+                    {{ line.endDate | date: 'dd/MM/y' }} au plus tard.
+                  } @else {
+                    Valable du {{ line.startDate | date: 'dd/MM/y' }} au
+                    {{ line.endDate | date: 'dd/MM/y' }}
+                  }
+                </span>
+              }
             </div>
             <span>{{ line.plan.price | currency: 'EUR' }}</span>
           </li>
@@ -102,7 +120,7 @@
             [disabled]="saving()"
             (input)="confirmation.set($any($event.target).value)"
           />
-          <button type="submit" [disabled]="!confirmed() || saving()">
+          <button type="submit" [disabled]="!confirmed() || !datesValid() || saving()">
             {{ saving() ? 'Enregistrement…' : 'Valider' }}
           </button>
         </div>

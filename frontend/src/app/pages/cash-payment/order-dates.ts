@@ -3,7 +3,7 @@ import { Subscription } from '../../core/subscription-api.service';
 
 export interface OrderLine {
   plan: ActivityPlan;
-  /** 'YYYY-MM-DD' ; une séance unique commence et finit le jour de l'achat. */
+  /** 'YYYY-MM-DD' ; une séance unique commence et finit le jour choisi. */
   startDate: string;
   endDate: string;
   /** Attend la fin du précédent : les dates sont alors les plus tardives possibles. */
@@ -30,6 +30,8 @@ export function orderLines(
   current: Subscription[],
   catalogue: ActivityPlan[],
   today: string,
+  /** Jour choisi par position dans la commande, pour les séances uniques ; aujourd'hui par défaut. */
+  oneOffDates: (string | undefined)[] = [],
 ): OrderLine[] {
   const nextStart = new Map<string, string>();
 
@@ -40,7 +42,11 @@ export function orderLines(
     let start = today;
     for (const subscription of own) {
       const plan = find(subscription.planName);
-      if (subscription.status === 'Active' && plan?.validityDuration !== 0 && subscription.endDate) {
+      if (
+        subscription.status === 'Active' &&
+        plan?.validityDuration !== 0 &&
+        subscription.endDate
+      ) {
         const after = nextDay(subscription.endDate);
         if (after > start) start = after;
       }
@@ -53,8 +59,11 @@ export function orderLines(
     return start;
   };
 
-  return selected.map((plan) => {
-    if (plan.validityDuration === 0) return { plan, startDate: today, endDate: today, queued: false };
+  return selected.map((plan, index) => {
+    if (plan.validityDuration === 0) {
+      const day = oneOffDates[index] ?? today;
+      return { plan, startDate: day, endDate: day, queued: false };
+    }
 
     const start = nextStart.get(plan.activityType) ?? firstFreeDay(plan.activityType);
     const end = endDate(plan, start);
