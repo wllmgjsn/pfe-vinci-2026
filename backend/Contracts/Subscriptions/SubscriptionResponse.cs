@@ -10,4 +10,5 @@ public record SubscriptionResponse(
     DateOnly? StartDate,
     DateOnly? EndDate,
     int SessionCount,
-    int RemainingSessions);
+    int RemainingSessions,
+    int ValidityDuration);

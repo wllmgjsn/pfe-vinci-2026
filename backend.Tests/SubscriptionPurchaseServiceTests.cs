@@ -154,8 +154,10 @@ public sealed class SubscriptionPurchaseServiceTests
         var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+        var session = await AddSessionAsync(db, daysAhead: 1);
 
-        var result = await CreateService(db).SellForCashAsync(client.Id, new([plan.Id, plan.Id, oneOff.Id], PaymentMethod.Cash));
+        var result = await CreateService(db).SellForCashAsync(
+            client.Id, new([plan.Id, plan.Id, oneOff.Id], PaymentMethod.Cash, [session.Id]));
 
         Assert.Equal(CashSaleStatus.Ok, result);
         var saved = await db.Subscriptions.OrderBy(s => s.Id).ToListAsync();
@@ -164,8 +166,8 @@ public sealed class SubscriptionPurchaseServiceTests
         Assert.Equal(SubscriptionStatus.Active, saved[0].Status);
         Assert.Equal(SubscriptionStatus.Upcoming, saved[1].Status);
         Assert.Equal(SubscriptionStatus.Active, saved[2].Status);
-        Assert.Equal(Today, saved[2].StartDate);
-        Assert.Equal(Today, saved[2].EndDate);
+        Assert.Equal(Today.AddDays(1), saved[2].StartDate);
+        Assert.Equal(Today.AddDays(1), saved[2].EndDate);
     }
 
     [Fact]
@@ -200,41 +202,101 @@ public sealed class SubscriptionPurchaseServiceTests
     }
 
     [Fact]
-    public async Task CounterSaleSetsTheChosenDateOnEachOneOffSession()
+    public async Task CounterSaleBooksEachOneOffSessionWithItsOwnSubscription()
     {
         await using var db = CreateDatabase();
         var client = await AddClientAsync(db);
+        var pack = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var current = await AddActiveAsync(db, client, pack);
         var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
-        DateOnly[] dates = [Today.AddDays(3), Today.AddDays(10)];
+        var first = await AddSessionAsync(db, daysAhead: 3);
+        var second = await AddSessionAsync(db, daysAhead: 10);
 
         var result = await CreateService(db).SellForCashAsync(
-            client.Id, new([oneOff.Id, oneOff.Id], PaymentMethod.Cash, dates));
+            client.Id, new([oneOff.Id, oneOff.Id], PaymentMethod.Cash, [first.Id, second.Id]));
 
         Assert.Equal(CashSaleStatus.Ok, result);
-        var saved = await db.Subscriptions.OrderBy(s => s.Id).ToListAsync();
-        Assert.Equal(dates, saved.Select(s => s.StartDate!.Value));
-        Assert.Equal(dates, saved.Select(s => s.EndDate!.Value));
+        var sold = await db.Subscriptions.Where(s => s.PlanId == oneOff.Id).OrderBy(s => s.Id).ToListAsync();
+        DateOnly[] dates = [Today.AddDays(3), Today.AddDays(10)];
+        Assert.Equal(dates, sold.Select(s => s.StartDate!.Value));
+        Assert.Equal(dates, sold.Select(s => s.EndDate!.Value));
+        Assert.All(sold, s => Assert.Equal(1, s.SessionsUsed));
+        var reservations = await db.Reservations.OrderBy(r => r.SubscriptionId).ToListAsync();
+        Assert.Equal([first.Id, second.Id], reservations.Select(r => r.SessionId));
+        Assert.Equal(sold.Select(s => s.Id), reservations.Select(r => r.SubscriptionId));
+        Assert.Equal(0, current.SessionsUsed);
+
+        // Booked, it has no credit left but is still listed.
+        var listed = await new SubscriptionService(db).GetCurrentAsync(client.Id);
+        Assert.Equal(2, listed.Count(s => s.ValidityDuration == 0));
     }
 
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(1, 2)]
-    public async Task CounterSaleWithWrongDatesSavesNothing(params int[] offsets)
+    [Fact]
+    public async Task CounterSaleForAFullSessionSavesNothing()
     {
         await using var db = CreateDatabase();
         var client = await AddClientAsync(db);
+        var other = await AddClientAsync(db);
+        var pack = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
-        var dates = offsets.Select(offset => Today.AddDays(offset)).ToList();
+        var session = await AddSessionAsync(db, daysAhead: 1, maxParticipants: 1);
+        db.Reservations.Add(new Reservation { ClientId = other.Id, SessionId = session.Id });
+        await db.SaveChangesAsync();
 
         var result = await CreateService(db).SellForCashAsync(
-            client.Id, new([oneOff.Id], PaymentMethod.Cash, dates));
+            client.Id, new([pack.Id, oneOff.Id], PaymentMethod.Cash, [session.Id]));
 
-        Assert.Equal(CashSaleStatus.InvalidDates, result);
+        Assert.Equal(CashSaleStatus.SessionFull, result);
         Assert.Empty(db.Subscriptions);
     }
 
+    [Theory]
+    [InlineData(-1, ActivityType.Aquabike)]
+    [InlineData(1, ActivityType.Aquagym)]
+    public async Task CounterSaleRefusesAPastOrWrongActivitySession(int daysAhead, ActivityType activity)
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+        var session = await AddSessionAsync(db, daysAhead, activity: activity);
+
+        var result = await CreateService(db).SellForCashAsync(
+            client.Id, new([oneOff.Id], PaymentMethod.Cash, [session.Id]));
+
+        Assert.Equal(CashSaleStatus.InvalidSessions, result);
+        Assert.Empty(db.Subscriptions);
+    }
+
+    [Fact]
+    public async Task CounterSaleNeedsASessionForEachOneOff()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+
+        var result = await CreateService(db).SellForCashAsync(client.Id, new([oneOff.Id], PaymentMethod.Cash));
+
+        Assert.Equal(CashSaleStatus.InvalidSessions, result);
+        Assert.Empty(db.Subscriptions);
+    }
+
+    private static async Task<Session> AddSessionAsync(
+        AppDbContext db, int daysAhead, int maxParticipants = 16, ActivityType activity = ActivityType.Aquabike)
+    {
+        var session = new Session
+        {
+            ActivityType = activity,
+            // Noon UTC falls on the same day in Brussels.
+            StartsAt = Today.AddDays(daysAhead).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),
+            MaxParticipants = maxParticipants
+        };
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync();
+        return session;
+    }
+
     private static SubscriptionPurchaseService CreateService(AppDbContext db) =>
-        new(db, new SubscriptionService(db));
+        new(db, new SubscriptionService(db), new SessionService(db));
 
     private static AppDbContext CreateDatabase()
     {

@@ -6,7 +6,7 @@
   <p class="feedback error" role="alert">{{ error() }}</p>
 } @else {
   <div class="grille">
-    @for (subscription of subscriptions(); track subscription.id) {
+    @for (subscription of packs(); track subscription.id) {
       <article class="carte">
         <div class="ligne entre">
           <h2>{{ subscription.activityType }} · {{ subscription.planName }}</h2>
@@ -45,6 +45,30 @@
       </article>
     } @empty {
       <p>Aucun abonnement en cours.</p>
+    }
+  </div>
+
+  <h1 class="suite">{{ clientId() === null ? 'Mes séances uniques' : 'Séances uniques' }}</h1>
+  <div class="grille">
+    @for (session of oneOffs(); track session.id) {
+      <article class="carte">
+        <h2>{{ session.activityType }} · {{ session.planName }}</h2>
+
+        <dl>
+          <div>
+            <dt>Date de la séance</dt>
+            <dd>
+              @if (session.startDate) {
+                {{ session.startDate | date: 'EEE d MMM y' }}
+              } @else {
+                Date à définir
+              }
+            </dd>
+          </div>
+        </dl>
+      </article>
+    } @empty {
+      <p>Aucune séance unique à venir.</p>
     }
   </div>
 }

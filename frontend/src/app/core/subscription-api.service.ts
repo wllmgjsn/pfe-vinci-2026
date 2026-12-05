@@ -16,6 +16,8 @@ export interface Subscription {
   endDate: string | null;
   sessionCount: number;
   remainingSessions: number;
+  /** Durée de validité de la formule ; 0 pour une séance unique. */
+  validityDuration: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -32,13 +34,13 @@ export class SubscriptionApi {
     clientId: number,
     planIds: number[],
     paymentMethod: 'Cash' | 'Card',
-    /** Une date 'YYYY-MM-DD' par séance unique, dans l'ordre des formules. */
-    oneOffDates: string[],
+    /** La séance à réserver pour chaque séance unique, dans l'ordre des formules. */
+    oneOffSessionIds: number[],
   ): Observable<void> {
     return this.http.post<void>(`/api/clients/${clientId}/subscriptions`, {
       planIds,
       paymentMethod,
-      oneOffDates,
+      oneOffSessionIds,
     });
   }
 

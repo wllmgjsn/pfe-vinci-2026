@@ -122,6 +122,7 @@ dd {
 
 .recap li div {
   display: grid;
+  gap: 0.5rem;
 }
 
 .session-date {

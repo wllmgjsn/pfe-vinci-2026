@@ -13,17 +13,24 @@ public enum PendingPurchaseStatus { Ok, NotFound, NotPending }
 
 public sealed record PendingPurchaseResult(PendingPurchaseStatus Status, PaymentResponse? Payment = null);
 
-public enum CashSaleStatus { Ok, ClientNotFound, InvalidPlans, InvalidPaymentMethod, InvalidDates }
+public enum CashSaleStatus
+{
+    Ok, ClientNotFound, InvalidPlans, InvalidPaymentMethod, InvalidSessions, SessionFull, AlreadyBooked
+}
 
 public class SubscriptionPurchaseService
 {
     private readonly AppDbContext _db;
     private readonly SubscriptionService _subscriptionService;
 
-    public SubscriptionPurchaseService(AppDbContext db, SubscriptionService subscriptionService)
+    private readonly SessionService _sessionService;
+
+    public SubscriptionPurchaseService(
+        AppDbContext db, SubscriptionService subscriptionService, SessionService sessionService)
     {
         _db = db;
         _subscriptionService = subscriptionService;
+        _sessionService = sessionService;
     }
 
     // Shows the price and validity dates before buying. Saves nothing.
@@ -107,7 +114,8 @@ public class SubscriptionPurchaseService
         return new(PendingPurchaseStatus.Ok);
     }
 
-    // Counter sale: already paid, in cash or by card on the terminal. Every plan is saved, or none of them.
+    // Counter sale: already paid, in cash or by card on the terminal. A one-off session is booked at once.
+    // Every plan and booking is saved, or none of them.
     public async Task<CashSaleStatus> SellForCashAsync(
         int clientId, CashSaleRequest request, CancellationToken cancellationToken = default)
     {
@@ -132,23 +140,32 @@ public class SubscriptionPurchaseService
             return CashSaleStatus.InvalidPlans;
         }
 
-        var today = SessionGenerator.TodayInBrussels();
-        var dates = request.OneOffDates ?? [];
-        var oneOffCount = planIds.Count(planId => plans[planId].ValidityDuration == 0);
-        if (dates.Count > 0 && (dates.Count != oneOffCount || dates.Any(date => date < today)))
+        var oneOffPlans = planIds.Select(planId => plans[planId])
+            .Where(plan => plan.ValidityDuration == 0)
+            .ToList();
+        var sessionIds = request.OneOffSessionIds ?? [];
+        if (sessionIds.Count != oneOffPlans.Count)
         {
-            return CashSaleStatus.InvalidDates;
+            return CashSaleStatus.InvalidSessions;
         }
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-        var nextDate = 0;
+
+        // Every session is locked and checked before anything is written.
+        var (sessions, failure) = await LockSessionsToBookAsync(clientId, oneOffPlans, sessionIds, cancellationToken);
+        if (failure is not null)
+        {
+            return failure.Value;
+        }
+
+        var nextSession = 0;
 
         // One at a time, so that each pack queues behind the previous one.
         foreach (var plan in planIds.Select(planId => plans[planId]))
         {
             // A one-off session is only valid on the day of the session.
-            DateOnly? sessionDate = plan.ValidityDuration > 0 ? null
-                : dates.Count > 0 ? dates[nextDate++] : today;
+            var session = plan.ValidityDuration > 0 ? null : sessions[nextSession++];
+            DateOnly? sessionDate = session is null ? null : SessionGenerator.DateInBrussels(session.StartsAt);
             var subscription = new Subscription
             {
                 ClientId = clientId,
@@ -162,10 +179,83 @@ public class SubscriptionPurchaseService
             _db.Subscriptions.Add(subscription);
             await _db.SaveChangesAsync(cancellationToken);
             await _subscriptionService.ConfirmPaymentAsync(subscription.Id, cancellationToken);
+
+            if (session is not null)
+            {
+                await BookWithAsync(subscription, session, cancellationToken);
+            }
         }
 
         await transaction.CommitAsync(cancellationToken);
         return CashSaleStatus.Ok;
+    }
+
+    // Locks in id order, then returns the sessions in the order of the one-off plans.
+    private async Task<(List<Session> Sessions, CashSaleStatus? Failure)> LockSessionsToBookAsync(
+        int clientId,
+        IReadOnlyList<SubscriptionPlan> oneOffPlans,
+        IReadOnlyList<int> sessionIds,
+        CancellationToken cancellationToken)
+    {
+        // A client has at most one reservation per session.
+        if (sessionIds.Distinct().Count() != sessionIds.Count)
+        {
+            return ([], CashSaleStatus.AlreadyBooked);
+        }
+
+        var locked = new Dictionary<int, Session>();
+        foreach (var sessionId in sessionIds.Order())
+        {
+            var session = await _sessionService.LockSessionAsync(sessionId, cancellationToken);
+            if (session is null || session.Status != SessionStatus.Scheduled || session.StartsAt <= DateTime.UtcNow)
+            {
+                return ([], CashSaleStatus.InvalidSessions);
+            }
+
+            locked.Add(sessionId, session);
+        }
+
+        var sessions = sessionIds.Select(sessionId => locked[sessionId]).ToList();
+        for (var index = 0; index < sessions.Count; index++)
+        {
+            var session = sessions[index];
+            if (session.ActivityType != oneOffPlans[index].ActivityType)
+            {
+                return ([], CashSaleStatus.InvalidSessions);
+            }
+
+            var occupied = SessionService.OccupiedPlaces(_db.Reservations).Where(r => r.SessionId == session.Id);
+            if (await occupied.AnyAsync(r => r.ClientId == clientId, cancellationToken))
+            {
+                return ([], CashSaleStatus.AlreadyBooked);
+            }
+
+            if (await occupied.CountAsync(cancellationToken) >= session.MaxParticipants)
+            {
+                return ([], CashSaleStatus.SessionFull);
+            }
+        }
+
+        return (sessions, null);
+    }
+
+    // Charges this subscription, not another one the client may have.
+    private async Task BookWithAsync(
+        Subscription subscription, Session session, CancellationToken cancellationToken)
+    {
+        // A cancelled reservation keeps its row, which is reused.
+        var reservation = await _db.Reservations.FindAsync([subscription.ClientId, session.Id], cancellationToken);
+        if (reservation is null)
+        {
+            reservation = new Reservation { ClientId = subscription.ClientId, SessionId = session.Id };
+            _db.Reservations.Add(reservation);
+        }
+
+        reservation.SubscriptionId = subscription.Id;
+        reservation.Status = ReservationStatus.Confirmed;
+        reservation.ReservedAt = DateTime.UtcNow;
+        subscription.SessionsUsed++;
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     // Active Aquabike packs only. One-off sessions are sold with the booking.
