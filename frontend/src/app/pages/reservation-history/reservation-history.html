@@ -1,0 +1,34 @@
+<h1 id="page-title">Historique de mes réservations</h1>
+<section class="card" aria-labelledby="page-title" [attr.aria-busy]="loading()">
+  <p class="intro">Retrouvez vos séances passées et vos réservations annulées.</p>
+
+  @if (loading()) {
+    <p class="feedback" role="status">Chargement de votre historique…</p>
+  } @else if (error()) {
+    <p class="feedback error" role="alert">{{ error() }}</p>
+  } @else if (reservations().length === 0) {
+    <p class="empty-state" role="status">Aucune réservation à afficher pour le moment.</p>
+  } @else {
+    <ol class="history-list" aria-label="Réservations passées et annulées">
+      @for (reservation of reservations(); track reservation.sessionId) {
+        <li class="history-item">
+          <div class="session-details">
+            <h2>{{ activityLabels[reservation.activityType] }}</h2>
+            <p>
+              <time [attr.datetime]="reservation.startsAt">
+                {{ reservation.startsAt | date: 'EEEE d MMMM y' : 'Europe/Brussels' }}
+              </time>
+              <span aria-hidden="true"> · </span>
+              <time [attr.datetime]="reservation.startsAt">
+                {{ reservation.startsAt | date: 'HH:mm' : 'Europe/Brussels' }}
+              </time>
+            </p>
+          </div>
+          <span class="badge" [class]="statusClass(reservation.status)">
+            {{ statusLabel(reservation.status) }}
+          </span>
+        </li>
+      }
+    </ol>
+  }
+</section>

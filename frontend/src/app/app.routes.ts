@@ -21,6 +21,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
   },
   {
+    path: 'historique-reservations',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./pages/reservation-history/reservation-history').then((page) => page.ReservationHistory),
+  },
+  {
     path: 'create-client-profile',
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
