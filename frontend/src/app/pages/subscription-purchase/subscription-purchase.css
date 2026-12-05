@@ -1,0 +1,140 @@
+:host {
+  display: block;
+  width: min(100%, 560px);
+}
+
+.eyebrow {
+  margin: 0 0 0.35rem;
+  color: #137f86;
+  font-size: clamp(2.1rem, 6vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+  color: #173a45;
+  font-size: clamp(1.65rem, 4.5vw, 2.25rem);
+}
+
+.purchase-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: clamp(1.15rem, 3vw, 1.6rem);
+  border: 1px solid #d6e8e8;
+  border-top: 4px solid #a8ea08;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(23 58 69 / 7%);
+}
+
+h2 {
+  margin: 0;
+  color: #173a45;
+  font-size: 1.15rem;
+}
+
+.price {
+  margin: 0;
+  color: #005057;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.detail,
+.validity {
+  margin: 0;
+  color: #59727a;
+  line-height: 1.55;
+}
+
+.validity {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: #eef7f7;
+  color: #254a54;
+}
+
+.notice {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: #fff6db;
+  color: #6b5200;
+  font-weight: 600;
+}
+
+label,
+legend {
+  color: #173a45;
+  font-weight: 600;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e3eded;
+  border-radius: 10px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+button,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0.5rem 1.1rem;
+  border: 0;
+  border-radius: 8px;
+  background: #137f86;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.secondary {
+  border: 1px solid #137f86;
+  background: #fff;
+  color: #137f86;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.message {
+  margin: 0 0 1rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid #d6e8e8;
+  border-radius: 12px;
+  background: #fff;
+  color: #254a54;
+}
+
+.message.error {
+  border-color: #e2b9b5;
+  color: #8d3028;
+}
+
+.message p {
+  margin: 0 0 0.8rem;
+}

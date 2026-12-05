@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
+import { clientGuard } from './core/client.guard';
 import { staffGuard } from './core/staff.guard';
 
 export const routes: Routes = [
@@ -7,6 +8,12 @@ export const routes: Routes = [
   { path: 'connexion', loadComponent: () => import('./pages/login').then((page) => page.Login) },
   { path: 'inscription', loadComponent: () => import('./pages/registration').then((page) => page.Registration) },
   { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
+  {
+    path: 'formules/:planId/achat',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
+  },
   { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
   {
     path: 'profil',

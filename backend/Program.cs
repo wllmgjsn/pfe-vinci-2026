@@ -40,6 +40,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<SubscriptionService>();
+builder.Services.AddScoped<SubscriptionPurchaseService>();
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -76,5 +77,6 @@ app.MapSessionEndpoints();
 app.MapClientEndpoints();
 app.MapAccountEndpoints();
 app.MapSubscriptionEndpoints();
+app.MapSubscriptionPurchaseEndpoints();
 
 app.Run();

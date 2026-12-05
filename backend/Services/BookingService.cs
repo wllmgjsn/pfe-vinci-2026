@@ -94,6 +94,10 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
 
         var today = SessionGenerator.DateInBrussels(now);
         var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
+
+        // A waiting pack may have to start before being used.
+        await SubscriptionQueue.PromoteNextAsync(db, clientId, session.ActivityType, today, cancellationToken);
+
         var (subscription, failure) = await LockSubscriptionForBookingAsync(
             clientId, session.ActivityType, today, sessionDate, cancellationToken);
         if (subscription is null)
