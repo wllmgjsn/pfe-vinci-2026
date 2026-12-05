@@ -25,5 +25,15 @@ export const routes: Routes = [
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
   },
+  {
+    path: 'search-client',
+    canActivate: [staffGuard],
+    loadComponent: () => import('./pages/search-client/search-client').then((page) => page.SearchClient),
+  },
+  {
+    path: 'clients/:id',
+    canActivate: [staffGuard],
+    loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
+  },
   { path: '**', redirectTo: 'connexion' },
 ];

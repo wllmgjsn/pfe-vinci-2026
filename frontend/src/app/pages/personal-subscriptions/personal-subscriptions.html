@@ -1,4 +1,4 @@
-<h1>Mes abonnements</h1>
+<h1>{{ clientId() === null ? 'Mes abonnements' : 'Abonnements' }}</h1>
 
 @if (loading()) {
   <p role="status">Chargement…</p>

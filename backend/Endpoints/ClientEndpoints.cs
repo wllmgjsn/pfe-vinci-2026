@@ -10,7 +10,7 @@ public static class ClientEndpoints
     public static IEndpointRouteBuilder MapClientEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/clients", SearchClients)
-            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("SearchClients")
             .WithTags("Clients");
 
@@ -19,9 +19,15 @@ public static class ClientEndpoints
             .WithName("CreateClientProfile")
             .WithTags("Clients");
 
+        // Students can read a client's file, only admins can change it.
         endpoints.MapGet("/api/clients/{id:int}", GetClient)
-            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("GetClient")
+            .WithTags("Clients");
+
+        endpoints.MapGet("/api/clients/{id:int}/subscriptions", GetClientSubscriptions)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
+            .WithName("GetClientSubscriptions")
             .WithTags("Clients");
 
         endpoints.MapPut("/api/clients/{id:int}", UpdateClient)
@@ -50,6 +56,16 @@ public static class ClientEndpoints
         var client = await accountService.GetClientDetailsAsync(id, cancellationToken);
         context.Response.Headers.CacheControl = "no-store";
         return client is null ? Results.NotFound() : Results.Ok(client);
+    }
+
+    private static async Task<IResult> GetClientSubscriptions(
+        int id,
+        SubscriptionService subscriptionService,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(await subscriptionService.GetCurrentAsync(id, cancellationToken));
     }
 
     private static async Task<IResult> UpdateClient(
