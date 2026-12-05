@@ -16,6 +16,8 @@ export interface Subscription {
   endDate: string | null;
   sessionCount: number;
   remainingSessions: number;
+  /** Durée de validité de la formule ; 0 pour une séance unique. */
+  validityDuration: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +27,21 @@ export class SubscriptionApi {
   /** Abonnements en cours du client connecté. */
   getMine(): Observable<Subscription[]> {
     return this.http.get<Subscription[]>('/api/subscriptions/me');
+  }
+
+  /** Enregistre les formules payées au comptoir, dans l'ordre donné. */
+  sellAtCounter(
+    clientId: number,
+    planIds: number[],
+    paymentMethod: 'Cash' | 'Card',
+    /** La séance à réserver pour chaque séance unique, dans l'ordre des formules. */
+    oneOffSessionIds: number[],
+  ): Observable<void> {
+    return this.http.post<void>(`/api/clients/${clientId}/subscriptions`, {
+      planIds,
+      paymentMethod,
+      oneOffSessionIds,
+    });
   }
 
   /** Abonnements en cours d'un client, pour les admins et les étudiants. */

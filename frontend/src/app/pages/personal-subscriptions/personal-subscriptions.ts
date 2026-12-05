@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   Subscription,
@@ -21,6 +21,12 @@ export class PersonalSubscriptions implements OnInit {
   readonly clientId = input<number | null>(null);
 
   protected readonly subscriptions = signal<Subscription[]>([]);
+  protected readonly packs = computed(() =>
+    this.subscriptions().filter((subscription) => subscription.validityDuration !== 0),
+  );
+  protected readonly oneOffs = computed(() =>
+    this.subscriptions().filter((subscription) => subscription.validityDuration === 0),
+  );
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly statusLabels: Record<SubscriptionStatus, string> = {

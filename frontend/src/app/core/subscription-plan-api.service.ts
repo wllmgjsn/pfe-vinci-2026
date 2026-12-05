@@ -13,9 +13,18 @@ export interface SubscriptionPlan {
   price: number;
 }
 
+export interface ActivityPlan extends SubscriptionPlan {
+  activityType: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SubscriptionPlanApi {
   private readonly http = inject(HttpClient);
+
+  /** Les formules de toutes les activités. */
+  getAllPlans(): Observable<ActivityPlan[]> {
+    return this.http.get<ActivityPlan[]>('/api/subscription-plans/all');
+  }
 
   getAquabikePlans(): Observable<SubscriptionPlan[]> {
     return this.http.get<SubscriptionPlan[]>('/api/subscription-plans');
