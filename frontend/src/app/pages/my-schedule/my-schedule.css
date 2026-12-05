@@ -1,0 +1,124 @@
+.coach-schedule {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.week-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.week-navigation button {
+  width: auto;
+  flex: 0 1 auto;
+}
+
+.week-navigation strong {
+  color: var(--petrole-fonce);
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.schedule-days {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.schedule-day h2 {
+  margin: 0 0 0.55rem;
+  color: var(--petrole-fonce);
+  font-size: 1.05rem;
+  text-transform: capitalize;
+}
+
+.session-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.session-details h3 {
+  margin: 0;
+  color: var(--petrole-fonce);
+  font-size: 1rem;
+}
+
+.session-details p {
+  margin: 0.2rem 0 0;
+  color: var(--gris);
+}
+
+.capacity-track {
+  grid-column: 1 / -1;
+  height: 0.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8eeee;
+}
+
+.capacity-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--petrole);
+  opacity: 0.58;
+  transition: width 180ms ease;
+}
+
+.session-card.cancelled {
+  background: #f8f6f6;
+}
+
+.session-card.cancelled .session-details {
+  opacity: 0.72;
+}
+
+.cancelled-badge {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #f7eeee;
+  color: #765555;
+  font-size: 0.78rem;
+}
+
+.empty-state {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  border: 1px dashed var(--bord);
+  border-radius: 0.8rem;
+  color: var(--gris);
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .week-navigation {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .week-navigation strong {
+    order: -1;
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capacity-fill {
+    transition: none;
+  }
+}
