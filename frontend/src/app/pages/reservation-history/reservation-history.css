@@ -1,0 +1,90 @@
+.intro {
+  margin-bottom: 1.25rem;
+  color: var(--gris);
+}
+
+.history-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.session-details {
+  min-width: 0;
+}
+
+h2 {
+  margin: 0;
+  color: var(--petrole-fonce);
+  font-size: 1.05rem;
+}
+
+.session-details p {
+  margin: 0.25rem 0 0;
+  color: var(--gris);
+  text-transform: capitalize;
+}
+
+.badge {
+  flex: none;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid transparent;
+  font-size: 0.78rem;
+}
+
+.badge.presence-inconnue {
+  border-color: #d7e3e3;
+  background: #f0f5f5;
+  color: #435b5b;
+}
+
+.badge.annulee {
+  border-color: #eadbdb;
+  background: #f7eeee;
+  color: #765555;
+}
+
+.badge.presente {
+  border-color: #d2e7d8;
+  background: #eff7f0;
+  color: #356748;
+}
+
+.badge.absente {
+  border-color: #eadfc9;
+  background: #f8f3e8;
+  color: #77633c;
+}
+
+.empty-state {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  border: 1px dashed var(--bord);
+  border-radius: 0.8rem;
+  color: var(--gris);
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .history-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .badge {
+    align-self: flex-start;
+  }
+}
