@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AccountApi } from './core/account-api.service';
+import { NotificationBell } from './pages/notifications/notification-bell';
 import { STAFF_ROLES } from './core/staff.guard';
 
 interface Lien {
@@ -11,7 +12,7 @@ interface Lien {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [NotificationBell, RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

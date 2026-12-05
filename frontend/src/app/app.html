@@ -7,34 +7,36 @@
     <a routerLink="/formules" routerLinkActive="actif" ariaCurrentWhenActive="page">Formules</a>
     <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
     @if (session()) {
-      @for (lien of liens(); track lien.url) {
-        <a [routerLink]="lien.url" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ lien.texte }}</a>
-      }
+    @for (lien of liens(); track lien.url) {
+    <a [routerLink]="lien.url" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ lien.texte }}</a>
+    }
     } @else {
-      <div class="compte">
-        <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
-        <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
-      </div>
+    <div class="compte">
+      <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
+      <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
+    </div>
     }
   </nav>
   @if (session(); as user) {
-    <div class="compte">
-      <a class="profil" routerLink="/profil" routerLinkActive="actif" ariaCurrentWhenActive="page" aria-label="Mon profil">
-        <span class="profil-nom">{{ user.firstName }}</span>
-        <span class="profil-survol" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" focusable="false">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7z" />
-          </svg>
-          Mon profil
-        </span>
-      </a>
-      <button type="button" class="deconnexion" (click)="deconnecter()">Se déconnecter</button>
-    </div>
+  <div class="compte">
+    <app-notification-bell />
+    <a class="profil" routerLink="/profil" routerLinkActive="actif" ariaCurrentWhenActive="page"
+      aria-label="Mon profil">
+      <span class="profil-nom">{{ user.firstName }}</span>
+      <span class="profil-survol" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" focusable="false">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7z" />
+        </svg>
+        Mon profil
+      </span>
+    </a>
+    <button type="button" class="deconnexion" (click)="deconnecter()">Se déconnecter</button>
+  </div>
   }
 </header>
 @if (error()) {
-  <p class="alerte" role="alert">{{ error() }}</p>
+<p class="alerte" role="alert">{{ error() }}</p>
 }
 
 <main>

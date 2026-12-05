@@ -6,15 +6,27 @@ import { staffGuard } from './core/staff.guard';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
   { path: 'connexion', loadComponent: () => import('./pages/login').then((page) => page.Login) },
-  { path: 'inscription', loadComponent: () => import('./pages/registration').then((page) => page.Registration) },
-  { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
+  {
+    path: 'inscription',
+    loadComponent: () => import('./pages/registration').then((page) => page.Registration),
+  },
+  {
+    path: 'formules',
+    loadComponent: () =>
+      import('./pages/subscription-plans').then((page) => page.SubscriptionPlans),
+  },
   {
     path: 'formules/:planId/achat',
     canActivate: [clientGuard],
     loadComponent: () =>
-      import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
+      import('./pages/subscription-purchase/subscription-purchase').then(
+        (page) => page.SubscriptionPurchase,
+      ),
   },
-  { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
+  {
+    path: 'horaire',
+    loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule),
+  },
   {
     path: 'profil',
     canActivate: [authGuard],
@@ -23,17 +35,25 @@ export const routes: Routes = [
   {
     path: 'create-client-profile',
     canActivate: [staffGuard],
-    loadComponent: () => import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
+    loadComponent: () =>
+      import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
   },
   {
     path: 'search-client',
     canActivate: [staffGuard],
-    loadComponent: () => import('./pages/search-client/search-client').then((page) => page.SearchClient),
+    loadComponent: () =>
+      import('./pages/search-client/search-client').then((page) => page.SearchClient),
   },
   {
     path: 'clients/:id',
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
+  },
+  {
+    path: 'notifications',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/notifications/notifications-page').then((page) => page.NotificationsPage),
   },
   { path: '**', redirectTo: 'connexion' },
 ];

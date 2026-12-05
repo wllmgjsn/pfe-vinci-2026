@@ -1,0 +1,35 @@
+:host {
+  display: block;
+  width: min(100%, 640px);
+}
+
+ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 1rem 1.2rem;
+  border: 1px solid #d6e8e8;
+  border-radius: 12px;
+  background: #fff;
+}
+
+li.selectionnee {
+  border-color: #137f86;
+  box-shadow: 0 0 0 3px rgb(19 127 134 / 20%);
+}
+
+li p {
+  margin: 0 0 0.4rem;
+  color: #173a45;
+  line-height: 1.5;
+}
+
+time {
+  color: #59727a;
+  font-size: 0.85rem;
+}

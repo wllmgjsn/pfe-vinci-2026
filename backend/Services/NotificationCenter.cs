@@ -7,20 +7,20 @@ namespace backend.Services;
 // Adds notifications to the context: the caller saves them with its own changes.
 public static class NotificationCenter
 {
-    public static void Notify(AppDbContext db, int recipientId, string message) =>
-        db.Notifications.Add(new Notification { RecipientId = recipientId, Message = message });
+	public static void Notify(AppDbContext db, int recipientId, string message) =>
+		db.Notifications.Add(new Notification { RecipientId = recipientId, Message = message });
 
-    // Every admin and student.
-    public static async Task NotifyStaffAsync(AppDbContext db, string message, CancellationToken cancellationToken)
-    {
-        var staffIds = await db.Users
-            .Where(user => user.Role == Role.Admin || user.Role == Role.Student)
-            .Select(user => user.Id)
-            .ToListAsync(cancellationToken);
+	// Every admin and student.
+	public static async Task NotifyStaffAsync(AppDbContext db, string message, CancellationToken cancellationToken)
+	{
+		var staffIds = await db.Users
+			.Where(user => user.Role == Role.Admin || user.Role == Role.Student)
+			.Select(user => user.Id)
+			.ToListAsync(cancellationToken);
 
-        foreach (var staffId in staffIds)
-        {
-            Notify(db, staffId, message);
-        }
-    }
+		foreach (var staffId in staffIds)
+		{
+			Notify(db, staffId, message);
+		}
+	}
 }

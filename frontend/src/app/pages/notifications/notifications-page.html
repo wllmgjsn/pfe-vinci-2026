@@ -1,0 +1,18 @@
+<section aria-labelledby="notifications-title">
+	<h1 id="notifications-title">Notifications</h1>
+
+	@if (notifications.error()) {
+	<p class="feedback error" role="alert">{{ notifications.error() }}</p>
+	} @else if (empty()) {
+	<p class="discret">Aucune notification pour le moment.</p>
+	}
+
+	<ul>
+		@for (item of notifications.items(); track item.id) {
+		<li [id]="'notification-' + item.id" [class.selectionnee]="item.id === selectedId()">
+			<p>{{ item.message }}</p>
+			<time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'EEEE d MMMM y, HH:mm' }}</time>
+		</li>
+		}
+	</ul>
+</section>
