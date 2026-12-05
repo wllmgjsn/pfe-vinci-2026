@@ -5,6 +5,24 @@
 } @else if (error()) {
   <p class="feedback error" role="alert">{{ error() }}</p>
 } @else {
+  @if (extensionNotice()) {
+    <p class="feedback success extension-notice" role="status">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="m8 12 2.5 2.5L16 9" />
+      </svg>
+      <span>Abonnement prolongé jusqu’au {{ formatFrenchDate(extensionNotice()) }}.</span>
+    </p>
+  }
   <div class="grille">
     @for (subscription of subscriptions(); track subscription.id) {
       <article class="carte">
@@ -42,9 +60,113 @@
             </dd>
           </div>
         </dl>
+        @if (canExtend(subscription)) {
+          <button
+            type="button"
+            class="extend-button"
+            (click)="openExtensionDialog(subscription)"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 10h13M17 14v6m-3-3h6" />
+            </svg>
+            Prolonger
+          </button>
+        }
       </article>
     } @empty {
       <p>Aucun abonnement en cours.</p>
     }
   </div>
 }
+
+<dialog
+  #extensionDialog
+  class="extension-dialog"
+  aria-labelledby="extension-title"
+  (click)="closeExtensionDialogOnBackdrop($event)"
+  (close)="onExtensionDialogClosed()"
+>
+  @if (selectedExtension(); as subscription) {
+    <header class="dialog-header">
+      <div>
+        <h2 id="extension-title">Prolonger l’abonnement</h2>
+        <p class="dialog-meta">{{ subscription.activityType }} · {{ subscription.planName }}</p>
+      </div>
+      <button
+        type="button"
+        class="close-button"
+        aria-label="Fermer la fenêtre de prolongation"
+        [disabled]="extensionSaving()"
+        (click)="closeExtensionDialog()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div class="extension-content">
+      <p class="current-end-date">
+        Date de fin actuelle
+        <strong>{{ subscription.endDate | date: 'EEEE d MMMM y' }}</strong>
+      </p>
+      <label for="extension-end-date">
+        Nouvelle date de fin (obligatoire)
+        <input
+          id="extension-end-date"
+          type="date"
+          required
+          [min]="minimumEndDate()"
+          [value]="newEndDate()"
+          (input)="updateNewEndDate($event)"
+        />
+      </label>
+      <label for="extension-reason">
+        Motif (obligatoire)
+        <textarea
+          id="extension-reason"
+          rows="3"
+          maxlength="400"
+          required
+          [value]="extensionReason()"
+          (input)="updateExtensionReason($event)"
+        ></textarea>
+      </label>
+      @if (extensionError()) {
+        <p class="feedback feedback-error" role="alert">{{ extensionError() }}</p>
+      }
+      <div class="extension-actions">
+        <button
+          type="button"
+          class="secondaire"
+          [disabled]="extensionSaving()"
+          (click)="closeExtensionDialog()"
+        >
+          Annuler
+        </button>
+        <button
+          type="button"
+          class="accent"
+          [disabled]="
+            !newEndDate() ||
+            newEndDate() <= subscription.endDate! ||
+            !extensionReason().trim() ||
+            extensionReason().trim().length > 400 ||
+            extensionSaving()
+          "
+          (click)="confirmExtension()"
+        >
+          {{ extensionSaving() ? 'Prolongation…' : 'Confirmer la prolongation' }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>
