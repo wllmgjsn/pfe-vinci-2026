@@ -38,6 +38,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         };
     });
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<TimeSlotService>();
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -67,5 +68,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapSessionEndpoints();
 app.MapClientEndpoints();
+app.MapTimeSlotEndpoints();
+app.MapPlanningEndpoints();
 
 app.Run();
