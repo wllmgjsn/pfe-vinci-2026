@@ -6,7 +6,13 @@
         {{ day.date | date: 'EEEE' }}<br />
         <strong>{{ day.date | date: 'd MMM' }}</strong>
         @if (day.closure; as c) {
-          <span class="raison">Fermé{{ c.reason ? ' · ' + c.reason : '' }}</span>
+          <span class="raison">
+            @if (c.outOfPeriod) {
+              Hors période
+            } @else {
+              Fermé{{ c.reason ? ' · ' + c.reason : '' }}
+            }
+          </span>
         }
       </div>
     }

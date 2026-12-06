@@ -43,6 +43,7 @@ builder.Services.AddScoped<ReservationHistoryService>();
 builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddScoped<SubscriptionPurchaseService>();
 builder.Services.AddScoped<TimeSlotService>();
+builder.Services.AddScoped<ClosureService>();
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -83,5 +84,6 @@ app.MapSubscriptionEndpoints();
 app.MapSubscriptionPurchaseEndpoints();
 app.MapTimeSlotEndpoints();
 app.MapPlanningEndpoints();
+app.MapClosureEndpoints();
 
 app.Run();

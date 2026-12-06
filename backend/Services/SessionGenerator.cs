@@ -156,12 +156,22 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
 
     public static DateOnly DateInBrussels(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Brussels));
+
+    /// <summary>
+    /// Premier lundi à partir du lendemain de la dernière séance existante (ou d'aujourd'hui s'il n'y en a pas) :
+    /// une proposition couvre toujours des semaines entières, du lundi au dimanche.
+    /// </summary>
     private async Task<DateOnly> NextStartAsync(CancellationToken cancellationToken)
     {
         var today = TodayInBrussels();
         var lastStart = await db.Sessions.MaxAsync(s => (DateTime?)s.StartsAt, cancellationToken);
         var next = lastStart is null ? today : ToBrusselsDate(lastStart.Value).AddDays(1);
-        return next < today ? today : next;
+        if (next < today)
+        {
+            next = today;
+        }
+
+        return next.AddDays(((int)DayOfWeek.Monday - (int)next.DayOfWeek + 7) % 7);
     }
 
     private async Task<List<PlannedSession>> BuildAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
@@ -245,6 +255,6 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
     private static DateOnly ToBrusselsDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Brussels));
 
-    private static DateTime ToUtc(DateOnly date, TimeOnly time) =>
+    internal static DateTime ToUtc(DateOnly date, TimeOnly time) =>
         TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time, DateTimeKind.Unspecified), Brussels);
 }
