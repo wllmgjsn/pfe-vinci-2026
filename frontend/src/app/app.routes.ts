@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
 import { clientGuard } from './core/client.guard';
+import { coachGuard } from './core/coach.guard';
 import { staffGuard } from './core/staff.guard';
 
 export const routes: Routes = [
@@ -15,6 +16,11 @@ export const routes: Routes = [
       import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
   },
   { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
+  {
+    path: 'mon-planning',
+    canActivate: [coachGuard],
+    loadComponent: () => import('./pages/my-schedule/my-schedule').then((page) => page.MySchedule),
+  },
   {
     path: 'profil',
     canActivate: [authGuard],

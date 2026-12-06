@@ -29,6 +29,10 @@ export class App {
       return [{ url: '/historique-reservations', texte: 'Historique des réservations' }];
     }
 
+    if (role === 'Coach') {
+      return [{ url: '/mon-planning', texte: 'Mon planning' }];
+    }
+
     return STAFF_ROLES.includes(role)
       ? [
           { url: '/search-client', texte: 'Rechercher un client' },
