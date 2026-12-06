@@ -28,6 +28,9 @@
               <dd>{{ validityLabel(plan) }}</dd>
             </div>
           </dl>
+          @if (!isStaff()) {
+            <a class="choose" [routerLink]="choiceLink(plan)">Choisir</a>
+          }
         </article>
       }
     </div>

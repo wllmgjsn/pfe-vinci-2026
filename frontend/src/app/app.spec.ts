@@ -2,8 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AccountApi } from './core/account-api.service';
 
 describe('Parcours du compte', () => {
   const email = 'client@example.com';
@@ -135,7 +137,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaire', '/create-client-profile'],
+      ['/formules', '/horaire', '/search-client', '/create-client-profile'],
     );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
@@ -146,6 +148,20 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('affiche le lien vers l’historique dans la navigation du client', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+      .find((anchor) => anchor.getAttribute('href') === '/historique-reservations');
+    expect(link?.textContent).toContain('Historique des réservations');
   });
 
   it('affiche les formules Aquabike sans connexion', async () => {

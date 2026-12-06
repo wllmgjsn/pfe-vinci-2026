@@ -103,6 +103,13 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
 
         var today = SessionGenerator.DateInBrussels(now);
         var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
+
+        if (singleSessionPayment is null)
+        {
+            // A waiting pack may have to start before being used.
+            await SubscriptionQueue.PromoteNextAsync(db, clientId, session.ActivityType, today, cancellationToken);
+        }
+
         var (subscription, failure) = singleSessionPayment is PaymentMethod paymentMethod
             ? await CreateSingleSessionAsync(clientId, session.ActivityType, sessionDate,
                 paymentMethod, cancellationToken)

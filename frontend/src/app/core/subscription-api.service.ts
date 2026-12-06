@@ -5,7 +5,7 @@ import { Activity } from './schedule-api.service';
 
 export type SubscriptionStatus = 'PendingPayment' | 'Upcoming' | 'Active' | 'Expired';
 
-/** Abonnement renvoyé par GET /api/subscriptions/me (SubscriptionResponse côté backend). */
+/** Abonnement renvoyé par le backend (SubscriptionResponse). */
 export interface Subscription {
   id: number;
   activityType: Activity;
@@ -18,6 +18,11 @@ export interface Subscription {
   remainingSessions: number;
 }
 
+export interface ExtendSubscriptionRequest {
+  newEndDate: string;
+  reason: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SubscriptionApi {
   private readonly http = inject(HttpClient);
@@ -25,5 +30,22 @@ export class SubscriptionApi {
   /** Abonnements en cours du client connecté. */
   getMine(): Observable<Subscription[]> {
     return this.http.get<Subscription[]>('/api/subscriptions/me');
+  }
+
+  /** Abonnements en cours d'un client, pour les admins et les étudiants. */
+  getForClient(clientId: number): Observable<Subscription[]> {
+    return this.http.get<Subscription[]>(`/api/clients/${clientId}/subscriptions`);
+  }
+
+  /** Réservé aux admins ; l'abonnement doit être un pack actif prolongeable. */
+  extendForClient(
+    clientId: number,
+    subscriptionId: number,
+    request: ExtendSubscriptionRequest,
+  ): Observable<Subscription> {
+    return this.http.put<Subscription>(
+      `/api/clients/${clientId}/subscriptions/${subscriptionId}/extend`,
+      request,
+    );
   }
 }

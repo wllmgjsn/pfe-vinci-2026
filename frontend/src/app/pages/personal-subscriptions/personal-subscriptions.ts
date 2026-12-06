@@ -1,13 +1,24 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  OnInit,
+  signal,
+  ViewChild,
+} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { AccountApi } from '../../core/account-api.service';
 import {
   Subscription,
   SubscriptionApi,
   SubscriptionStatus,
 } from '../../core/subscription-api.service';
 
-/** UC27 : consulter ses abonnements en cours. */
+/** UC27 : abonnements en cours, les siens ou ceux d'un client consulté par l'équipe. */
 @Component({
   selector: 'app-personal-subscriptions',
   imports: [DatePipe],
@@ -15,11 +26,26 @@ import {
   styleUrl: './personal-subscriptions.css',
 })
 export class PersonalSubscriptions implements OnInit {
+  private readonly accountApi = inject(AccountApi);
   private readonly subscriptionApi = inject(SubscriptionApi);
+  @ViewChild('extensionDialog') private extensionDialog?: ElementRef<HTMLDialogElement>;
+
+  /** null : le client connecté. */
+  readonly clientId = input<number | null>(null);
 
   protected readonly subscriptions = signal<Subscription[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
+  protected readonly selectedExtension = signal<Subscription | null>(null);
+  protected readonly newEndDate = signal('');
+  protected readonly extensionReason = signal('');
+  protected readonly extensionSaving = signal(false);
+  protected readonly extensionError = signal('');
+  protected readonly extensionNotice = signal('');
+  protected readonly minimumEndDate = computed(() => {
+    const endDate = this.selectedExtension()?.endDate;
+    return endDate ? new Date(Date.parse(`${endDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : '';
+  });
   protected readonly statusLabels: Record<SubscriptionStatus, string> = {
     Active: 'Actif',
     PendingPayment: 'En attente de paiement',
@@ -28,12 +54,114 @@ export class PersonalSubscriptions implements OnInit {
   };
 
   async ngOnInit(): Promise<void> {
+    const clientId = this.clientId();
+    const request = clientId === null
+      ? this.subscriptionApi.getMine()
+      : this.subscriptionApi.getForClient(clientId);
     try {
-      this.subscriptions.set(await firstValueFrom(this.subscriptionApi.getMine()));
+      this.subscriptions.set(await firstValueFrom(request));
     } catch {
-      this.error.set('Impossible de charger vos abonnements. Réessayez dans un instant.');
+      this.error.set('Impossible de charger les abonnements. Réessayez dans un instant.');
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected canExtend(subscription: Subscription): boolean {
+    return this.clientId() !== null
+      && this.accountApi.current()?.role === 'Admin'
+      && subscription.status === 'Active'
+      && subscription.startDate !== null
+      && subscription.endDate !== null
+      && subscription.endDate > subscription.startDate
+      && subscription.remainingSessions > 0;
+  }
+
+  protected openExtensionDialog(subscription: Subscription): void {
+    if (!this.canExtend(subscription)) return;
+    this.selectedExtension.set(subscription);
+    this.newEndDate.set('');
+    this.extensionReason.set('');
+    this.extensionError.set('');
+    this.extensionNotice.set('');
+    this.extensionDialog?.nativeElement.showModal();
+  }
+
+  protected closeExtensionDialog(): void {
+    const dialog = this.extensionDialog?.nativeElement;
+    if (dialog?.open) dialog.close();
+    this.selectedExtension.set(null);
+    this.extensionError.set('');
+  }
+
+  protected closeExtensionDialogOnBackdrop(event: MouseEvent): void {
+    if (event.target === this.extensionDialog?.nativeElement) this.closeExtensionDialog();
+  }
+
+  protected updateNewEndDate(event: Event): void {
+    this.newEndDate.set((event.target as HTMLInputElement).value);
+  }
+
+  protected updateExtensionReason(event: Event): void {
+    this.extensionReason.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  protected formatFrenchDate(date: string): string {
+    const [year, month, day] = date.split('-').map(Number);
+    return new Intl.DateTimeFormat('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(Date.UTC(year, month - 1, day));
+  }
+
+  protected onExtensionDialogClosed(): void {
+    this.selectedExtension.set(null);
+    this.extensionError.set('');
+  }
+
+  protected confirmExtension(): void {
+    const subscription = this.selectedExtension();
+    const clientId = this.clientId();
+    const newEndDate = this.newEndDate();
+    const reason = this.extensionReason().trim();
+
+    if (!subscription || clientId === null || !this.canExtend(subscription) || this.extensionSaving()) return;
+    if (!newEndDate || newEndDate <= subscription.endDate!) {
+      this.extensionError.set('La nouvelle date doit être postérieure à la date de fin actuelle.');
+      return;
+    }
+    if (!reason || reason.length > 400) {
+      this.extensionError.set('Le motif est obligatoire et ne peut pas dépasser 400 caractères.');
+      return;
+    }
+
+    this.extensionSaving.set(true);
+    this.extensionError.set('');
+    this.subscriptionApi.extendForClient(clientId, subscription.id, { newEndDate, reason }).subscribe({
+      next: (updated) => {
+        this.subscriptions.update((items) =>
+          items.map((item) => item.id === updated.id ? updated : item),
+        );
+        this.extensionNotice.set(newEndDate);
+        this.extensionSaving.set(false);
+        this.closeExtensionDialog();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.extensionSaving.set(false);
+        this.extensionError.set(error.status === 400
+          ? error.error?.errors?.newEndDate?.[0]
+            ?? error.error?.errors?.reason?.[0]
+            ?? 'La date ou le motif est invalide.'
+          : error.status === 404
+            ? 'Cet abonnement n’existe plus.'
+            : error.status === 409
+              ? 'Cet abonnement ne peut plus être prolongé.'
+              : error.status === 401 || error.status === 403
+                ? 'Seul un administrateur peut prolonger un abonnement.'
+                : 'La prolongation a échoué. Réessayez dans un instant.');
+      },
+    });
   }
 }

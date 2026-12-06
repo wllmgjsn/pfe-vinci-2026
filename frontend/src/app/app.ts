@@ -25,7 +25,16 @@ export class App {
   /** Uniquement les pages qui existent déjà. */
   protected readonly liens = computed<Lien[]>(() => {
     const role = this.session()?.role ?? '';
-    return STAFF_ROLES.includes(role) ? [{ url: '/create-client-profile', texte: 'Nouveau client' }] : [];
+    if (role === 'Client') {
+      return [{ url: '/historique-reservations', texte: 'Historique des réservations' }];
+    }
+
+    return STAFF_ROLES.includes(role)
+      ? [
+          { url: '/search-client', texte: 'Rechercher un client' },
+          { url: '/create-client-profile', texte: 'Nouveau client' },
+        ]
+      : [];
   });
 
   protected deconnecter(): void {
