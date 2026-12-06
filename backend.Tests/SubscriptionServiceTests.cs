@@ -153,7 +153,50 @@ public sealed class SubscriptionServiceTests
     }
 
     [Fact]
-<<<<<<< HEAD
+    public async Task OverviewIncludesPendingPaymentSubscriptionsButCurrentSubscriptionsDoNot()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var otherClient = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var pending = await AddPendingAsync(db, client, plan);
+        await AddPendingAsync(db, otherClient, plan);
+        var service = new SubscriptionService(db);
+
+        var current = await service.GetCurrentAsync(client.Id);
+        var overview = await service.GetOverviewAsync(client.Id);
+
+        Assert.Empty(current);
+        Assert.Collection(overview, subscription =>
+        {
+            Assert.Equal(pending.Id, subscription.Id);
+            Assert.Equal(SubscriptionStatus.PendingPayment, subscription.Status);
+        });
+    }
+
+    [Fact]
+    public async Task OverviewIncludesPendingPaymentSubscriptionsButCurrentSubscriptionsDoNot()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var otherClient = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var pending = await AddPendingAsync(db, client, plan);
+        await AddPendingAsync(db, otherClient, plan);
+        var service = new SubscriptionService(db);
+
+        var current = await service.GetCurrentAsync(client.Id);
+        var overview = await service.GetOverviewAsync(client.Id);
+
+        Assert.Empty(current);
+        Assert.Collection(overview, subscription =>
+        {
+            Assert.Equal(pending.Id, subscription.Id);
+            Assert.Equal(SubscriptionStatus.PendingPayment, subscription.Status);
+        });
+    }
+
+    [Fact]
     public async Task CurrentSubscriptionsCarryThePlanValidityDuration()
     {
         await using var db = CreateDatabase();
@@ -167,7 +210,8 @@ public sealed class SubscriptionServiceTests
 
         Assert.Equal(5, subscriptions.Single(s => s.Id == activePack.Id).ValidityDuration);
         Assert.Equal(0, subscriptions.Single(s => s.Id == session.Id).ValidityDuration);
-=======
+    
+    [Fact]
     public async Task ExtendingActivePackUpdatesEndDateNotifiesClientAndLeavesQueueWaiting()
     {
         await using var db = CreateDatabase();
@@ -260,7 +304,6 @@ public sealed class SubscriptionServiceTests
         Assert.Equal(ExtendSubscriptionStatus.NotExtendable, oneOffResult.Status);
         Assert.Equal(ExtendSubscriptionStatus.NotExtendable, exhaustedResult.Status);
         Assert.Empty(db.Notifications);
->>>>>>> develop
     }
 
     private static AppDbContext CreateDatabase()
