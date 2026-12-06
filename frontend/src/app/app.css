@@ -18,9 +18,9 @@ header {
 }
 
 .marque {
-  font: 700 1.35rem Kanit, Poppins, system-ui, sans-serif;
-  letter-spacing: 0.02em;
-  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   text-decoration: none;
 }
 
@@ -29,10 +29,18 @@ header {
 }
 
 .marque small {
-  margin-left: 0.4rem;
-  font-weight: 400;
-  font-size: 0.85rem;
-  color: var(--fluo);
+  color: #e0fe08;
+  font: 400 0.85rem Kanit, Poppins, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.marque img {
+  display: block;
+  width: 9rem;
+  height: 2.5rem;
+  /* Rogne les marges vides du SVG. */
+  object-fit: cover;
+  object-position: center 58%;
 }
 
 nav,
@@ -43,8 +51,20 @@ nav,
   gap: 0.25rem 0.5rem;
 }
 
+/* Prend la place restante pour que .compte puisse se coller à droite. */
+nav {
+  flex: 1;
+}
+
 .compte {
   margin-left: auto;
+}
+
+/* Téléphone : le menu passe à la ligne, sous le logo. */
+@media (max-width: 600px) {
+  nav {
+    flex-basis: 100%;
+  }
 }
 
 nav a,
@@ -108,6 +128,54 @@ main {
 .compte span,
 .deconnexion {
   padding: 0.35rem 0.7rem;
+}
+
+/* Prénom qui laisse place en fondu au bouton « Mon profil ». */
+.compte a.profil {
+  position: relative;
+  display: inline-grid;
+  padding: 0;
+  overflow: hidden;
+  transition: background-color 0.3s ease;
+}
+
+.compte .profil > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+
+.profil-survol {
+  color: var(--petrole-fonce);
+  font-weight: 600;
+  opacity: 0;
+}
+
+.compte a.profil:hover,
+.compte a.profil:focus-visible {
+  background: var(--lime);
+}
+
+.profil:hover .profil-nom,
+.profil:focus-visible .profil-nom {
+  opacity: 0;
+}
+
+.profil:hover .profil-survol,
+.profil:focus-visible .profil-survol {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compte a.profil,
+  .compte .profil > span {
+    transition: none;
+  }
 }
 
 .deconnexion {

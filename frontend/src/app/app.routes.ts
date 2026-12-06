@@ -1,16 +1,52 @@
 import { Routes } from '@angular/router';
-import { adminGuard } from './core/admin.guard';
+import { authGuard } from './core/auth.guard';
+import { clientGuard } from './core/client.guard';
+import { coachGuard } from './core/coach.guard';
 import { staffGuard } from './core/staff.guard';
+import { adminGuard } from './core/admin.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
   { path: 'connexion', loadComponent: () => import('./pages/login').then((page) => page.Login) },
   { path: 'inscription', loadComponent: () => import('./pages/registration').then((page) => page.Registration) },
+  { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
+  {
+    path: 'formules/:planId/achat',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
+  },
   { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
+  {
+    path: 'mon-planning',
+    canActivate: [coachGuard],
+    loadComponent: () => import('./pages/my-schedule/my-schedule').then((page) => page.MySchedule),
+  },
+  {
+    path: 'profil',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
+  },
+  {
+    path: 'historique-reservations',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./pages/reservation-history/reservation-history').then((page) => page.ReservationHistory),
+  },
   {
     path: 'create-client-profile',
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
+  },
+  {
+    path: 'search-client',
+    canActivate: [staffGuard],
+    loadComponent: () => import('./pages/search-client/search-client').then((page) => page.SearchClient),
+  },
+  {
+    path: 'clients/:id',
+    canActivate: [staffGuard],
+    loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
   },
   {
     path: 'gestion/planning',

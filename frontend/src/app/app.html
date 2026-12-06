@@ -1,23 +1,36 @@
 <header>
-  <a class="marque" routerLink="/">KINE<span>LINE</span> <small>Aqualine</small></a>
-  <nav aria-label="Horaire">
+  <a class="marque" routerLink="/">
+    <img src="KINELINE-logo-vert.svg" alt="Kineline" />
+    <small>Aqualine</small>
+  </a>
+  <nav aria-label="Navigation principale">
+    <a routerLink="/formules" routerLinkActive="actif" ariaCurrentWhenActive="page">Formules</a>
     <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
-  </nav>
-  @if (session(); as user) {
-    <nav aria-label="Navigation principale">
+    @if (session()) {
       @for (lien of liens(); track lien.url) {
         <a [routerLink]="lien.url" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ lien.texte }}</a>
       }
-    </nav>
+    } @else {
+      <div class="compte">
+        <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
+        <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
+      </div>
+    }
+  </nav>
+  @if (session(); as user) {
     <div class="compte">
-      <span>{{ user.firstName }}</span>
+      <a class="profil" routerLink="/profil" routerLinkActive="actif" ariaCurrentWhenActive="page" aria-label="Mon profil">
+        <span class="profil-nom">{{ user.firstName }}</span>
+        <span class="profil-survol" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" focusable="false">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7z" />
+          </svg>
+          Mon profil
+        </span>
+      </a>
       <button type="button" class="deconnexion" (click)="deconnecter()">Se déconnecter</button>
     </div>
-  } @else {
-    <nav aria-label="Compte">
-      <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
-      <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
-    </nav>
   }
 </header>
 @if (error()) {

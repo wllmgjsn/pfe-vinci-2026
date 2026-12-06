@@ -1,0 +1,721 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { AccountApi } from '../../core/account-api.service';
+import { Schedule } from './schedule';
+
+describe('Horaire - participants', () => {
+  let fixture: ComponentFixture<Schedule>;
+  let http: HttpTestingController;
+  let showModalDescriptor: PropertyDescriptor | undefined;
+  let closeDescriptor: PropertyDescriptor | undefined;
+
+  beforeEach(() => {
+    showModalDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
+    closeDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      },
+    });
+
+    TestBed.configureTestingModule({
+      imports: [Schedule],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    restoreDialogMethod('showModal', showModalDescriptor);
+    restoreDialogMethod('close', closeDescriptor);
+  });
+
+  it('ne montre pas le bouton aux comptes sans rôle autorisé', async () => {
+    await renderSchedule();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Voir les participants');
+  });
+
+  it('n’affiche pas de places restantes négatives si une séance est sur-réservée', async () => {
+    await renderSchedule(-1, 5);
+
+    expect(fixture.nativeElement.textContent).toContain('Complète');
+    expect(fixture.nativeElement.textContent).not.toContain('-1 / 5');
+  });
+
+  it('charge et affiche les vrais participants, puis ferme la fenêtre', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    await renderSchedule();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+
+    const participantsRequest = http.expectOne({
+      method: 'GET',
+      url: '/api/sessions/17/participants',
+    });
+    participantsRequest.flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Present',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'PendingPayment',
+      },
+      {
+        clientId: 7,
+        firstName: 'Noor',
+        lastName: 'Diallo',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Upcoming',
+      },
+      {
+        clientId: 8,
+        firstName: 'Lou',
+        lastName: 'Bernard',
+        status: 'Absent',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Expired',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const summary = dialog.querySelector('.capacity-summary')!;
+    expect(dialog.textContent).toContain('Aquabike');
+    expect(summary.children[0].textContent).toContain('4');
+    expect(summary.children[0].textContent).toContain('inscrits');
+    expect(summary.children[1].textContent).toContain('5');
+    expect(summary.children[1].textContent).toContain('places maximum');
+    expect(summary.children[2].textContent).toContain('1');
+    expect(summary.children[2].textContent).toContain('place');
+    expect(dialog.textContent).toContain('Dupont');
+    expect(dialog.textContent).toContain('Camille');
+    expect(dialog.textContent).toContain('10 séances');
+    expect(dialog.textContent).toContain('Statut de l’abonnement');
+    expect(dialog.textContent).toContain('Actif');
+    expect(dialog.textContent).toContain('En attente de paiement');
+    expect(dialog.textContent).toContain('À venir');
+    expect(dialog.textContent).toContain('Expiré');
+
+    dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('dialog')).toBeNull();
+  });
+
+  it('met à jour le statut de présence dans la fenêtre après succès du PUT', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    await renderSchedule();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const presentButton = dialog.querySelector<HTMLButtonElement>(
+      '[aria-label="Marquer Camille Dupont présent"]',
+    )!;
+    presentButton.click();
+
+    const presentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(presentRequest.request.body).toEqual({ status: 'Present' });
+    presentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Présent');
+    expect(
+      dialog.querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont présent"]')
+        ?.disabled,
+    ).toBe(true);
+
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont absent"]')!
+      .click();
+    const absentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(absentRequest.request.body).toEqual({ status: 'Absent' });
+    absentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Absent');
+  });
+
+  it('désactive la prise de présence avant le jour de la séance', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(12, 0, 0, 0);
+    await renderSchedule(5, 5, tomorrow.toISOString());
+    const page = fixture.nativeElement as HTMLElement;
+
+    if (tomorrow.getDay() === 1) {
+      page.querySelector<HTMLButtonElement>('.entre button:last-child')!.click();
+      fixture.detectChanges();
+    }
+
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('Les présences seront disponibles le jour de la séance.');
+    expect(
+      dialog.querySelector<HTMLButtonElement>(
+        '[aria-label="Marquer Camille Dupont présent"]',
+      )?.disabled,
+    ).toBe(true);
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont présent"]')!
+      .click();
+    http.expectNone({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+  });
+
+  it('permet à un administrateur de confirmer un ajout malgré une séance complète', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    await renderSchedule(0, 1, new Date(Date.now() + 60 * 60 * 1000).toISOString());
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('Ajouter un client');
+    dialog.querySelector<HTMLButtonElement>('.add-client-button')!.click();
+    fixture.detectChanges();
+
+    const search = dialog.querySelector<HTMLInputElement>('#client-search')!;
+    search.value = 'Camille';
+    search.dispatchEvent(new Event('input'));
+    expect(dialog.textContent).not.toContain('Aucun client trouvé.');
+    await waitForClientSearch();
+    http
+      .expectOne('/api/clients?query=Camille')
+      .flush([{ id: 5, firstName: 'Camille', lastName: 'Dupont' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    dialog.querySelector<HTMLButtonElement>('.client-search-result')!.click();
+    fixture.detectChanges();
+    expect(dialog.querySelector('.client-search-result')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    dialog.querySelector<HTMLButtonElement>('.client-add-actions .accent')!.click();
+    const initialRequest = http.expectOne({
+      method: 'POST',
+      url: '/api/sessions/17/participants',
+    });
+    expect(initialRequest.request.body).toEqual({ clientId: 5, confirmOverride: false });
+    initialRequest.flush(
+      {
+        code: 'confirmation_required',
+        warnings: ['La séance est complète. R12 permet de confirmer malgré cette capacité.'],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('Confirmation requise');
+    expect(dialog.querySelector('.feedback-warning')).not.toBeNull();
+
+    dialog.querySelector<HTMLButtonElement>('.client-add-actions .accent')!.click();
+    const confirmationRequest = http.expectOne({
+      method: 'POST',
+      url: '/api/sessions/17/participants',
+    });
+    expect(confirmationRequest.request.body).toEqual({ clientId: 5, confirmOverride: true });
+    confirmationRequest.flush({
+      clientId: 5,
+      firstName: 'Camille',
+      lastName: 'Dupont',
+      status: 'Confirmed',
+      subscriptionPlanName: '10 séances',
+      subscriptionStatus: 'Active',
+    });
+    await fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        maxParticipants: 1,
+        remainingPlaces: 0,
+        status: 'Scheduled',
+        cancellationReason: null,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Camille');
+    expect(dialog.textContent).toContain('a été ajouté à la séance');
+  });
+
+  it('annule depuis la carte dans une modale indépendante avec le nombre de participants', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(5, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    const cancelButton = page.querySelector<HTMLButtonElement>(
+      '.session-card-actions .cancel-session-button',
+    )!;
+    const participantsButton = page.querySelector('.participant-button');
+    expect(participantsButton).not.toBeNull();
+    expect(cancelButton.parentElement).toBe(participantsButton?.parentElement);
+    cancelButton.click();
+    fixture.detectChanges();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector<HTMLDialogElement>('dialog.cancellation-dialog[open]')!;
+    expect(page.querySelector('dialog[aria-labelledby="participants-title"]')).toBeNull();
+    expect(dialog.textContent).toContain('Aquabike');
+    expect(dialog.querySelector('.dialog-session-meta')?.textContent).toContain('2026');
+    expect(dialog.querySelector('.dialog-session-meta')?.textContent).toContain('à');
+    expect(dialog.textContent).toContain('2 participants');
+    expect(dialog.textContent).toContain('Confirmer l’annulation de la séance');
+
+    const confirmButton = dialog.querySelector<HTMLButtonElement>(
+      '.cancel-session-confirm-button',
+    )!;
+    expect(confirmButton.disabled).toBe(true);
+    const reason = dialog.querySelector<HTMLTextAreaElement>('#cancellation-reason')!;
+    reason.value = 'Coach malade';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(confirmButton.disabled).toBe(false);
+    confirmButton.click();
+
+    const cancellationRequest = http.expectOne({
+      method: 'POST',
+      url: '/api/sessions/17/cancel',
+    });
+    expect(cancellationRequest.request.body).toEqual({ reason: 'Coach malade' });
+    cancellationRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt,
+        maxParticipants: 5,
+        remainingPlaces: 5,
+        status: 'Cancelled',
+        cancellationReason: 'Coach malade',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain(
+      'a été annulée et les crédits correspondants ont été restitués',
+    );
+    expect(page.textContent).toContain('Annulée');
+    expect(page.textContent).toContain('Coach malade');
+    dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('dialog.cancellation-dialog')).toBeNull();
+  });
+
+  it('permet à un administrateur de retirer un participant et actualise la séance', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(3, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Present',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const removeButtons = dialog.querySelectorAll<HTMLButtonElement>('.remove-participant-button');
+    expect(removeButtons.length).toBe(2);
+    expect(removeButtons[0].disabled).toBe(false);
+    expect(removeButtons[1].disabled).toBe(true);
+
+    removeButtons[0].click();
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('Retirer Camille Dupont ?');
+    expect(dialog.querySelector('.removal-panel input')).toBeNull();
+    const confirmButton = dialog.querySelector<HTMLButtonElement>(
+      '.remove-participant-confirm-button',
+    )!;
+    expect(confirmButton).not.toBeNull();
+    confirmButton.click();
+
+    http.expectOne({
+      method: 'DELETE',
+      url: '/api/sessions/17/participants/5',
+    }).flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt,
+        maxParticipants: 5,
+        remainingPlaces: 4,
+        status: 'Scheduled',
+        cancellationReason: null,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Camille Dupont a été retiré');
+    expect(dialog.querySelector('.participant-table')).toBeNull();
+    expect(dialog.textContent).toContain('4');
+  });
+
+  it('explique qu’une confirmation ne crée pas un abonnement manquant', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    await renderSchedule(5, 5, new Date(Date.now() + 60 * 60 * 1000).toISOString());
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    dialog.querySelector<HTMLButtonElement>('.add-client-button')!.click();
+    fixture.detectChanges();
+    const search = dialog.querySelector<HTMLInputElement>('#client-search')!;
+    search.value = 'Camille';
+    search.dispatchEvent(new Event('input'));
+    await waitForClientSearch();
+    http
+      .expectOne('/api/clients?query=Camille')
+      .flush([{ id: 5, firstName: 'Camille', lastName: 'Dupont' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('.client-search-result')!.click();
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('.client-add-actions .accent')!.click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/17/participants' }).flush(
+      {
+        code: 'confirmation_required',
+        warnings: ['Aucun abonnement valide disponible.'],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    dialog.querySelector<HTMLButtonElement>('.client-add-actions .accent')!.click();
+    http
+      .expectOne({ method: 'POST', url: '/api/sessions/17/participants' })
+      .flush(
+        { code: 'subscription_required' },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('aucun abonnement valide ne peut être associé');
+    expect(dialog.querySelector('.feedback-error')).not.toBeNull();
+    expect(dialog.querySelector<HTMLButtonElement>('.client-add-actions .accent')!.disabled).toBe(
+      true,
+    );
+  });
+
+  it('annule une recherche obsolète et n’affiche les résultats que de la dernière saisie', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    await renderSchedule();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    dialog.querySelector<HTMLButtonElement>('.add-client-button')!.click();
+    fixture.detectChanges();
+    const search = dialog.querySelector<HTMLInputElement>('#client-search')!;
+    search.value = 'Brigitte';
+    search.dispatchEvent(new Event('input'));
+    await waitForClientSearch();
+    const obsoleteRequest = http.expectOne('/api/clients?query=Brigitte');
+
+    search.value = 'Olivier';
+    search.dispatchEvent(new Event('input'));
+    expect(obsoleteRequest.cancelled).toBe(true);
+    http.expectNone('/api/clients?query=Olivier');
+    await waitForClientSearch();
+    http
+      .expectOne('/api/clients?query=Olivier')
+      .flush([{ id: 10, firstName: 'Olivier', lastName: 'Tennis' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Olivier Tennis');
+    expect(dialog.textContent).not.toContain('Brigitte');
+  });
+
+  it('affiche l’état vide uniquement après une recherche terminée sans résultat', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    await renderSchedule();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    dialog.querySelector<HTMLButtonElement>('.add-client-button')!.click();
+    fixture.detectChanges();
+    const search = dialog.querySelector<HTMLInputElement>('#client-search')!;
+    search.value = 'Z';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(dialog.textContent).not.toContain('Aucun client trouvé.');
+
+    await waitForClientSearch();
+    http.expectOne('/api/clients?query=Z').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Aucun client trouvé.');
+  });
+
+  it('réserve le bouton d’ajout au rôle administrateur', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    await renderSchedule(5, 5, new Date(Date.now() + 60 * 60 * 1000).toISOString());
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.querySelector('.add-client-button')).toBeNull();
+    expect(page.querySelector('.cancel-session-button')).toBeNull();
+    expect(page.querySelector('.remove-participant-button')).toBeNull();
+  });
+
+  async function renderSchedule(
+    remainingPlaces = 5,
+    maxParticipants = 5,
+    startsAt = new Date().toISOString(),
+  ): Promise<void> {
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    if (!TestBed.inject(AccountApi).current()) {
+      http.expectOne({ method: 'GET', url: '/api/auth/session' })
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+    }
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt,
+        maxParticipants,
+        remainingPlaces,
+        status: 'Scheduled',
+        cancellationReason: null,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function restoreDialogMethod(name: 'showModal' | 'close', descriptor?: PropertyDescriptor): void {
+    if (descriptor) {
+      Object.defineProperty(HTMLDialogElement.prototype, name, descriptor);
+    } else {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, name);
+    }
+  }
+
+  async function waitForClientSearch(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+  }
+});

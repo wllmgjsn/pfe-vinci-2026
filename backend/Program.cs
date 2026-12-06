@@ -38,6 +38,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         };
     });
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<ReservationHistoryService>();
+builder.Services.AddScoped<SubscriptionService>();
+builder.Services.AddScoped<SubscriptionPurchaseService>();
 builder.Services.AddScoped<TimeSlotService>();
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
@@ -51,23 +55,32 @@ if (app.Environment.IsDevelopment())
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Database.EnsureDeleted(); // fresh database at every startup in Development
         db.Database.Migrate();
     }
 }
 
-await DbSeeder.SeedUsersAsync(app.Services);
+await DbSeeder.SeedAsync(app.Services);
 await DbSeeder.SeedSubscriptionPlansAsync(app.Services);
+await DbSeeder.SeedSubscriptionsAsync(app.Services);
 await DbSeeder.SeedTimeSlotsAsync(app.Services);
 await DbSeeder.SeedSessionsAsync(app.Services);
+if (app.Environment.IsDevelopment())
+{
+    await DbSeeder.SeedAttendanceReservationAsync(app.Services);
+}
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthEndpoints();
+app.MapSubscriptionPlanEndpoints();
 app.MapSessionEndpoints();
+app.MapReservationHistoryEndpoints();
 app.MapClientEndpoints();
+app.MapAccountEndpoints();
+app.MapSubscriptionEndpoints();
+app.MapSubscriptionPurchaseEndpoints();
 app.MapTimeSlotEndpoints();
 app.MapPlanningEndpoints();
 

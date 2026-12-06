@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using backend.Contracts.Account;
 using backend.Contracts.Auth;
 using backend.Contracts.Clients;
 using backend.Data;
@@ -30,11 +31,7 @@ public sealed class AccountService(
 
         AddEmailError(errors, email);
 
-        if (request.BirthDate is null
-            || request.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
-        {
-            errors["birthDate"] = ["Une date de naissance valide est obligatoire."];
-        }
+        AddBirthDateError(errors, request.BirthDate);
 
         if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
         {
@@ -147,6 +144,29 @@ public sealed class AccountService(
         return new CreateClientProfileResult(Client: ToProfile(user));
     }
 
+    public async Task<List<ClientSearchResult>> SearchClientsAsync(
+        string? query,
+        CancellationToken cancellationToken)
+    {
+        var term = query?.Trim();
+        if (string.IsNullOrEmpty(term))
+        {
+            return [];
+        }
+
+        return await db.Users
+            .AsNoTracking()
+            .Where(user => user.Role == Role.Client
+                && (EF.Functions.ILike(user.FirstName, $"%{term}%")
+                    || EF.Functions.ILike(user.LastName, $"%{term}%")
+                    || (user.Email != null && EF.Functions.ILike(user.Email, $"%{term}%"))))
+            .OrderBy(user => user.LastName)
+            .ThenBy(user => user.FirstName)
+            .Take(20)
+            .Select(user => new ClientSearchResult(user.Id, user.FirstName, user.LastName, user.Email, user.PhoneNumber))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<User?> AuthenticateClientAsync(
         LoginRequest request, CancellationToken cancellationToken)
     {
@@ -174,6 +194,123 @@ public sealed class AccountService(
                 && user.PasswordHash != null,
             cancellationToken);
 
+    public async Task<UpdateProfileResult> UpdateProfileAsync(
+        int id,
+        UpdateAccountProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(
+            user => user.Id == id && user.Email != null && user.PasswordHash != null,
+            cancellationToken);
+        if (user is null)
+        {
+            return new UpdateProfileResult();
+        }
+
+        var firstName = request.FirstName?.Trim();
+        var lastName = request.LastName?.Trim();
+        var phoneNumber = request.PhoneNumber?.Trim();
+        var address = request.Address?.Trim();
+
+        var errors = new Dictionary<string, string[]>();
+        AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
+        AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
+
+        // Address and birth date may stay empty, but a saved value cannot be erased.
+        if (!string.IsNullOrEmpty(address) || user.Address is not null)
+        {
+            AddRequiredAndLengthError(errors, "address", address, 255, "L’adresse");
+        }
+
+        if (request.BirthDate is not null || user.BirthDate is not null)
+        {
+            AddBirthDateError(errors, request.BirthDate);
+        }
+
+        // The phone number is optional: an empty value removes it.
+        AddPhoneError(errors, phoneNumber);
+
+        if (errors.Count > 0)
+        {
+            return new UpdateProfileResult(Errors: errors);
+        }
+
+        user.FirstName = firstName!;
+        user.LastName = lastName!;
+        user.PhoneNumber = string.IsNullOrEmpty(phoneNumber) ? null : phoneNumber;
+        user.BirthDate = request.BirthDate;
+        user.Address = string.IsNullOrEmpty(address) ? null : address;
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new UpdateProfileResult(User: user);
+    }
+
+    public async Task<ClientDetailsResponse?> GetClientDetailsAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(
+            user => user.Id == id && user.Role == Role.Client,
+            cancellationToken);
+
+        return user is null ? null : ToDetails(user);
+    }
+
+    public async Task<UpdateClientResult> UpdateClientAsync(
+        int id,
+        UpdateClientRequest request,
+        CancellationToken cancellationToken)
+    {
+        // Only clients: staff accounts cannot be edited this way.
+        var user = await db.Users.FirstOrDefaultAsync(
+            user => user.Id == id && user.Role == Role.Client,
+            cancellationToken);
+        if (user is null)
+        {
+            return new UpdateClientResult();
+        }
+
+        var firstName = request.FirstName?.Trim();
+        var lastName = request.LastName?.Trim();
+        var phoneNumber = request.PhoneNumber?.Trim();
+        var address = request.Address?.Trim();
+
+        var errors = new Dictionary<string, string[]>();
+        AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
+        AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
+        AddPhoneError(errors, phoneNumber);
+
+        if (address?.Length > 255)
+        {
+            errors["address"] = ["L’adresse ne peut pas dépasser 255 caractères."];
+        }
+
+        if (request.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            errors["birthDate"] = ["La date de naissance ne peut pas être dans le futur."];
+        }
+
+        // A user must stay reachable (CK_User_Contact).
+        if (user.Email is null && string.IsNullOrEmpty(phoneNumber))
+        {
+            errors["phoneNumber"] = ["Un numéro de téléphone est obligatoire pour un client sans e-mail."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new UpdateClientResult(Errors: errors);
+        }
+
+        user.FirstName = firstName!;
+        user.LastName = lastName!;
+        user.PhoneNumber = string.IsNullOrEmpty(phoneNumber) ? null : phoneNumber;
+        user.BirthDate = request.BirthDate;
+        user.Address = string.IsNullOrEmpty(address) ? null : address;
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new UpdateClientResult(Client: ToDetails(user));
+    }
+
     private Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
         db.Users.AsNoTracking().FirstOrDefaultAsync(
             user => user.Email != null && user.Email.ToLower() == email,
@@ -187,6 +324,19 @@ public sealed class AccountService(
     private static ClientProfileResponse ToProfile(User user) =>
         new(user.Id, user.FirstName, user.LastName, user.Email!);
 
+    private static ClientDetailsResponse ToDetails(User user) =>
+        new(user.Id, user.FirstName, user.LastName, user.Email,
+            user.PhoneNumber, user.BirthDate, user.Address, user.CreatedAt);
+
+    private static void AddPhoneError(IDictionary<string, string[]> errors, string? phoneNumber)
+    {
+        if (!string.IsNullOrEmpty(phoneNumber)
+            && (phoneNumber.Length > 20 || !new PhoneAttribute().IsValid(phoneNumber)))
+        {
+            errors["phoneNumber"] = ["Le numéro de téléphone n’est pas valide (20 caractères maximum)."];
+        }
+    }
+
     private static void AddEmailError(IDictionary<string, string[]> errors, string? email)
     {
         if (string.IsNullOrWhiteSpace(email)
@@ -197,6 +347,14 @@ public sealed class AccountService(
         else if (email.Length > 255)
         {
             errors["email"] = ["L’adresse e-mail ne peut pas dépasser 255 caractères."];
+        }
+    }
+
+    private static void AddBirthDateError(IDictionary<string, string[]> errors, DateOnly? birthDate)
+    {
+        if (birthDate is null || birthDate > DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            errors["birthDate"] = ["Une date de naissance valide est obligatoire."];
         }
     }
 

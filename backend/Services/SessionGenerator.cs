@@ -152,9 +152,10 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
         return new SavePlanningResult(Created: planned.Count);
     }
 
-    public static DateOnly TodayInBrussels() =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Brussels));
+    public static DateOnly TodayInBrussels() => DateInBrussels(DateTime.UtcNow);
 
+    public static DateOnly DateInBrussels(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Brussels));
     private async Task<DateOnly> NextStartAsync(CancellationToken cancellationToken)
     {
         var today = TodayInBrussels();

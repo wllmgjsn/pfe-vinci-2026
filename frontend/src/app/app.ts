@@ -36,12 +36,24 @@ export class App {
   }
 
   /** Uniquement les pages qui existent déjà. */
-  protected readonly liens = computed<Lien[]>(() => [
-    ...(STAFF_ROLES.includes(this.session()?.role ?? '')
-      ? [{ url: '/create-client-profile', texte: 'Nouveau client' }]
-      : []),
-    ...(this.session()?.role === 'Admin' ? [{ url: '/gestion/planning', texte: 'Planning' }] : []),
-  ]);
+  protected readonly liens = computed<Lien[]>(() => {
+    const role = this.session()?.role ?? '';
+    if (role === 'Client') {
+      return [{ url: '/historique-reservations', texte: 'Historique des réservations' }];
+    }
+
+    if (role === 'Coach') {
+      return [{ url: '/mon-planning', texte: 'Mon planning' }];
+    }
+
+    return STAFF_ROLES.includes(role)
+      ? [
+          { url: '/search-client', texte: 'Rechercher un client' },
+          { url: '/create-client-profile', texte: 'Nouveau client' },
+          ...(role === 'Admin' ? [{ url: '/gestion/planning', texte: 'Planning' }] : []),
+        ]
+      : [];
+  });
 
   protected deconnecter(): void {
     this.error.set('');

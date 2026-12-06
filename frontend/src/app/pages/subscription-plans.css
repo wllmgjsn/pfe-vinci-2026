@@ -1,0 +1,133 @@
+:host {
+  display: block;
+  width: min(100%, 1100px);
+}
+
+section {
+  width: 100%;
+}
+
+.eyebrow {
+  margin: 0 0 0.35rem;
+  color: #137f86;
+  font-size: clamp(2.1rem, 6vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  color: #173a45;
+  font-size: clamp(1.65rem, 4.5vw, 2.25rem);
+}
+
+.intro {
+  margin: 0.65rem 0 1.75rem;
+  color: #59727a;
+  line-height: 1.55;
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.15rem, 3vw, 1.6rem);
+  border: 1px solid #d6e8e8;
+  border-top: 4px solid #a8ea08;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(23 58 69 / 7%);
+}
+
+.plan-card h2 {
+  margin: 0;
+  color: #173a45;
+  font-size: 1.15rem;
+}
+
+.price {
+  margin: 0.6rem 0 1rem;
+  color: #005057;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e3eded;
+}
+
+dt {
+  color: #59727a;
+}
+
+dd {
+  margin: 0;
+  color: #173a45;
+  font-weight: 600;
+  text-align: right;
+}
+
+.message {
+  padding: 1rem 1.2rem;
+  border: 1px solid #d6e8e8;
+  border-radius: 12px;
+  background: #fff;
+  color: #254a54;
+}
+
+.message.error {
+  border-color: #e2b9b5;
+  color: #8d3028;
+}
+
+.message p {
+  margin: 0 0 0.8rem;
+}
+
+.message button {
+  min-height: 40px;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: #137f86;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.plan-card dl {
+  margin-bottom: 1.1rem;
+}
+
+.choose {
+  display: block;
+  margin-top: auto;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  background: #137f86;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.choose:hover {
+  background: #0e6970;
+}

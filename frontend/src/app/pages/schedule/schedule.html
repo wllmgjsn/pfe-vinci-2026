@@ -31,23 +31,627 @@
   @for (day of days(); track day.date.getTime()) {
     <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
     @for (s of day.sessions; track s.id) {
-      <div class="carte ligne entre">
-        <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
-        @if (s.status === 'Cancelled') {
-          <span class="ligne">
+      <div
+        class="carte session-card"
+        [class.reservation-inactive]="isClient() && (s.isBooked || !!s.bookingBlockReason)"
+      >
+        <div class="session-card-header">
+          <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
+          @if (s.status === 'Cancelled') {
             <span class="badge non">Annulée</span>
-            @if (s.cancellationReason) {
-              <span class="discret">{{ s.cancellationReason }}</span>
+          } @else if (scheduleRemainingPlaces(s) === 0) {
+            <span class="badge non">Complète</span>
+          } @else {
+            <span class="badge ok">
+              {{ scheduleRemainingPlaces(s) }} / {{ s.maxParticipants }} places restantes
+            </span>
+          }
+        </div>
+        @if (s.status === 'Cancelled' && s.cancellationReason) {
+          <p class="discret cancellation-reason">{{ s.cancellationReason }}</p>
+        }
+        @if (isClient() && s.status === 'Scheduled' && (s.isBooked || scheduleRemainingPlaces(s) > 0)) {
+          <div class="session-card-actions">
+            @if (s.isBooked) {
+              <span class="reservation-label">Déjà réservée</span>
+            } @else {
+              <button type="button"
+                      [disabled]="bookingId() !== null || !!s.bookingBlockReason"
+                      (click)="book(s.id)">
+                {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
+              </button>
+              @if (s.bookingBlockReason; as reason) {
+                <span class="discret">{{ bookingBlockLabels[reason] }}</span>
+              }
             }
-          </span>
-        } @else if (s.remainingPlaces === 0) {
-          <span class="badge non">Complète</span>
-        } @else {
-          <span class="badge ok">{{ s.remainingPlaces }} / {{ s.maxParticipants }} places</span>
+          </div>
+        }
+        @if (bookingFeedback(); as feedback) {
+          @if (feedback.sessionId === s.id) {
+            <p class="badge" [class.non]="feedback.error" [class.ok]="!feedback.error" role="status">
+              {{ feedback.text }}
+            </p>
+          }
+        }
+        @if (canViewParticipants() || canCancelSession(s)) {
+          <div class="session-card-actions">
+            @if (canViewParticipants()) {
+              <button type="button" class="participant-button" (click)="viewParticipants(s)">
+                <svg
+                  class="participant-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="10" cy="7" r="4" />
+                  <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Voir les participants
+              </button>
+            }
+            @if (canCancelSession(s)) {
+              <button type="button" class="cancel-session-button" (click)="openCancelSession(s)">
+                Annuler la séance
+              </button>
+            }
+          </div>
         }
       </div>
     }
   } @empty {
     <p>Aucune séance cette semaine.</p>
   }
+}
+
+@if (selectedSession(); as session) {
+  <dialog
+    #participantsDialog
+    class="participants-dialog"
+    aria-labelledby="participants-title"
+    (click)="closeOnBackdrop($event)"
+    (close)="onParticipantsDialogClosed()"
+  >
+    <header class="dialog-header">
+      <div>
+        <h2 id="participants-title">Participants de la séance</h2>
+        <p class="dialog-session-meta">
+          <span>{{ session.activityType }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="close-button"
+        autofocus
+        aria-label="Fermer la fenêtre des participants"
+        (click)="closeParticipants()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div class="participants-content" [attr.aria-busy]="participantsLoading()">
+      @if (participantsLoading()) {
+        <p class="discret" role="status">Chargement des participants…</p>
+      } @else if (participantsError()) {
+        <div class="feedback feedback-error" role="alert">
+          <svg
+            class="feedback-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7.5" />
+            <path d="M10 6v5M10 14h.01" stroke-linecap="round" />
+          </svg>
+          <p>{{ participantsError() }}</p>
+          <button type="button" class="secondaire" (click)="retryParticipants()">Réessayer</button>
+        </div>
+      } @else {
+        <div class="capacity-summary" aria-label="Capacité de la séance">
+          <div>
+            <strong>{{ participants().length }}</strong>
+            <span>inscrit{{ participants().length > 1 ? 's' : '' }}</span>
+          </div>
+          <div>
+            <strong>{{ session.maxParticipants }}</strong>
+            <span>places maximum</span>
+          </div>
+          <div>
+            <strong>{{ remainingPlaces(session) }}</strong>
+            <span
+              >place{{ remainingPlaces(session) > 1 ? 's' : '' }} restante{{
+                remainingPlaces(session) > 1 ? 's' : ''
+              }}</span
+            >
+          </div>
+        </div>
+
+        <div class="participant-list-header">
+          <h3>Liste des participants</h3>
+          @if (canAddClientToSession() && session.status === 'Scheduled' && !addClientMode()) {
+            <button type="button" class="add-client-button" (click)="openAddClient()">
+              <svg
+                class="add-client-icon"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M10 4v12M4 10h12" />
+              </svg>
+              Ajouter un client
+            </button>
+          }
+        </div>
+
+        @if (additionNotice()) {
+          <p class="badge ok" role="status">{{ additionNotice() }}</p>
+        }
+
+        @if (participantRemovalNotice()) {
+          <p class="badge ok" role="status">{{ participantRemovalNotice() }}</p>
+        }
+
+        @if (participantPendingRemoval(); as participant) {
+          <section class="add-client-panel removal-panel" aria-label="Confirmer le retrait">
+            <h3>Retirer {{ participant.firstName }} {{ participant.lastName }} ?</h3>
+            <p class="discret">
+              Sa réservation sera annulée et un crédit sera restitué à son abonnement.
+            </p>
+            @if (participantRemovalError()) {
+              <div class="feedback feedback-error" role="alert">
+                <p>{{ participantRemovalError() }}</p>
+              </div>
+            }
+            <div class="client-add-actions">
+              <button
+                type="button"
+                class="secondaire"
+                [disabled]="participantRemovalLoading()"
+                (click)="cancelParticipantRemoval()"
+              >
+                Retour
+              </button>
+              <button
+                type="button"
+                class="remove-participant-confirm-button cancel-session-confirm-button"
+                [disabled]="participantRemovalLoading() || !!participantRemovalError()"
+                (click)="confirmParticipantRemoval()"
+              >
+                {{ participantRemovalLoading() ? 'Retrait…' : 'Confirmer le retrait' }}
+              </button>
+            </div>
+          </section>
+        }
+
+        @if (addClientMode()) {
+          <section class="add-client-panel" aria-label="Ajouter un client à la séance">
+            <h3>Ajouter un client</h3>
+            <div class="client-search-row">
+              <label class="client-search-field" for="client-search">
+                Nom ou prénom
+                <span class="client-search-input-wrap">
+                  <input
+                    id="client-search"
+                    type="search"
+                    autocomplete="off"
+                    [value]="clientSearchQuery()"
+                    (input)="updateClientSearchQuery($event)"
+                  />
+                  <svg
+                    class="client-search-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path d="m16 16 4 4" />
+                  </svg>
+                </span>
+              </label>
+            </div>
+            @if (clientSearchLoading()) {
+              <p class="discret" role="status">Recherche des clients…</p>
+            }
+            @if (clientSearchError()) {
+              <div class="feedback feedback-error" role="alert">
+                <svg
+                  class="feedback-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  aria-hidden="true"
+                >
+                  <circle cx="10" cy="10" r="7.5" />
+                  <path d="M10 6v5M10 14h.01" stroke-linecap="round" />
+                </svg>
+                <p>{{ clientSearchError() }}</p>
+              </div>
+            }
+            @if (clientSearchResults().length > 0) {
+              <ul class="client-search-results" aria-label="Résultats de recherche">
+                @for (client of clientSearchResults(); track client.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="client-search-result"
+                      [class.selected]="selectedClient()?.id === client.id"
+                      [attr.aria-pressed]="selectedClient()?.id === client.id"
+                      (click)="selectClient(client)"
+                    >
+                      <svg
+                        class="client-result-icon"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="8" r="3.5" />
+                        <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+                      </svg>
+                      <span>{{ client.firstName }} {{ client.lastName }}</span>
+                      @if (selectedClient()?.id === client.id) {
+                        <svg
+                          class="client-result-check"
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="m4 10 4 4 8-8" />
+                        </svg>
+                      }
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else if (
+              clientSearchCompleted() && clientSearchQuery().trim() && !clientSearchError()
+            ) {
+              <p class="discret">Aucun client trouvé.</p>
+            }
+            @if (clientAdditionWarnings().length > 0) {
+              <div class="feedback feedback-warning" role="alert">
+                <svg
+                  class="feedback-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10 2.5 18 17H2L10 2.5Z" />
+                  <path d="M10 7v4M10 14h.01" stroke-linecap="round" />
+                </svg>
+                <div class="feedback-copy">
+                  <p>Confirmation requise :</p>
+                  <ul>
+                    @for (warning of clientAdditionWarnings(); track warning) {
+                      <li>{{ warning }}</li>
+                    }
+                  </ul>
+                </div>
+              </div>
+            }
+            @if (clientAdditionError()) {
+              <div class="feedback feedback-error" role="alert">
+                <svg
+                  class="feedback-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  aria-hidden="true"
+                >
+                  <circle cx="10" cy="10" r="7.5" />
+                  <path d="M10 6v5M10 14h.01" stroke-linecap="round" />
+                </svg>
+                <p>{{ clientAdditionError() }}</p>
+              </div>
+            }
+            <div class="client-add-actions">
+              <button type="button" class="secondaire" (click)="cancelAddClient()">Annuler</button>
+              @if (confirmationPending()) {
+                <button
+                  type="button"
+                  class="accent"
+                  [disabled]="clientAdditionLoading() || !!clientAdditionError()"
+                  (click)="addSelectedClient(true)"
+                >
+                  {{ clientAdditionLoading() ? 'Ajout…' : 'Confirmer malgré l’avertissement' }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="accent"
+                  [disabled]="
+                    !selectedClient() || clientAdditionLoading() || !!clientAdditionError()
+                  "
+                  (click)="addSelectedClient()"
+                >
+                  {{ clientAdditionLoading() ? 'Ajout…' : 'Confirmer l’ajout' }}
+                </button>
+              }
+            </div>
+          </section>
+        }
+
+        @if (participants().length === 0) {
+          <div class="empty-participants">
+            <svg
+              class="empty-participants-icon"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 40 40"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="15" cy="13" r="6" />
+              <path d="M3.5 34v-3a11.5 11.5 0 0 1 23 0v3" />
+              <path d="M27 8a6 6 0 0 1 0 11.5M31 24a9 9 0 0 1 5.5 8.3V34" />
+            </svg>
+            <p>Aucun participant inscrit à cette séance.</p>
+          </div>
+        } @else {
+          <div class="participant-table-wrap">
+            <table
+              class="participant-table"
+              aria-label="Liste des participants inscrits à la séance"
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Nom</th>
+                  <th scope="col">Prénom</th>
+                  <th scope="col">Formule d’abonnement</th>
+                  <th scope="col">Statut de l’abonnement</th>
+                  <th scope="col">Présence</th>
+                  @if (canAddClientToSession()) {
+                    <th scope="col">Action</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (participant of participants(); track participant.clientId) {
+                  <tr>
+                    <td data-label="Nom">{{ participant.lastName }}</td>
+                    <td data-label="Prénom">{{ participant.firstName }}</td>
+                    <td data-label="Formule d’abonnement">
+                      {{ participant.subscriptionPlanName }}
+                    </td>
+                    <td data-label="Statut de l’abonnement">
+                      <span class="badge subscription-status">
+                        {{ subscriptionStatusLabel(participant.subscriptionStatus) }}
+                      </span>
+                    </td>
+                    <td data-label="Présence">
+                      <span
+                        class="badge attendance-status"
+                        [class.ok]="participant.status === 'Present'"
+                        [class.non]="participant.status === 'Absent'"
+                      >
+                        {{ attendanceStatusLabel(participant.status) }}
+                      </span>
+                      @if (!canUpdateAttendance()) {
+                        <p class="discret">
+                          Les présences seront disponibles le jour de la séance.
+                        </p>
+                      }
+                      <div class="attendance-actions" [attr.aria-busy]="attendanceUpdating()">
+                        <button
+                          type="button"
+                          class="attendance-button"
+                          [class.accent]="participant.status === 'Present'"
+                          [class.secondaire]="participant.status !== 'Present'"
+                          [attr.aria-pressed]="participant.status === 'Present'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Present'
+                          "
+                          [attr.aria-label]="
+                            'Marquer ' +
+                            participant.firstName +
+                            ' ' +
+                            participant.lastName +
+                            ' présent'
+                          "
+                          (click)="updateAttendance(participant, 'Present')"
+                        >
+                          Présent
+                        </button>
+                        <button
+                          type="button"
+                          class="attendance-button"
+                          [class.accent]="participant.status === 'Absent'"
+                          [class.secondaire]="participant.status !== 'Absent'"
+                          [attr.aria-pressed]="participant.status === 'Absent'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Absent'
+                          "
+                          [attr.aria-label]="
+                            'Marquer ' +
+                            participant.firstName +
+                            ' ' +
+                            participant.lastName +
+                            ' absent'
+                          "
+                          (click)="updateAttendance(participant, 'Absent')"
+                        >
+                          Absent
+                        </button>
+                      </div>
+                    </td>
+                    @if (canAddClientToSession()) {
+                      <td data-label="Action">
+                        <button
+                          type="button"
+                          class="remove-participant-button"
+                          [disabled]="
+                            !canRemoveParticipant(session, participant) ||
+                            participantRemovalLoading()
+                          "
+                          [attr.aria-label]="'Retirer ' + participant.firstName + ' ' + participant.lastName"
+                          (click)="requestParticipantRemoval(participant)"
+                        >
+                          Retirer
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (attendanceError()) {
+          <p class="attendance-update-error" role="alert">{{ attendanceError() }}</p>
+        }
+      }
+    </div>
+  </dialog>
+}
+
+@if (cancellationSession(); as session) {
+  <dialog
+    #cancellationDialog
+    class="participants-dialog cancellation-dialog"
+    aria-labelledby="cancellation-title"
+    (click)="closeCancellationOnBackdrop($event)"
+    (close)="onCancellationDialogClosed()"
+  >
+    <header class="dialog-header">
+      <div>
+        <h2 id="cancellation-title">Annuler la séance</h2>
+        <p class="dialog-session-meta">
+          <span>{{ session.activityType }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="close-button"
+        aria-label="Fermer la fenêtre d’annulation"
+        [disabled]="cancellationLoading()"
+        (click)="cancelSessionCancellation()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div
+      class="participants-content"
+      [attr.aria-busy]="cancellationParticipantsLoading() || cancellationLoading()"
+    >
+      <div class="cancellation-session-summary">
+        <strong>Participants concernés</strong>
+        @if (cancellationParticipantsLoading()) {
+          <span role="status">Chargement…</span>
+        } @else if (cancellationParticipantsError()) {
+          <div class="feedback feedback-error" role="alert">
+            <p>{{ cancellationParticipantsError() }}</p>
+            <button type="button" class="secondaire" (click)="retryCancellationParticipants()">
+              Réessayer
+            </button>
+          </div>
+        } @else {
+          <span>
+            {{ cancellationParticipants().length }}
+            participant{{ cancellationParticipants().length === 1 ? '' : 's' }}
+          </span>
+        }
+      </div>
+
+      @if (cancellationCompleted()) {
+        <p class="badge ok" role="status">{{ cancellationNotice() }}</p>
+        <div class="client-add-actions">
+          <button type="button" class="secondaire" (click)="cancelSessionCancellation()">
+            Fermer
+          </button>
+        </div>
+      } @else {
+        <section class="add-client-panel cancellation-panel" aria-label="Confirmer l’annulation">
+          <h3>Confirmer l’annulation de la séance</h3>
+          <p class="discret">
+            Les réservations seront annulées et les crédits correspondants restitués.
+          </p>
+          <label class="client-search-field" for="cancellation-reason">
+            Motif (obligatoire)
+            <textarea
+              id="cancellation-reason"
+              rows="3"
+              maxlength="255"
+              required
+              [value]="cancellationReason()"
+              (input)="updateCancellationReason($event)"
+            ></textarea>
+          </label>
+          @if (cancellationError()) {
+            <div class="feedback feedback-error" role="alert">
+              <p>{{ cancellationError() }}</p>
+            </div>
+          }
+          <div class="client-add-actions">
+            <button
+              type="button"
+              class="secondaire"
+              [disabled]="cancellationLoading()"
+              (click)="cancelSessionCancellation()"
+            >
+              Retour
+            </button>
+            <button
+              type="button"
+              class="cancel-session-confirm-button"
+              [disabled]="
+                !cancellationReason().trim() ||
+                cancellationLoading() ||
+                cancellationParticipantsLoading() ||
+                !!cancellationParticipantsError()
+              "
+              (click)="confirmSessionCancellation()"
+            >
+              {{ cancellationLoading() ? 'Annulation…' : 'Confirmer l’annulation' }}
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  </dialog>
 }

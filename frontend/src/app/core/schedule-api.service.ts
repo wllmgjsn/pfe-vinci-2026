@@ -3,7 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 export type SessionStatus = 'Scheduled' | 'Cancelled';
+export type BookingBlockReason = 'DeadlinePassed' | 'NoActiveSubscription' | 'OutsideValidity' | 'NoCredits';
 export type Activity = 'Aquabike' | 'Aquagym' | 'Aquapower';
+export type AttendanceStatus = 'Present' | 'Absent';
 
 /** Séance renvoyée par GET /api/sessions (ScheduleSessionResponse côté backend). */
 export interface ScheduleSession {
@@ -14,6 +16,39 @@ export interface ScheduleSession {
   remainingPlaces: number;
   status: SessionStatus;
   cancellationReason: string | null;
+  isBooked: boolean;
+  bookingBlockReason: BookingBlockReason | null;
+}
+
+/** Participant renvoyé par GET /api/sessions/{id}/participants. */
+export interface SessionParticipant {
+  clientId: number;
+  firstName: string;
+  lastName: string;
+  status: string;
+  subscriptionPlanName: string;
+  subscriptionStatus: string;
+}
+
+export interface ClientSearchResult {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
+export interface AddClientToSessionRequest {
+  clientId: number;
+  confirmOverride: boolean;
+}
+
+export interface CancelSessionRequest {
+  reason: string;
+}
+
+export interface BookingResponse {
+  sessionId: number;
+  remainingPlaces: number;
+  remainingCredits: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -23,5 +58,43 @@ export class ScheduleApi {
 
   getSchedule(): Observable<ScheduleSession[]> {
     return this.http.get<ScheduleSession[]>(this.baseUrl);
+  }
+
+  getParticipants(sessionId: number): Observable<SessionParticipant[]> {
+    return this.http.get<SessionParticipant[]>(`${this.baseUrl}/${sessionId}/participants`);
+  }
+
+  updateAttendance(
+    sessionId: number,
+    clientId: number,
+    status: AttendanceStatus,
+  ): Observable<void> {
+    return this.http.put<void>(
+      `${this.baseUrl}/${sessionId}/participants/${clientId}/attendance`,
+      { status },
+    );
+  }
+
+  searchClients(query: string): Observable<ClientSearchResult[]> {
+    return this.http.get<ClientSearchResult[]>('/api/clients', { params: { query } });
+  }
+
+  addClientToSession(
+    sessionId: number,
+    request: AddClientToSessionRequest,
+  ): Observable<SessionParticipant> {
+    return this.http.post<SessionParticipant>(`${this.baseUrl}/${sessionId}/participants`, request);
+  }
+
+  removeClientFromSession(sessionId: number, clientId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${sessionId}/participants/${clientId}`);
+  }
+
+  cancelSession(sessionId: number, request: CancelSessionRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${sessionId}/cancel`, request);
+  }
+
+  book(sessionId: number): Observable<BookingResponse> {
+    return this.http.post<BookingResponse>(`${this.baseUrl}/${sessionId}/reservations`, {});
   }
 }

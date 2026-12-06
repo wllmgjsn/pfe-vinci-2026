@@ -13,6 +13,7 @@ public sealed class SeedUser
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";
     public Role Role { get; set; } = Role.Admin;
+    public string PhoneNumber { get; set; } = "";
 }
 
 public sealed class SeedSubscriptionPlan
@@ -26,6 +27,15 @@ public sealed class SeedSubscriptionPlan
     public bool IsActive { get; set; } = true;
 }
 
+public sealed class SeedSubscription
+{
+    public string ClientEmail { get; set; } = "";
+    public ActivityType ActivityType { get; set; } = ActivityType.Aquabike;
+    public string PlanName { get; set; } = "";
+    public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Online;
+    public int SessionsUsed { get; set; }
+}
+
 public sealed class SeedTimeSlot
 {
     public ActivityType ActivityType { get; set; }
@@ -33,9 +43,14 @@ public sealed class SeedTimeSlot
     public List<string> StartTimes { get; set; } = [];   // "18:30", "19:30"...
 }
 
+public sealed class SeedAttendanceReservation
+{
+    public string ClientEmail { get; set; } = "";
+}
+
 public static class DbSeeder
 {
-    public static async Task SeedUsersAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -66,7 +81,8 @@ public static class DbSeeder
                 FirstName = seed.FirstName.Trim(),
                 LastName = seed.LastName.Trim(),
                 Email = email,
-                PasswordHash = ""
+                PasswordHash = "",
+                PhoneNumber = seed.PhoneNumber?.Trim(),
             };
             user.PasswordHash = passwordHasher.HashPassword(user, seed.Password);
             db.Users.Add(user);
@@ -122,6 +138,58 @@ public static class DbSeeder
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    // Active subscriptions starting today. Must run after users and plans are seeded.
+    // A client who already has a subscription for the plan is skipped.
+    public static async Task SeedSubscriptionsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
+
+        var seedSubscriptions = configuration.GetSection("Seed:Subscriptions").Get<List<SeedSubscription>>() ?? [];
+        var today = SessionGenerator.TodayInBrussels();
+
+        foreach (var seed in seedSubscriptions)
+        {
+            var email = seed.ClientEmail.Trim().ToLowerInvariant();
+            var planName = seed.PlanName.Trim();
+
+            var client = await db.Users.SingleOrDefaultAsync(user => user.Email == email, cancellationToken);
+            var plan = await db.SubscriptionPlans.FirstOrDefaultAsync(
+                p => p.ActivityType == seed.ActivityType && p.Name == planName && p.IsActive, cancellationToken);
+
+            if (client is null || plan is null || seed.SessionsUsed < 0 || seed.SessionsUsed > plan.SessionCount)
+            {
+                logger.LogWarning("Abonnement par défaut ignoré : client, formule ou nombre de séances utilisées invalide ({Email}, {PlanName}).", email, planName);
+                continue;
+            }
+
+            if (await db.Subscriptions.AnyAsync(s => s.ClientId == client.Id && s.PlanId == plan.Id, cancellationToken))
+            {
+                continue;
+            }
+
+            db.Subscriptions.Add(new Subscription
+            {
+                ClientId = client.Id,
+                PlanId = plan.Id,
+                PricePaid = plan.Price,
+                StartDate = today,
+                EndDate = plan.DurationUnit == DurationUnit.Week
+                    ? today.AddDays(7 * plan.ValidityDuration)
+                    : today.AddMonths(plan.ValidityDuration),
+                SessionsUsed = seed.SessionsUsed,
+                Status = SubscriptionStatus.Active,
+                PaymentMethod = seed.PaymentMethod
+            });
+
+            logger.LogInformation("Abonnement par défaut créé : {Email} ({PlanName}, {ActivityType})", email, planName, seed.ActivityType);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     // Time slots are seeded only once, when the table is still empty.
     // After that the admins manage the schedule.
     public static async Task SeedTimeSlotsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
@@ -171,5 +239,92 @@ public static class DbSeeder
 
         var today = SessionGenerator.TodayInBrussels();
         await generator.GenerateAsync(today, today.AddYears(1).AddDays(-1), cancellationToken);
+    }
+
+    public static async Task SeedAttendanceReservationAsync(
+        IServiceProvider services,
+        CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+            .CreateLogger(nameof(DbSeeder));
+
+        var seed = configuration.GetSection("Seed:AttendanceReservation").Get<SeedAttendanceReservation>()
+            ?? throw new InvalidOperationException("Seed:AttendanceReservation configuration is required.");
+        var clientEmail = seed.ClientEmail.Trim().ToLowerInvariant();
+
+        if (clientEmail.Length == 0)
+        {
+            throw new InvalidOperationException("Seed:AttendanceReservation:ClientEmail must not be empty.");
+        }
+
+        var client = await db.Users.SingleOrDefaultAsync(
+            user => user.Email == clientEmail && user.Role == Role.Client,
+            cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"Attendance test client '{clientEmail}' was not found.");
+
+        var session = await db.Sessions
+            .Where(item => item.Status == SessionStatus.Scheduled)
+            .OrderBy(item => item.StartsAt)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException("No scheduled session is available for attendance test data.");
+
+        var existingReservation = await db.Reservations.AnyAsync(
+            reservation => reservation.ClientId == client.Id && reservation.SessionId == session.Id,
+            cancellationToken);
+
+        if (existingReservation)
+        {
+            return;
+        }
+
+        var plan = await db.SubscriptionPlans
+            .Where(item =>
+                item.ActivityType == session.ActivityType &&
+                item.IsActive &&
+                item.ValidityDuration > 0)
+            .OrderBy(item => item.SessionCount)
+            .ThenBy(item => item.ValidityDuration)
+            .ThenBy(item => item.Name)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"No active subscription plan is available for {session.ActivityType}.");
+
+        var startDate = SessionGenerator.TodayInBrussels();
+        var endDate = plan.DurationUnit switch
+        {
+            DurationUnit.Week => startDate.AddDays(plan.ValidityDuration * 7),
+            DurationUnit.Month => startDate.AddMonths(plan.ValidityDuration),
+            _ => throw new InvalidOperationException($"Unsupported plan duration unit: {plan.DurationUnit}.")
+        };
+        var subscription = new Subscription
+        {
+            ClientId = client.Id,
+            PlanId = plan.Id,
+            PricePaid = plan.Price,
+            StartDate = startDate,
+            EndDate = endDate,
+            SessionsUsed = 0,
+            Status = SubscriptionStatus.Active,
+            PaymentMethod = PaymentMethod.Online
+        };
+
+        db.Subscriptions.Add(subscription);
+        db.Reservations.Add(new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            Subscription = subscription,
+            Status = ReservationStatus.Confirmed
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation(
+            "Attendance test reservation created for {Email} in session {SessionId}.",
+            clientEmail,
+            session.Id);
     }
 }

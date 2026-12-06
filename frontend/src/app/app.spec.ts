@@ -2,8 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AccountApi } from './core/account-api.service';
 
 describe('Parcours du compte', () => {
   const email = 'client@example.com';
@@ -14,11 +16,7 @@ describe('Parcours du compte', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [
-        provideRouter(routes),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
@@ -31,7 +29,8 @@ describe('Parcours du compte', () => {
     await router.navigateByUrl(path);
     fixture.detectChanges();
     if (router.url === '/connexion') {
-      http.expectOne({ method: 'GET', url: '/api/auth/session' })
+      http
+        .expectOne({ method: 'GET', url: '/api/auth/session' })
         .flush(null, { status: 401, statusText: 'Unauthorized' });
     }
     await fixture.whenStable();
@@ -67,7 +66,9 @@ describe('Parcours du compte', () => {
     expect(creation.request.body.email).toBe(email);
     creation.flush({ id: 1, email, role: 'Client' }, { status: 201, statusText: 'Created' });
     await fixture.whenStable();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Ton compte a bien été créé.');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain(
+      'Ton compte a bien été créé.',
+    );
 
     remplir(form, { password });
     soumettre(form, '/api/auth/register').flush(
@@ -109,14 +110,17 @@ describe('Parcours du compte', () => {
       { status: 201, statusText: 'Created' },
     );
     await fixture.whenStable();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Profil de Camille Dupont créé.');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain(
+      'Profil de Camille Dupont créé.',
+    );
   });
 
   it('refuse un mauvais mot de passe puis ouvre et ferme la session client', async () => {
     const { fixture, page, form } = await ouvrir('/');
     expect(router.url).toBe('/connexion');
-    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
-      .toEqual(['/connexion', '/inscription']);
+    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
+      ['/formules', '/horaire', '/connexion', '/inscription'],
+    );
 
     remplir(form, { email, password: 'incorrect' });
     soumettre(form, '/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -132,15 +136,175 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
-    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href')))
-      .toEqual(['/create-client-profile']);
+    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
+      ['/formules', '/horaire', '/create-client-profile'],
+    );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
     page.querySelector<HTMLButtonElement>('.deconnexion')!.click();
-    http.expectOne({ method: 'POST', url: '/api/auth/logout' })
+    http
+      .expectOne({ method: 'POST', url: '/api/auth/logout' })
       .flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('affiche le lien vers l’historique dans la navigation du client', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+      .find((anchor) => anchor.getAttribute('href') === '/historique-reservations');
+    expect(link?.textContent).toContain('Historique des réservations');
+  });
+
+  it('affiche le lien Mon planning au coach et lui ouvre sa page dédiée', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email, password }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Coach' });
+    await login;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+      .find((anchor) => anchor.getAttribute('href') === '/mon-planning');
+    expect(link?.textContent).toContain('Mon planning');
+
+    const navigation = router.navigateByUrl('/mon-planning');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Coach' });
+    await navigation;
+    fixture.detectChanges();
+    http.expectOne('/api/sessions/mine').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/mon-planning');
+    expect(page.querySelector('h1')?.textContent).toContain('Mon planning');
+  });
+
+  it('redirige les autres rôles hors de Mon planning', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const navigation = router.navigateByUrl('/mon-planning');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
+    fixture.detectChanges();
+    http.expectOne('/api/sessions').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/horaire');
+  });
+
+  it('affiche les formules Aquabike sans connexion', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/formules');
+    fixture.detectChanges();
+
+    http.expectNone('/api/auth/session');
+    http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
+      {
+        id: 1,
+        name: '1 séance',
+        sessionCount: 1,
+        validityDuration: 0,
+        durationUnit: 'Week',
+        price: 17,
+      },
+      {
+        id: 2,
+        name: '10 séances - 5 semaines',
+        sessionCount: 10,
+        validityDuration: 5,
+        durationUnit: 'Week',
+        price: 110,
+      },
+    ]);
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
+    expect(page.querySelectorAll('.plan-card')).toHaveLength(2);
+    expect(page.textContent).toContain('Séance unique');
+    expect(page.textContent).toContain('5 semaines');
+  });
+
+  it('grise une réservation confirmée et les séances sans crédit, même en rouvrant l’horaire', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/horaire');
+    fixture.detectChanges();
+
+    const startsAt = new Date();
+    startsAt.setHours(23, 59, 0, 0);
+    const session = {
+      activityType: 'Aquabike',
+      startsAt: startsAt.toISOString(),
+      maxParticipants: 16,
+      remainingPlaces: 16,
+      status: 'Scheduled',
+      cancellationReason: null,
+      isBooked: false,
+      bookingBlockReason: null,
+    };
+    const updatedSchedule = [
+      { ...session, id: 1, remainingPlaces: 15, isBooked: true },
+      { ...session, id: 2, bookingBlockReason: 'NoCredits' },
+    ];
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    http.expectOne('/api/sessions').flush([{ id: 1, ...session }, { id: 2, ...session }]);
+
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const buttons = page.querySelectorAll<HTMLButtonElement>('.carte button');
+    expect(buttons).toHaveLength(2);
+
+    buttons[1].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/2/reservations' }).flush(
+      { error: 'Cette séance est complète.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Cette séance est complète.');
+
+    buttons[0].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
+      sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
+    });
+    await Promise.resolve();
+    http.expectOne('/api/sessions').flush(updatedSchedule);
+    await fixture.whenStable();
+
+    const expectInactiveSessions = () => {
+      const [booked, unavailable] = page.querySelectorAll<HTMLElement>('.carte.reservation-inactive');
+      expect(booked.textContent).toContain('15 / 16 places');
+      expect(booked.textContent).toContain('Déjà réservée');
+      expect(booked.querySelector('button')).toBeNull();
+      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
+    };
+    expectInactiveSessions();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
+
+    await router.navigateByUrl('/inscription');
+    await router.navigateByUrl('/horaire');
+    fixture.detectChanges();
+    http.expectOne('/api/sessions').flush(updatedSchedule);
+    await Promise.resolve();
+    await fixture.whenStable();
+    expectInactiveSessions();
   });
 });
