@@ -11,6 +11,10 @@
   list-style: none;
 }
 
+.reservation-section + .reservation-section {
+  margin-top: 2rem;
+}
+
 .history-item {
   display: flex;
   align-items: center;
@@ -26,10 +30,16 @@
   min-width: 0;
 }
 
-h2 {
+.session-details h3 {
   margin: 0;
   color: var(--petrole-fonce);
   font-size: 1.05rem;
+}
+
+.reservation-section > h2 {
+  margin: 0 0 0.75rem;
+  color: var(--petrole-fonce);
+  font-size: 1.2rem;
 }
 
 .session-details p {

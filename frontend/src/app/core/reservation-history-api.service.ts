@@ -19,4 +19,8 @@ export class ReservationHistoryApi {
   getMine(): Observable<ReservationHistoryEntry[]> {
     return this.http.get<ReservationHistoryEntry[]>('/api/reservations/me/history');
   }
+
+  getUpcoming(): Observable<ReservationHistoryEntry[]> {
+    return this.http.get<ReservationHistoryEntry[]>('/api/reservations/me/upcoming');
+  }
 }

@@ -1,34 +1,69 @@
-<h1 id="page-title">Historique de mes réservations</h1>
+<h1 id="page-title">Mes séances</h1>
+<app-personal-subscriptions />
 <section class="card" aria-labelledby="page-title" [attr.aria-busy]="loading()">
-  <p class="intro">Retrouvez vos séances passées et vos réservations annulées.</p>
+  <p class="intro">Retrouvez vos prochaines séances et l’historique de vos réservations.</p>
 
   @if (loading()) {
-    <p class="feedback" role="status">Chargement de votre historique…</p>
+    <p class="feedback" role="status">Chargement de vos réservations…</p>
   } @else if (error()) {
     <p class="feedback error" role="alert">{{ error() }}</p>
-  } @else if (reservations().length === 0) {
-    <p class="empty-state" role="status">Aucune réservation à afficher pour le moment.</p>
   } @else {
-    <ol class="history-list" aria-label="Réservations passées et annulées">
-      @for (reservation of reservations(); track reservation.sessionId) {
-        <li class="history-item">
-          <div class="session-details">
-            <h2>{{ activityLabels[reservation.activityType] }}</h2>
-            <p>
-              <time [attr.datetime]="reservation.startsAt">
-                {{ reservation.startsAt | date: 'EEEE d MMMM y' : 'Europe/Brussels' }}
-              </time>
-              <span aria-hidden="true"> · </span>
-              <time [attr.datetime]="reservation.startsAt">
-                {{ reservation.startsAt | date: 'HH:mm' : 'Europe/Brussels' }}
-              </time>
-            </p>
-          </div>
-          <span class="badge" [class]="statusClass(reservation.status)">
-            {{ statusLabel(reservation.status) }}
-          </span>
-        </li>
+    <section class="reservation-section" aria-labelledby="upcoming-title">
+      <h2 id="upcoming-title">Prochaines séances</h2>
+      @if (upcomingReservations().length === 0) {
+        <p class="empty-state" role="status">
+          Aucune réservation à venir. <a routerLink="/horaire">Voir l’horaire</a>
+        </p>
+      } @else {
+        <ol class="history-list" aria-label="Prochaines séances">
+          @for (reservation of upcomingReservations(); track reservation.sessionId) {
+            <li class="history-item">
+              <div class="session-details">
+                <h3>{{ activityLabels[reservation.activityType] }}</h3>
+                <p>
+                  <time [attr.datetime]="reservation.startsAt">
+                    {{ reservation.startsAt | date: 'EEEE d MMMM y' : 'Europe/Brussels' }}
+                  </time>
+                  <span aria-hidden="true"> · </span>
+                  <time [attr.datetime]="reservation.startsAt">
+                    {{ reservation.startsAt | date: 'HH:mm' : 'Europe/Brussels' }}
+                  </time>
+                </p>
+              </div>
+              <span class="badge presence-inconnue">Réservée</span>
+            </li>
+          }
+        </ol>
       }
-    </ol>
+    </section>
+
+    <section class="reservation-section" aria-labelledby="history-title">
+      <h2 id="history-title">Historique</h2>
+      @if (reservations().length === 0) {
+        <p class="empty-state" role="status">Aucune séance passée ou annulée.</p>
+      } @else {
+        <ol class="history-list" aria-label="Séances passées et réservations annulées">
+          @for (reservation of reservations(); track reservation.sessionId) {
+            <li class="history-item">
+              <div class="session-details">
+                <h3>{{ activityLabels[reservation.activityType] }}</h3>
+                <p>
+                  <time [attr.datetime]="reservation.startsAt">
+                    {{ reservation.startsAt | date: 'EEEE d MMMM y' : 'Europe/Brussels' }}
+                  </time>
+                  <span aria-hidden="true"> · </span>
+                  <time [attr.datetime]="reservation.startsAt">
+                    {{ reservation.startsAt | date: 'HH:mm' : 'Europe/Brussels' }}
+                  </time>
+                </p>
+              </div>
+              <span class="badge" [class]="statusClass(reservation.status)">
+                {{ statusLabel(reservation.status) }}
+              </span>
+            </li>
+          }
+        </ol>
+      }
+    </section>
   }
 </section>

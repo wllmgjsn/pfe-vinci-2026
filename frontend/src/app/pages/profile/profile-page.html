@@ -3,10 +3,6 @@
   <a routerLink="/search-client">← Rechercher un client</a>
 }
 
-@if (profile() && (clientId !== null || session()?.role === 'Client')) {
-  <app-personal-subscriptions [clientId]="clientId" />
-}
-
 <h1 id="page-title">{{ clientId === null ? 'Mes informations' : 'Informations du client' }}</h1>
 <section class="card" aria-labelledby="page-title">
 
@@ -89,4 +85,7 @@
   }
 </section>
 
+@if (profile() && (clientId !== null || session()?.role === 'Client')) {
+  <app-personal-subscriptions [clientId]="clientId" />
+}
 

@@ -27,7 +27,7 @@ export interface ExtendSubscriptionRequest {
 export class SubscriptionApi {
   private readonly http = inject(HttpClient);
 
-  /** Abonnements en cours du client connecté. */
+  /** Abonnements du client connecté, y compris ceux en attente de paiement. */
   getMine(): Observable<Subscription[]> {
     return this.http.get<Subscription[]>('/api/subscriptions/me');
   }

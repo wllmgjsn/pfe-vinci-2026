@@ -48,6 +48,56 @@ describe('Abonnements du client', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Prolonger l’abonnement');
   });
 
+  it('affiche un abonnement en attente de paiement pour le client connecté', async () => {
+    fixture = TestBed.createComponent(PersonalSubscriptions);
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/subscriptions/me' }).flush([
+      {
+        ...activePack,
+        status: 'PendingPayment',
+        startDate: null,
+        endDate: null,
+        remainingSessions: 10,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('En attente de paiement');
+    expect(page.textContent).toContain('Date connue à l’activation');
+  });
+
+  it('affiche les abonnements actifs puis à venir avant ceux en attente', async () => {
+    fixture = TestBed.createComponent(PersonalSubscriptions);
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/subscriptions/me' }).flush([
+      {
+        ...activePack,
+        id: 2,
+        status: 'PendingPayment',
+        startDate: null,
+        endDate: null,
+      },
+      activePack,
+      {
+        ...activePack,
+        id: 3,
+        status: 'Upcoming',
+        startDate: null,
+        endDate: null,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const statuses = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.grille .badge'),
+      (badge) => badge.textContent?.trim(),
+    );
+    expect(statuses).toEqual(['Actif', 'À venir', 'En attente de paiement']);
+  });
+
   it('permet à l’admin de prolonger un pack et actualise la date sans toucher à la file', async () => {
     await loginAs('Admin');
     await renderClientSubscriptions([activePack, oneOff]);

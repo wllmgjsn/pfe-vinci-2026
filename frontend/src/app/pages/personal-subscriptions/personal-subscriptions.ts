@@ -18,7 +18,7 @@ import {
   SubscriptionStatus,
 } from '../../core/subscription-api.service';
 
-/** UC27 : abonnements en cours, les siens ou ceux d'un client consulté par l'équipe. */
+/** UC11, UC27 : abonnements du client connecté ou d'un client consulté par l'équipe. */
 @Component({
   selector: 'app-personal-subscriptions',
   imports: [DatePipe],
@@ -52,6 +52,12 @@ export class PersonalSubscriptions implements OnInit {
     Upcoming: 'À venir',
     Expired: 'Expiré',
   };
+  private readonly statusPriority: Record<SubscriptionStatus, number> = {
+    Active: 0,
+    Upcoming: 1,
+    PendingPayment: 2,
+    Expired: 3,
+  };
 
   async ngOnInit(): Promise<void> {
     const clientId = this.clientId();
@@ -59,7 +65,12 @@ export class PersonalSubscriptions implements OnInit {
       ? this.subscriptionApi.getMine()
       : this.subscriptionApi.getForClient(clientId);
     try {
-      this.subscriptions.set(await firstValueFrom(request));
+      const subscriptions = await firstValueFrom(request);
+      this.subscriptions.set(
+        [...subscriptions].sort(
+          (first, second) => this.statusPriority[first.status] - this.statusPriority[second.status],
+        ),
+      );
     } catch {
       this.error.set('Impossible de charger les abonnements. Réessayez dans un instant.');
     } finally {

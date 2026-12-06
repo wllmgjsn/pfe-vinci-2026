@@ -150,7 +150,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
   });
 
-  it('affiche le lien vers l’historique dans la navigation du client', async () => {
+  it('affiche le lien vers les séances dans la navigation du client', async () => {
     const fixture = TestBed.createComponent(App);
     const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
     http.expectOne({ method: 'POST', url: '/api/auth/login' })
@@ -161,7 +161,42 @@ describe('Parcours du compte', () => {
     const page = fixture.nativeElement as HTMLElement;
     const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
       .find((anchor) => anchor.getAttribute('href') === '/historique-reservations');
-    expect(link?.textContent).toContain('Historique des réservations');
+    expect(link?.textContent).toContain('Mes séances');
+  });
+
+  it('affiche les abonnements sous les informations du profil client', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+
+    const navigation = router.navigateByUrl('/profil');
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne({ method: 'GET', url: '/api/auth/session' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/account/profile' }).flush({
+      firstName: 'Camille',
+      lastName: 'Dupont',
+      email,
+      phoneNumber: null,
+      birthDate: null,
+      address: null,
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/subscriptions/me' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const profile = page.querySelector('section[aria-labelledby="page-title"]')!;
+    const subscriptions = page.querySelector('app-personal-subscriptions')!;
+    expect(profile.compareDocumentPosition(subscriptions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(subscriptions.textContent).toContain('Mes abonnements');
   });
 
   it('affiche les formules Aquabike sans connexion', async () => {

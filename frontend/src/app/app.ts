@@ -26,7 +26,7 @@ export class App {
   protected readonly liens = computed<Lien[]>(() => {
     const role = this.session()?.role ?? '';
     if (role === 'Client') {
-      return [{ url: '/historique-reservations', texte: 'Historique des réservations' }];
+      return [{ url: '/historique-reservations', texte: 'Mes séances' }];
     }
 
     return STAFF_ROLES.includes(role)
