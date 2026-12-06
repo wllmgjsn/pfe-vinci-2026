@@ -3,6 +3,7 @@ import { authGuard } from './core/auth.guard';
 import { clientGuard } from './core/client.guard';
 import { coachGuard } from './core/coach.guard';
 import { staffGuard } from './core/staff.guard';
+import { adminGuard } from './core/admin.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
@@ -46,6 +47,11 @@ export const routes: Routes = [
     path: 'clients/:id',
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
+  },
+  {
+    path: 'gestion/planning',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/planning-hub/planning-hub').then((page) => page.PlanningHub),
   },
   { path: '**', redirectTo: 'connexion' },
 ];

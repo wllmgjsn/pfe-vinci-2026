@@ -1,0 +1,23 @@
+<h1>Planning</h1>
+
+<div class="ligne onglets" role="tablist" aria-label="Planning">
+  @for (t of tabs; track t.id) {
+    <button
+      type="button"
+      role="tab"
+      [class.accent]="t.id === tab()"
+      [class.secondaire]="t.id !== tab()"
+      [attr.aria-selected]="t.id === tab()"
+      (click)="tab.set(t.id)"
+    >
+      {{ t.label }}
+    </button>
+  }
+</div>
+
+<div role="tabpanel" [hidden]="tab() !== 'semaine-type'">
+  <app-time-slots />
+</div>
+<div role="tabpanel" [hidden]="tab() !== 'planning'">
+  <app-planning />
+</div>

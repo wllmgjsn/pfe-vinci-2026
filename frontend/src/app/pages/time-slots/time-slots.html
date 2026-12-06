@@ -1,0 +1,77 @@
+<h2>Créneaux {{ activity() }}</h2>
+
+<div class="ligne">
+  @for (a of activities; track a) {
+    <button
+      type="button"
+      [class.accent]="a === activity()"
+      [class.secondaire]="a !== activity()"
+      [attr.aria-pressed]="a === activity()"
+      [disabled]="pending()"
+      (click)="changeActivity(a)"
+    >
+      {{ a }}
+    </button>
+  }
+</div>
+<p class="discret">
+  Séances de 45 minutes. Modifier ou supprimer un créneau ne change pas les séances déjà générées.
+</p>
+
+<p><button type="button" class="accent" [disabled]="pending()" (click)="create()">Ajouter un créneau</button></p>
+
+@if (loading()) {
+  <p class="discret">Chargement…</p>
+} @else {
+  @for (s of slots(); track s.id) {
+    <div class="carte ligne entre">
+      <span><strong>{{ dayLabel(s.dayOfWeek) }} à {{ s.startTime.slice(0, 5) }}</strong></span>
+      <span class="ligne">
+        <button type="button" class="secondaire" [disabled]="pending()" (click)="edit(s)">Modifier</button>
+        <button type="button" class="danger" [disabled]="pending()" (click)="askDelete(s)">Supprimer</button>
+      </span>
+    </div>
+  } @empty {
+    <p>Aucun créneau.</p>
+  }
+}
+
+<dialog #formDialog class="carte" aria-labelledby="time-slot-form-title">
+  <form class="formulaire" (ngSubmit)="save()">
+    <h2 id="time-slot-form-title">{{ editingId() !== null ? 'Modifier le créneau' : 'Nouveau créneau' }}</h2>
+    <label>
+      Jour
+      <select name="day" [(ngModel)]="day">
+        @for (d of days; track d.value) {
+          <option [ngValue]="d.value">{{ d.label }}</option>
+        }
+      </select>
+    </label>
+    <label>Heure <input name="hour" type="time" required [(ngModel)]="hour" /></label>
+    @if (formError()) {
+      <p class="badge non" role="alert">{{ formError() }}</p>
+    }
+    <div class="ligne">
+      <button type="submit" class="accent" [disabled]="pending() || !hour">Enregistrer</button>
+      <button type="button" class="secondaire" (click)="closeForm()">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog
+  #deleteDialog
+  class="carte"
+  aria-labelledby="time-slot-delete-question"
+  (close)="toDelete.set(null)"
+>
+  @if (toDelete(); as s) {
+    <p id="time-slot-delete-question">
+      Supprimer le créneau du {{ dayLabel(s.dayOfWeek).toLowerCase() }} à {{ s.startTime.slice(0, 5) }} ?
+      Les séances déjà générées sont conservées.
+    </p>
+  }
+  <div class="ligne">
+    <button type="button" class="danger" [disabled]="pending()" (click)="confirmDelete()">Supprimer</button>
+    <button type="button" class="secondaire" (click)="closeDelete()">Annuler</button>
+  </div>
+</dialog>
