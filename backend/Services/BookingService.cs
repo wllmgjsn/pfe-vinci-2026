@@ -28,21 +28,43 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
     private const int MaxAttempts = 3;
 
     public Task<BookingResult> BookAsync(int clientId, int sessionId, CancellationToken cancellationToken) =>
-        ReserveAsync(clientId, sessionId, null, cancellationToken);
+        ReserveAsync(clientId, sessionId, isSingleSession: false, cancellationToken);
 
-    // Online is only for a trusted caller after payment confirmation.
+    // Matches the pack checkout: online payment is simulated and accepted by the server.
     public Task<BookingResult> BookSingleSessionAsync(
-        int clientId, int sessionId, PaymentMethod paymentMethod, CancellationToken cancellationToken) =>
-        ReserveAsync(clientId, sessionId, paymentMethod, cancellationToken);
+        int clientId, int sessionId, CancellationToken cancellationToken) =>
+        ReserveAsync(clientId, sessionId, isSingleSession: true, cancellationToken);
+
+    public async Task<(SingleSessionSummary? Summary, BookingFailure? Failure)> PreviewSingleSessionAsync(
+        int clientId, int sessionId, CancellationToken cancellationToken)
+    {
+        var session = await db.Sessions.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+        if (session is null)
+        {
+            return (null, BookingFailure.SessionNotFound);
+        }
+
+        var (_, _, failure) = await CheckAvailabilityAsync(session, clientId, cancellationToken);
+        if (failure is not null)
+        {
+            return (null, failure);
+        }
+
+        var plan = await FindSingleSessionPlanAsync(session.ActivityType, cancellationToken);
+        return plan is null
+            ? (null, BookingFailure.SingleSessionUnavailable)
+            : (new SingleSessionSummary(session.ActivityType, session.StartsAt, plan.Price), null);
+    }
 
     private async Task<BookingResult> ReserveAsync(
-        int clientId, int sessionId, PaymentMethod? singleSessionPayment, CancellationToken cancellationToken)
+        int clientId, int sessionId, bool isSingleSession, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await BookOnceAsync(clientId, sessionId, singleSessionPayment, cancellationToken);
+                return await BookOnceAsync(clientId, sessionId, isSingleSession, cancellationToken);
             }
             catch (Exception error) when (FindPostgresError(error) is
             {
@@ -65,7 +87,7 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
     }
 
     private async Task<BookingResult> BookOnceAsync(
-        int clientId, int sessionId, PaymentMethod? singleSessionPayment, CancellationToken cancellationToken)
+        int clientId, int sessionId, bool isSingleSession, CancellationToken cancellationToken)
     {
         // Match the staff endpoints: lock the session first, then the subscription to debit.
         await using var transaction = await db.Database.BeginTransactionAsync(
@@ -77,42 +99,25 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
             return new(Failure: BookingFailure.SessionNotFound);
         }
 
-        if (session.Status != SessionStatus.Scheduled)
+        var (reservation, occupied, availabilityFailure) =
+            await CheckAvailabilityAsync(session, clientId, cancellationToken);
+        if (availabilityFailure is not null)
         {
-            return new(Failure: BookingFailure.SessionCancelled);
+            return new(Failure: availabilityFailure);
         }
 
         var now = DateTime.UtcNow;
-        if (session.StartsAt <= now)
-        {
-            return new(Failure: BookingFailure.DeadlinePassed);
-        }
-
-        var reservation = await db.Reservations.FindAsync([clientId, sessionId], cancellationToken);
-        if (reservation is not null && reservation.Status != ReservationStatus.Cancelled)
-        {
-            return new(Failure: BookingFailure.AlreadyBooked);
-        }
-
-        var occupied = await SessionService.OccupiedPlaces(db.Reservations)
-            .CountAsync(r => r.SessionId == sessionId, cancellationToken);
-        if (occupied >= session.MaxParticipants)
-        {
-            return new(Failure: BookingFailure.SessionFull);
-        }
-
         var today = SessionGenerator.DateInBrussels(now);
         var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
 
-        if (singleSessionPayment is null)
+        if (!isSingleSession)
         {
             // A waiting pack may have to start before being used.
             await SubscriptionQueue.PromoteNextAsync(db, clientId, session.ActivityType, today, cancellationToken);
         }
 
-        var (subscription, failure) = singleSessionPayment is PaymentMethod paymentMethod
-            ? await CreateSingleSessionAsync(clientId, session.ActivityType, sessionDate,
-                paymentMethod, cancellationToken)
+        var (subscription, failure) = isSingleSession
+            ? await CreateSingleSessionAsync(clientId, session.ActivityType, sessionDate, cancellationToken)
             : await LockSubscriptionForBookingAsync(
                 clientId, session.ActivityType, today, sessionDate, cancellationToken);
         if (subscription is null)
@@ -133,7 +138,7 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
             db.Reservations.Add(reservation);
         }
 
-        if (singleSessionPayment is not null)
+        if (isSingleSession)
         {
             db.Subscriptions.Add(subscription);
         }
@@ -150,16 +155,36 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
             subscription.Plan.SessionCount - subscription.SessionsUsed));
     }
 
-    private async Task<(Subscription? Subscription, BookingFailure? Failure)> CreateSingleSessionAsync(
-        int clientId, ActivityType activity, DateOnly sessionDate, PaymentMethod paymentMethod,
-        CancellationToken cancellationToken)
+    private async Task<(Reservation? Reservation, int Occupied, BookingFailure? Failure)> CheckAvailabilityAsync(
+        Session session, int clientId, CancellationToken cancellationToken)
     {
-        if (activity != ActivityType.Aquabike)
+        if (session.Status != SessionStatus.Scheduled)
         {
-            return (null, BookingFailure.SingleSessionUnavailable);
+            return (null, 0, BookingFailure.SessionCancelled);
         }
 
-        var plan = await SingleSessionPlans(db).FirstOrDefaultAsync(cancellationToken);
+        if (session.StartsAt <= DateTime.UtcNow)
+        {
+            return (null, 0, BookingFailure.DeadlinePassed);
+        }
+
+        var reservation = await db.Reservations.FindAsync([clientId, session.Id], cancellationToken);
+        if (reservation is not null && reservation.Status != ReservationStatus.Cancelled)
+        {
+            return (null, 0, BookingFailure.AlreadyBooked);
+        }
+
+        var occupied = await SessionService.OccupiedPlaces(db.Reservations)
+            .CountAsync(r => r.SessionId == session.Id, cancellationToken);
+        return occupied >= session.MaxParticipants
+            ? (null, occupied, BookingFailure.SessionFull)
+            : (reservation, occupied, null);
+    }
+
+    private async Task<(Subscription? Subscription, BookingFailure? Failure)> CreateSingleSessionAsync(
+        int clientId, ActivityType activity, DateOnly sessionDate, CancellationToken cancellationToken)
+    {
+        var plan = await FindSingleSessionPlanAsync(activity, cancellationToken);
         if (plan is null)
         {
             return (null, BookingFailure.SingleSessionUnavailable);
@@ -172,20 +197,18 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
             PricePaid = plan.Price,
             StartDate = sessionDate,
             EndDate = sessionDate,
-            Status = paymentMethod switch
-            {
-                PaymentMethod.Cash => SubscriptionStatus.PendingPayment,
-                PaymentMethod.Online => SubscriptionStatus.Active,
-                _ => throw new ArgumentOutOfRangeException(nameof(paymentMethod))
-            },
-            PaymentMethod = paymentMethod
+            Status = SubscriptionStatus.Active,
+            PaymentMethod = PaymentMethod.Online
         }, null);
     }
 
+    private Task<SubscriptionPlan?> FindSingleSessionPlanAsync(
+        ActivityType activity, CancellationToken cancellationToken) =>
+        SingleSessionPlans(db).FirstOrDefaultAsync(p => p.ActivityType == activity, cancellationToken);
+
     internal static IQueryable<SubscriptionPlan> SingleSessionPlans(AppDbContext db) =>
         db.SubscriptionPlans
-            .Where(p => p.ActivityType == ActivityType.Aquabike && p.IsActive
-                && p.SessionCount == 1 && p.ValidityDuration == 0)
+            .Where(p => p.IsActive && p.SessionCount == 1 && p.ValidityDuration == 0)
             .OrderByDescending(p => p.Id);
 
     private async Task<(Subscription? Subscription, BookingFailure? Failure)> LockSubscriptionForBookingAsync(

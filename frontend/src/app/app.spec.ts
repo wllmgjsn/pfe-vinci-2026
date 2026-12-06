@@ -264,7 +264,7 @@ describe('Parcours du compte', () => {
     expectInactiveSessions();
   });
 
-  it('réserve une séance unique à payer sur place même sans abonnement', async () => {
+  it('affiche la séance unique à côté de l’abonnement et propose un seul paiement en ligne', async () => {
     const fixture = TestBed.createComponent(App);
     await router.navigateByUrl('/horaire');
     fixture.detectChanges();
@@ -288,29 +288,39 @@ describe('Parcours du compte', () => {
 
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const [regular, single] = page.querySelectorAll<HTMLButtonElement>('.session-card-actions button');
+    const actions = page.querySelector('.client-booking-actions')!;
+    const regular = actions.querySelector<HTMLButtonElement>('button')!;
+    const single = actions.querySelector<HTMLAnchorElement>('a')!;
     expect(regular.disabled).toBe(true);
-    expect(single.disabled).toBe(false);
     expect(single.textContent).toContain('Séance unique');
     expect(single.textContent).toContain('17');
 
     single.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
     await fixture.whenStable();
-    http.expectNone('/api/sessions/21/reservations/single/cash');
-    expect(page.querySelector('.session-card')?.textContent).toContain('à payer en espèces sur place');
-    const confirm = [...page.querySelectorAll<HTMLButtonElement>('.session-card-actions button')]
-      .find((button) => button.textContent?.includes('Confirmer la réservation'))!;
-    confirm.click();
-
-    http.expectOne({ method: 'POST', url: '/api/sessions/21/reservations/single/cash' }).flush({
-      sessionId: 21, remainingPlaces: 15, remainingCredits: 0,
+    expect(router.url).toBe('/horaire/21/seance-unique');
+    http.expectOne({ method: 'GET', url: '/api/sessions/21/reservations/single' }).flush({
+      activityType: session.activityType, startsAt: session.startsAt, price: 17,
     });
     await Promise.resolve();
-    http.expectOne('/api/sessions').flush([
-      { ...session, remainingPlaces: 15, isBooked: true, bookingBlockReason: null, singleSessionPrice: null },
-    ]);
+    await fixture.whenStable();
+    const paymentButtons = page.querySelectorAll<HTMLButtonElement>('.purchase-card button');
+    expect(paymentButtons).toHaveLength(1);
+    expect(paymentButtons[0].textContent).toContain('Payer en ligne');
+
+    paymentButtons[0].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/21/reservations/single/simulate-payment' })
+      .flush({ error: 'Cette séance est complète.' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('Cette séance est complète.');
+
+    paymentButtons[0].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/21/reservations/single/simulate-payment' }).flush({
+      sessionId: 21, remainingPlaces: 15, remainingCredits: 0,
+    });
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Séance unique réservée.');
-    expect(page.querySelector('.session-card')?.textContent).toContain('Déjà réservée');
+    expect(page.querySelector('.purchase-card button')).toBeNull();
   });
 });

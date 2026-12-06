@@ -14,6 +14,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
   },
+  {
+    path: 'horaire/:sessionId/seance-unique',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./pages/single-session-payment/single-session-payment').then((page) => page.SingleSessionPayment),
+  },
   { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
   {
     path: 'profil',

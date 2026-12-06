@@ -52,10 +52,13 @@ public class SessionService
                 .AsNoTracking().ToListAsync(cancellationToken)
             : [];
 
-        var singleSessionPrice = clientId is not null
-            ? await BookingService.SingleSessionPlans(_db).Select(p => (decimal?)p.Price)
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
+        var singleSessionPrices = clientId is not null
+            ? (await BookingService.SingleSessionPlans(_db)
+                .Select(p => new { p.ActivityType, p.Price })
+                .ToListAsync(cancellationToken))
+                .GroupBy(p => p.ActivityType)
+                .ToDictionary(group => group.Key, group => group.First().Price)
+            : new Dictionary<ActivityType, decimal>();
 
         return sessions.Select(s =>
         {
@@ -70,7 +73,8 @@ public class SessionService
                         SessionGenerator.DateInBrussels(s.StartsAt)).Failure;
             }
 
-            var price = canRequestBooking && s.StartsAt > now && s.ActivityType == ActivityType.Aquabike
+            decimal? price = canRequestBooking && s.StartsAt > now
+                && singleSessionPrices.TryGetValue(s.ActivityType, out var singleSessionPrice)
                 ? singleSessionPrice
                 : null;
             return new ScheduleSessionResponse(s.Id, s.ActivityType.ToString(), s.StartsAt,

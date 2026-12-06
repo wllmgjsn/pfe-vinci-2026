@@ -46,6 +46,12 @@ export interface CancelSessionRequest {
   reason: string;
 }
 
+export interface SingleSessionSummary {
+  activityType: Activity;
+  startsAt: string;
+  price: number;
+}
+
 export interface BookingResponse {
   sessionId: number;
   remainingPlaces: number;
@@ -99,7 +105,14 @@ export class ScheduleApi {
     return this.http.post<BookingResponse>(`${this.baseUrl}/${sessionId}/reservations`, {});
   }
 
-  bookSingleSessionInCash(sessionId: number): Observable<BookingResponse> {
-    return this.http.post<BookingResponse>(`${this.baseUrl}/${sessionId}/reservations/single/cash`, {});
+  previewSingleSession(sessionId: number): Observable<SingleSessionSummary> {
+    return this.http.get<SingleSessionSummary>(`${this.baseUrl}/${sessionId}/reservations/single`);
+  }
+
+  simulateSingleSessionPayment(sessionId: number): Observable<BookingResponse> {
+    return this.http.post<BookingResponse>(
+      `${this.baseUrl}/${sessionId}/reservations/single/simulate-payment`,
+      {},
+    );
   }
 }

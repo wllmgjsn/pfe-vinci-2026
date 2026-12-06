@@ -39,7 +39,9 @@ public static class SessionEndpoints
         endpoints.MapPost("/api/sessions/{sessionId:int}/reservations", BookSession)
             .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
 
-        endpoints.MapPost("/api/sessions/{sessionId:int}/reservations/single/cash", BookSingleSessionInCash)
+        endpoints.MapGet("/api/sessions/{sessionId:int}/reservations/single", PreviewSingleSession)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
+        endpoints.MapPost("/api/sessions/{sessionId:int}/reservations/single/simulate-payment", PayForSingleSession)
             .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
 
         return endpoints;
@@ -59,14 +61,27 @@ public static class SessionEndpoints
 
     private static Task<IResult> BookSession(
         int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken) =>
-        CreateBooking(sessionId, context, bookingService, singleSessionInCash: false, cancellationToken);
+        CreateBooking(sessionId, context, bookingService, isSingleSession: false, cancellationToken);
 
-    private static Task<IResult> BookSingleSessionInCash(
+    private static Task<IResult> PayForSingleSession(
         int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken) =>
-        CreateBooking(sessionId, context, bookingService, singleSessionInCash: true, cancellationToken);
+        CreateBooking(sessionId, context, bookingService, isSingleSession: true, cancellationToken);
+
+    private static async Task<IResult> PreviewSingleSession(
+        int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var clientId))
+        {
+            return Results.Unauthorized();
+        }
+
+        context.Response.Headers.CacheControl = "private, no-store";
+        var (summary, failure) = await bookingService.PreviewSingleSessionAsync(clientId, sessionId, cancellationToken);
+        return failure is { } reason ? BookingError(reason) : Results.Ok(summary);
+    }
 
     private static async Task<IResult> CreateBooking(
-        int sessionId, HttpContext context, BookingService bookingService, bool singleSessionInCash,
+        int sessionId, HttpContext context, BookingService bookingService, bool isSingleSession,
         CancellationToken cancellationToken)
     {
         if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var clientId))
@@ -79,12 +94,15 @@ public static class SessionEndpoints
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
-        var result = singleSessionInCash
-            ? await bookingService.BookSingleSessionAsync(clientId, sessionId, PaymentMethod.Cash, cancellationToken)
+        var result = isSingleSession
+            ? await bookingService.BookSingleSessionAsync(clientId, sessionId, cancellationToken)
             : await bookingService.BookAsync(clientId, sessionId, cancellationToken);
-        return result.Failure switch
+        return result.Failure is { } reason ? BookingError(reason) : Results.Ok(result.Booking);
+    }
+
+    private static IResult BookingError(BookingFailure failure) =>
+        failure switch
         {
-            null => Results.Ok(result.Booking),
             BookingFailure.SessionNotFound => Results.NotFound(new { error = "Séance introuvable." }),
             BookingFailure.SessionCancelled => Refuse("Cette séance est annulée."),
             BookingFailure.DeadlinePassed => Refuse("Le délai de réservation est dépassé."),
@@ -97,7 +115,6 @@ public static class SessionEndpoints
             BookingFailure.ConcurrentChange => Refuse("Les places ou les crédits ont changé. Réessaie."),
             _ => throw new InvalidOperationException("Unknown booking failure.")
         };
-    }
 
     private static IResult Refuse(string error) => Results.Conflict(new { error });
 

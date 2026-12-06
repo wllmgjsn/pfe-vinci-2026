@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, finalize, firstValueFrom, of, Subject, switchMap, tap, timer } from 'rxjs';
@@ -81,7 +82,7 @@ function dateInSessionTimeZone(value: Date): number {
 
 /** UC03 : consulter l'horaire et les places restantes. */
 @Component({
-  imports: [CurrencyPipe, DatePipe],
+  imports: [CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './schedule.html',
   styleUrls: ['./schedule.css', './schedule-add-client.css'],
 })
@@ -108,7 +109,6 @@ export class Schedule implements OnInit {
 
   protected readonly isClient = computed(() => this.accountApi.current()?.role === 'Client');
   protected readonly bookingId = signal<number | null>(null);
-  protected readonly singleSessionSelection = signal<number | null>(null);
   protected readonly bookingBlockLabels: Record<BookingBlockReason, string> = {
     DeadlinePassed: 'Délai de réservation dépassé',
     NoActiveSubscription: 'Aucun abonnement actif pour cette activité',
@@ -225,16 +225,13 @@ export class Schedule implements OnInit {
     }
   }
 
-  protected async book(sessionId: number, singleSessionInCash = false): Promise<void> {
+  protected async book(sessionId: number): Promise<void> {
     if (this.bookingId() !== null) return;
 
     this.bookingId.set(sessionId);
     this.bookingFeedback.set(null);
     try {
-      const booking = await firstValueFrom(singleSessionInCash
-        ? this.scheduleApi.bookSingleSessionInCash(sessionId)
-        : this.scheduleApi.book(sessionId));
-      this.singleSessionSelection.set(null);
+      const booking = await firstValueFrom(this.scheduleApi.book(sessionId));
       this.sessions.update((sessions) => sessions.map((session) =>
         session.id === booking.sessionId
           ? { ...session, remainingPlaces: booking.remainingPlaces, isBooked: true }
@@ -243,9 +240,7 @@ export class Schedule implements OnInit {
       const credits = booking.remainingCredits;
       this.bookingFeedback.set({
         sessionId,
-        text: singleSessionInCash
-          ? 'Séance unique réservée. Le paiement en espèces est à faire sur place.'
-          : `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
+        text: `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
         error: false,
       });
       await this.refreshAfterBooking();
