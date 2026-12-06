@@ -52,10 +52,20 @@ public class SessionService
                 .AsNoTracking().ToListAsync(cancellationToken)
             : [];
 
+        var singleSessionPrices = clientId is not null
+            ? (await BookingService.SingleSessionPlans(_db)
+                .Select(p => new { p.ActivityType, p.Price })
+                .ToListAsync(cancellationToken))
+                .GroupBy(p => p.ActivityType)
+                .ToDictionary(group => group.Key, group => group.First().Price)
+            : new Dictionary<ActivityType, decimal>();
+
         return sessions.Select(s =>
         {
+            var canRequestBooking = clientId != null && !s.IsBooked
+                && s.Status == SessionStatus.Scheduled && s.RemainingPlaces > 0;
             BookingFailure? reason = null;
-            if (clientId != null && !s.IsBooked && s.Status == SessionStatus.Scheduled && s.RemainingPlaces > 0)
+            if (canRequestBooking)
             {
                 reason = s.StartsAt <= now
                     ? BookingFailure.DeadlinePassed
@@ -63,9 +73,13 @@ public class SessionService
                         SessionGenerator.DateInBrussels(s.StartsAt)).Failure;
             }
 
+            decimal? price = canRequestBooking && s.StartsAt > now
+                && singleSessionPrices.TryGetValue(s.ActivityType, out var singleSessionPrice)
+                ? singleSessionPrice
+                : null;
             return new ScheduleSessionResponse(s.Id, s.ActivityType.ToString(), s.StartsAt,
                 s.MaxParticipants, s.RemainingPlaces, s.Status.ToString(), s.CancellationReason,
-                s.IsBooked, reason?.ToString());
+                s.IsBooked, reason?.ToString(), price);
         }).ToList();
     }
 

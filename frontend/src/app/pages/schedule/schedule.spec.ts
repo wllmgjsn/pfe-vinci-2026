@@ -496,7 +496,16 @@ describe('Horaire - participants', () => {
       url: '/api/sessions/17/participants/5',
     }).flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
-    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Present',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
     http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
       {
         id: 17,
@@ -512,8 +521,10 @@ describe('Horaire - participants', () => {
     fixture.detectChanges();
 
     expect(dialog.textContent).toContain('Camille Dupont a été retiré');
-    expect(dialog.querySelector('.participant-table')).toBeNull();
-    expect(dialog.textContent).toContain('4');
+    const participantTable = dialog.querySelector('.participant-table');
+    expect(participantTable?.textContent).toContain('Alex');
+    expect(participantTable?.textContent).not.toContain('Camille');
+    expect(dialog.querySelector('.capacity-summary')?.children[2].textContent).toContain('4');
   });
 
   it('explique qu’une confirmation ne crée pas un abonnement manquant', async () => {

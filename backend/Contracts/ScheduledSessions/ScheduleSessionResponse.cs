@@ -9,5 +9,6 @@ public record ScheduleSessionResponse(
     string Status,
     string? CancellationReason,
     bool IsBooked = false,
-    string? BookingBlockReason = null);
+    string? BookingBlockReason = null,
+    decimal? SingleSessionPrice = null);
 
