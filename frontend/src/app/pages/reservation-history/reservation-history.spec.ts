@@ -41,7 +41,6 @@ describe('Historique des réservations', () => {
       { sessionId: 3, startsAt: '2026-11-24T18:30:00Z', activityType: 'Aquapower', status: 'Absent' },
       { sessionId: 4, startsAt: '2026-11-20T18:30:00Z', activityType: 'Aquabike', status: 'Cancelled' },
     ]);
-    http.expectOne('/api/subscriptions/me').flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -56,7 +55,6 @@ describe('Historique des réservations', () => {
     const fixture = render();
     http.expectOne('/api/reservations/me/upcoming').flush([]);
     http.expectOne('/api/reservations/me/history').flush([]);
-    http.expectOne('/api/subscriptions/me').flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -71,7 +69,6 @@ describe('Historique des réservations', () => {
       { error: 'failure' },
       { status: 500, statusText: 'Server Error' },
     );
-    http.expectOne('/api/subscriptions/me').flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
 

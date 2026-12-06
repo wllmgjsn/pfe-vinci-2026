@@ -8,10 +8,9 @@ import {
   ReservationHistoryEntry,
   ReservationHistoryStatus,
 } from '../../core/reservation-history-api.service';
-import { PersonalSubscriptions } from '../personal-subscriptions/personal-subscriptions';
 
 @Component({
-  imports: [DatePipe, PersonalSubscriptions, RouterLink],
+  imports: [DatePipe, RouterLink],
   templateUrl: './reservation-history.html',
   styleUrl: './reservation-history.css',
   host: { class: 'account-card' },
