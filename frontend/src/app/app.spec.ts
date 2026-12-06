@@ -2,8 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AccountApi } from './core/account-api.service';
 
 describe('Parcours du compte', () => {
   const email = 'client@example.com';
@@ -146,6 +148,64 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('affiche le lien vers l’historique dans la navigation du client', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+      .find((anchor) => anchor.getAttribute('href') === '/historique-reservations');
+    expect(link?.textContent).toContain('Historique des réservations');
+  });
+
+  it('affiche le lien Mon planning au coach et lui ouvre sa page dédiée', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email, password }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Coach' });
+    await login;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+      .find((anchor) => anchor.getAttribute('href') === '/mon-planning');
+    expect(link?.textContent).toContain('Mon planning');
+
+    const navigation = router.navigateByUrl('/mon-planning');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Coach' });
+    await navigation;
+    fixture.detectChanges();
+    http.expectOne('/api/sessions/mine').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/mon-planning');
+    expect(page.querySelector('h1')?.textContent).toContain('Mon planning');
+  });
+
+  it('redirige les autres rôles hors de Mon planning', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const navigation = router.navigateByUrl('/mon-planning');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
+    fixture.detectChanges();
+    http.expectOne('/api/sessions').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/horaire');
   });
 
   it('affiche les formules Aquabike sans connexion', async () => {

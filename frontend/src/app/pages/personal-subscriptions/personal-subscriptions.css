@@ -63,3 +63,142 @@ dd {
   margin-left: auto;
   font-weight: 600;
 }
+
+.extend-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+  padding: 0.38rem 0.72rem;
+  border: 1px solid #168d92;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #137f86;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.extend-button svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.extend-button:hover:not(:disabled) {
+  border-color: #0e6970;
+  background: rgb(22 141 146 / 8%);
+  color: var(--petrole-fonce);
+  transform: translateY(-1px);
+}
+
+.extension-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #cfe8d5;
+  border-radius: 0.75rem;
+  background: #f0f8f2;
+  color: #236b45;
+}
+
+.extension-notice svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+
+.extension-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-width: none;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--texte);
+  box-shadow: 0 1rem 3rem rgb(4 58 63 / 16%);
+}
+
+.extension-dialog::backdrop {
+  background: rgb(4 35 38 / 42%);
+  backdrop-filter: blur(3px);
+}
+
+.extension-dialog .dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--bord);
+}
+
+.extension-dialog .dialog-header h2 {
+  margin: 0;
+  color: var(--petrole-fonce);
+  font-size: 1.4rem;
+}
+
+.dialog-meta {
+  margin: 0.4rem 0 0;
+  color: var(--gris);
+}
+
+.close-button {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--bord);
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--petrole);
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.extension-content {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+}
+
+.extension-content input,
+.extension-content textarea {
+  width: 100%;
+}
+
+.current-end-date {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--gris);
+}
+
+.current-end-date strong {
+  color: var(--petrole-fonce);
+}
+
+.extension-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+@media (max-width: 480px) {
+  .extension-actions button {
+    flex: 1;
+  }
+}

@@ -40,3 +40,29 @@
 <main>
   <router-outlet />
 </main>
+
+@if (ui.message(); as m) {
+  <div class="toast" [class.erreur]="m.erreur" role="status">{{ m.texte }}</div>
+}
+
+<dialog
+  #dialogue
+  class="carte"
+  aria-labelledby="confirmation-question"
+  (close)="ui.repondre(dialogue.returnValue === 'confirmer')"
+>
+  <form method="dialog">
+    <p id="confirmation-question">{{ ui.confirmation()?.question }}</p>
+    <div class="ligne entre">
+      <button type="submit" value="annuler" class="secondaire" autofocus>Annuler</button>
+      <button
+        type="submit"
+        value="confirmer"
+        [class.accent]="!ui.confirmation()?.danger"
+        [class.danger]="ui.confirmation()?.danger"
+      >
+        Confirmer
+      </button>
+    </div>
+  </form>
+</dialog>

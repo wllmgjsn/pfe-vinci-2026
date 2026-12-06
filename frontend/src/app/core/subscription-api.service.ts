@@ -22,6 +22,11 @@ export interface Subscription {
   sessionStartsAt: string | null;
 }
 
+export interface ExtendSubscriptionRequest {
+  newEndDate: string;
+  reason: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SubscriptionApi {
   private readonly http = inject(HttpClient);
@@ -49,5 +54,17 @@ export class SubscriptionApi {
   /** Abonnements en cours d'un client, pour les admins et les étudiants. */
   getForClient(clientId: number): Observable<Subscription[]> {
     return this.http.get<Subscription[]>(`/api/clients/${clientId}/subscriptions`);
+  }
+
+  /** Réservé aux admins ; l'abonnement doit être un pack actif prolongeable. */
+  extendForClient(
+    clientId: number,
+    subscriptionId: number,
+    request: ExtendSubscriptionRequest,
+  ): Observable<Subscription> {
+    return this.http.put<Subscription>(
+      `/api/clients/${clientId}/subscriptions/${subscriptionId}/extend`,
+      request,
+    );
   }
 }

@@ -1,4 +1,5 @@
 using backend.Data;
+using backend.Contracts.Subscriptions;
 using backend.Models;
 using backend.Services;
 using Microsoft.EntityFrameworkCore;
@@ -152,6 +153,7 @@ public sealed class SubscriptionServiceTests
     }
 
     [Fact]
+<<<<<<< HEAD
     public async Task CurrentSubscriptionsCarryThePlanValidityDuration()
     {
         await using var db = CreateDatabase();
@@ -165,6 +167,100 @@ public sealed class SubscriptionServiceTests
 
         Assert.Equal(5, subscriptions.Single(s => s.Id == activePack.Id).ValidityDuration);
         Assert.Equal(0, subscriptions.Single(s => s.Id == session.Id).ValidityDuration);
+=======
+    public async Task ExtendingActivePackUpdatesEndDateNotifiesClientAndLeavesQueueWaiting()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var active = await AddActiveAsync(db, client, plan, sessionsUsed: 3);
+        var queued = new Subscription
+        {
+            Client = client,
+            Plan = plan,
+            PricePaid = plan.Price,
+            Status = SubscriptionStatus.Upcoming,
+            PaymentMethod = PaymentMethod.Online,
+            PurchasedAt = DateTime.UtcNow
+        };
+        db.Subscriptions.Add(queued);
+        await db.SaveChangesAsync();
+
+        var newEndDate = Today.AddDays(40);
+        var result = await new SubscriptionService(db).ExtendAsync(
+            client.Id, active.Id, new ExtendSubscriptionRequest(newEndDate, "  maladie  "));
+
+        Assert.Equal(ExtendSubscriptionStatus.Extended, result.Status);
+        Assert.Equal(newEndDate, active.EndDate);
+        Assert.Equal(SubscriptionStatus.Upcoming, queued.Status);
+        Assert.Null(queued.StartDate);
+        Assert.Null(queued.EndDate);
+        var notification = Assert.Single(db.Notifications);
+        Assert.Equal(client.Id, notification.RecipientId);
+        Assert.Contains("Motif : maladie", notification.Message);
+        Assert.Contains(newEndDate.ToString("dd/MM/yyyy"), notification.Message);
+    }
+
+    [Fact]
+    public async Task ExtensionRejectsNonLaterDateAndEmptyReasonWithoutSaving()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var active = await AddActiveAsync(db, client, plan, sessionsUsed: 3);
+        var service = new SubscriptionService(db);
+
+        var invalidDate = await service.ExtendAsync(
+            client.Id,
+            active.Id,
+            new ExtendSubscriptionRequest(active.EndDate!.Value, "motif"));
+        var invalidReason = await service.ExtendAsync(
+            client.Id,
+            active.Id,
+            new ExtendSubscriptionRequest(Today.AddDays(40), "  "));
+        var oversizedReason = await service.ExtendAsync(
+            client.Id,
+            active.Id,
+            new ExtendSubscriptionRequest(Today.AddDays(40), new string('x', 401)));
+
+        Assert.Equal(ExtendSubscriptionStatus.InvalidEndDate, invalidDate.Status);
+        Assert.Equal(ExtendSubscriptionStatus.InvalidReason, invalidReason.Status);
+        Assert.Equal(ExtendSubscriptionStatus.InvalidReason, oversizedReason.Status);
+        Assert.Equal(Today.AddDays(28), active.EndDate);
+        Assert.Empty(db.Notifications);
+    }
+
+    [Fact]
+    public async Task ExtensionRejectsOneOffAndExhaustedSubscriptions()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var oneOffPlan = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+        var oneOff = new Subscription
+        {
+            Client = client,
+            Plan = oneOffPlan,
+            PricePaid = oneOffPlan.Price,
+            StartDate = Today,
+            EndDate = Today,
+            Status = SubscriptionStatus.Active,
+            PaymentMethod = PaymentMethod.Online
+        };
+        var packPlan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var exhausted = await AddActiveAsync(db, client, packPlan, sessionsUsed: 10);
+        db.Subscriptions.Add(oneOff);
+        await db.SaveChangesAsync();
+
+        var service = new SubscriptionService(db);
+        var oneOffResult = await service.ExtendAsync(
+            client.Id, oneOff.Id, new ExtendSubscriptionRequest(Today.AddDays(1), "motif"));
+        var exhaustedResult = await service.ExtendAsync(
+            client.Id, exhausted.Id, new ExtendSubscriptionRequest(Today.AddDays(40), "motif"));
+
+        Assert.Equal(ExtendSubscriptionStatus.NotExtendable, oneOffResult.Status);
+        Assert.Equal(ExtendSubscriptionStatus.NotExtendable, exhaustedResult.Status);
+        Assert.Empty(db.Notifications);
+>>>>>>> develop
     }
 
     private static AppDbContext CreateDatabase()

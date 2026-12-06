@@ -1,4 +1,5 @@
 using backend.Contracts.Clients;
+using backend.Contracts.Subscriptions;
 using backend.Models;
 using backend.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -28,6 +29,11 @@ public static class ClientEndpoints
         endpoints.MapGet("/api/clients/{id:int}/subscriptions", GetClientSubscriptions)
             .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("GetClientSubscriptions")
+            .WithTags("Clients");
+
+        endpoints.MapPut("/api/clients/{clientId:int}/subscriptions/{subscriptionId:int}/extend", ExtendClientSubscription)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("ExtendClientSubscription")
             .WithTags("Clients");
 
         endpoints.MapPut("/api/clients/{id:int}", UpdateClient)
@@ -66,6 +72,44 @@ public static class ClientEndpoints
     {
         context.Response.Headers.CacheControl = "no-store";
         return Results.Ok(await subscriptionService.GetCurrentAsync(id, cancellationToken));
+    }
+
+    private static async Task<IResult> ExtendClientSubscription(
+        int clientId,
+        int subscriptionId,
+        ExtendSubscriptionRequest request,
+        SubscriptionService subscriptionService,
+        CancellationToken cancellationToken)
+    {
+        var result = await subscriptionService.ExtendAsync(
+            clientId, subscriptionId, request, cancellationToken);
+
+        return result.Status switch
+        {
+            ExtendSubscriptionStatus.NotFound => Results.NotFound(),
+            ExtendSubscriptionStatus.NotExtendable => Results.Conflict(new
+            {
+                error = "Seul un abonnement actif à durée, avec des séances restantes, peut être prolongé."
+            }),
+            ExtendSubscriptionStatus.InvalidEndDate => Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["newEndDate"] = ["La nouvelle date doit être postérieure à la date de fin actuelle."]
+            }),
+            ExtendSubscriptionStatus.InvalidReason => Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["reason"] = ["Le motif est obligatoire et ne peut pas dépasser 400 caractères."]
+            }),
+            ExtendSubscriptionStatus.Extended => Results.Ok(new SubscriptionResponse(
+                result.Subscription!.Id,
+                result.Subscription.Plan.ActivityType,
+                result.Subscription.Plan.Name,
+                result.Subscription.Status,
+                result.Subscription.StartDate,
+                result.Subscription.EndDate,
+                result.Subscription.Plan.SessionCount,
+                result.Subscription.Plan.SessionCount - result.Subscription.SessionsUsed)),
+            _ => throw new InvalidOperationException($"Résultat de prolongation inattendu : {result.Status}.")
+        };
     }
 
     private static async Task<IResult> UpdateClient(

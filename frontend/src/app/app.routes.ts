@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
 import { clientGuard } from './core/client.guard';
+import { coachGuard } from './core/coach.guard';
 import { staffGuard } from './core/staff.guard';
+import { adminGuard } from './core/admin.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
@@ -16,9 +18,20 @@ export const routes: Routes = [
   },
   { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
   {
+    path: 'mon-planning',
+    canActivate: [coachGuard],
+    loadComponent: () => import('./pages/my-schedule/my-schedule').then((page) => page.MySchedule),
+  },
+  {
     path: 'profil',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
+  },
+  {
+    path: 'historique-reservations',
+    canActivate: [clientGuard],
+    loadComponent: () =>
+      import('./pages/reservation-history/reservation-history').then((page) => page.ReservationHistory),
   },
   {
     path: 'create-client-profile',
@@ -34,6 +47,11 @@ export const routes: Routes = [
     path: 'clients/:id',
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/profile/profile-page').then((page) => page.ProfilePage),
+  },
+  {
+    path: 'gestion/planning',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/planning-hub/planning-hub').then((page) => page.PlanningHub),
   },
   {
     path: 'clients/:id/paiement-cash',
