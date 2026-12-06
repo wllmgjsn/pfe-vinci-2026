@@ -98,6 +98,21 @@ public class SubscriptionService
     // Current subscriptions only: not expired, not past their end date, with sessions left.
     public async Task<List<SubscriptionResponse>> GetCurrentAsync(int clientId, CancellationToken cancellationToken = default)
     {
+        return await GetSubscriptionsAsync(clientId, includePendingPayment: false, cancellationToken);
+    }
+
+    public async Task<List<SubscriptionResponse>> GetOverviewAsync(
+        int clientId,
+        CancellationToken cancellationToken = default)
+    {
+        return await GetSubscriptionsAsync(clientId, includePendingPayment: true, cancellationToken);
+    }
+
+    private async Task<List<SubscriptionResponse>> GetSubscriptionsAsync(
+        int clientId,
+        bool includePendingPayment,
+        CancellationToken cancellationToken)
+    {
         var today = SessionGenerator.TodayInBrussels();
 
         // A waiting pack may have to start before being listed.
@@ -110,7 +125,7 @@ public class SubscriptionService
             .AsNoTracking()
             .Where(s => s.ClientId == clientId
                 && s.Status != SubscriptionStatus.Expired
-                && s.Status != SubscriptionStatus.PendingPayment
+                && (includePendingPayment || s.Status != SubscriptionStatus.PendingPayment)
                 && (s.EndDate == null || s.EndDate >= today)
                 && s.SessionsUsed < s.Plan.SessionCount)
             .OrderBy(s => s.StartDate == null)

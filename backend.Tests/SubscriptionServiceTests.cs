@@ -153,6 +153,28 @@ public sealed class SubscriptionServiceTests
     }
 
     [Fact]
+    public async Task OverviewIncludesPendingPaymentSubscriptionsButCurrentSubscriptionsDoNot()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var otherClient = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var pending = await AddPendingAsync(db, client, plan);
+        await AddPendingAsync(db, otherClient, plan);
+        var service = new SubscriptionService(db);
+
+        var current = await service.GetCurrentAsync(client.Id);
+        var overview = await service.GetOverviewAsync(client.Id);
+
+        Assert.Empty(current);
+        Assert.Collection(overview, subscription =>
+        {
+            Assert.Equal(pending.Id, subscription.Id);
+            Assert.Equal(SubscriptionStatus.PendingPayment, subscription.Status);
+        });
+    }
+
+    [Fact]
     public async Task ExtendingActivePackUpdatesEndDateNotifiesClientAndLeavesQueueWaiting()
     {
         await using var db = CreateDatabase();

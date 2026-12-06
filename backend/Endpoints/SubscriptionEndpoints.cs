@@ -28,6 +28,6 @@ public static class SubscriptionEndpoints
         }
 
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(await subscriptionService.GetCurrentAsync(clientId, cancellationToken));
+        return Results.Ok(await subscriptionService.GetOverviewAsync(clientId, cancellationToken));
     }
 }
