@@ -109,3 +109,73 @@
   background: var(--fluo);
   color: var(--petrole-fonce);
 }
+
+.liste {
+  display: none;
+}
+
+.liste h3::first-letter {
+  text-transform: uppercase;
+}
+
+.liste h3 {
+  margin-top: 1rem;
+}
+
+.jour-ferme {
+  background: #e8e8e8;
+  color: var(--gris);
+  font-weight: 600;
+}
+
+.carte-seance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: 1px solid var(--bord);
+  border-left: 6px solid var(--bord);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--texte);
+  font-weight: 400;
+  text-align: left;
+}
+
+.carte-seance.aquabike {
+  border-left-color: var(--petrole);
+}
+
+.carte-seance.aquagym {
+  border-left-color: var(--lime);
+}
+
+.carte-seance.aquapower {
+  border-left-color: var(--fluo);
+}
+
+.carte-seance.aquabike .badge {
+  background: var(--petrole);
+  color: #fff;
+}
+
+.carte-seance.aquagym .badge {
+  background: var(--lime);
+  color: var(--petrole-fonce);
+}
+
+.carte-seance.aquapower .badge {
+  background: var(--fluo);
+  color: var(--petrole-fonce);
+}
+
+@media (max-width: 700px) {
+  .defilement {
+    display: none;
+  }
+
+  .liste {
+    display: block;
+  }
+}

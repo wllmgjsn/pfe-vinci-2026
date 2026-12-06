@@ -45,3 +45,34 @@
     }
   </div>
 </div>
+
+<div class="liste">
+  @for (item of list(); track item.day.key) {
+    <h3>{{ item.day.date | date: 'EEEE d MMMM' }}</h3>
+    @if (item.day.closure; as c) {
+      <p class="carte jour-ferme">
+        @if (c.outOfPeriod) {
+          Hors période
+        } @else {
+          Fermé{{ c.reason ? ' · ' + c.reason : '' }}
+        }
+      </p>
+    }
+    @for (s of item.sessions; track s.session) {
+      <button
+        type="button"
+        class="carte carte-seance"
+        [class.aquabike]="s.session.activityType === 'Aquabike'"
+        [class.aquagym]="s.session.activityType === 'Aquagym'"
+        [class.aquapower]="s.session.activityType === 'Aquapower'"
+        (click)="sessionClick.emit(s.session)"
+      >
+        <span class="prix">{{ s.time }}</span>
+        <span class="badge">{{ s.session.activityType }}</span>
+        <span>{{ s.session.maxParticipants }} places</span>
+      </button>
+    }
+  } @empty {
+    <p>Aucune séance cette semaine.</p>
+  }
+</div>

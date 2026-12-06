@@ -6,6 +6,9 @@ import { Activity } from './schedule-api.service';
 /** Durée d'une séance en minutes (Session.DurationMinutes côté backend). */
 export const SESSION_DURATION_MINUTES = 45;
 
+/** Nombre maximal de semaines générées en une fois (PlanningEndpoints.MaxWeeks côté backend). */
+export const MAX_PLANNING_WEEKS = 12;
+
 /** Séance du planning, pas encore enregistrée. startsAt en ISO UTC, timeSlotId null si ajoutée à la main. */
 export interface PlannedSession {
   activityType: Activity;

@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
+  MAX_PLANNING_WEEKS,
   PlannedSession,
   PlanningApi,
   PlanningClosure,
@@ -30,6 +31,7 @@ interface DraftSession extends PlannedSession {
 interface Period {
   from: string;
   to: string;
+  weeks: number;
   closures: PlanningClosure[];
 }
 
@@ -83,6 +85,7 @@ export class Planning {
   private nextKey = 0;
 
   protected readonly activities: Activity[] = ['Aquabike', 'Aquagym', 'Aquapower'];
+  protected readonly maxWeeks = MAX_PLANNING_WEEKS;
 
   protected weekCount = 4;
   protected readonly period = signal<Period | null>(null);
@@ -116,8 +119,18 @@ export class Planning {
     if (!period) return [];
     return [
       ...period.closures,
-      { startDate: '0000-01-01', endDate: dateKey(addDays(parseDate(period.from), -1)), reason: null },
-      { startDate: dateKey(addDays(parseDate(period.to), 1)), endDate: '9999-12-31', reason: null },
+      {
+        startDate: '0000-01-01',
+        endDate: dateKey(addDays(parseDate(period.from), -1)),
+        reason: null,
+        outOfPeriod: true,
+      },
+      {
+        startDate: dateKey(addDays(parseDate(period.to), 1)),
+        endDate: '9999-12-31',
+        reason: null,
+        outOfPeriod: true,
+      },
     ];
   });
 
@@ -126,8 +139,9 @@ export class Planning {
     this.pending.set(true);
     this.error.set('');
     try {
-      const proposal = await firstValueFrom(this.planningApi.propose(this.weekCount));
-      this.period.set({ from: proposal.from, to: proposal.to, closures: proposal.closures });
+      const weeks = this.weekCount;
+      const proposal = await firstValueFrom(this.planningApi.propose(weeks));
+      this.period.set({ from: proposal.from, to: proposal.to, weeks, closures: proposal.closures });
       this.draft.set(proposal.sessions.map((s) => ({ ...s, key: this.nextKey++ })));
       this.weekIndex.set(0);
     } catch (error) {
@@ -137,7 +151,19 @@ export class Planning {
     }
   }
 
-  protected restart(): void {
+  /** Retour à l'étape 1, nombre de semaines conservé. Demande confirmation s'il y a un brouillon. */
+  protected async restart(): Promise<void> {
+    if (
+      this.draft().length > 0 &&
+      !(await this.ui.confirmer(
+        'Attention : les modifications du planning en cours seront perdues. Continuer ?',
+        true,
+      ))
+    ) {
+      return;
+    }
+    const period = this.period();
+    if (period) this.weekCount = period.weeks;
     this.period.set(null);
     this.draft.set([]);
     this.error.set('');

@@ -10,17 +10,30 @@ export interface WeekGridSession {
   maxParticipants: number;
 }
 
-/** Fermeture : dates "yyyy-MM-dd", bornes incluses. */
+/** Fermeture : dates "yyyy-MM-dd", bornes incluses. outOfPeriod : jours hors de la période affichée. */
 export interface WeekGridClosure {
   startDate: string;
   endDate: string;
   reason: string | null;
+  outOfPeriod?: boolean;
 }
 
 interface GridDay {
   date: Date;
   key: string;
   closure: WeekGridClosure | null;
+}
+
+interface WeekSession<T> {
+  session: T;
+  key: string;
+  minutes: number;
+  time: string;
+}
+
+interface ListDay<T> {
+  day: GridDay;
+  sessions: WeekSession<T>[];
 }
 
 interface PlacedSession<T> {
@@ -99,16 +112,32 @@ export class WeekGrid<T extends WeekGridSession> {
     }),
   );
 
+  /** Séances de la semaine affichée, triées par heure. */
+  protected readonly weekSessions = computed<WeekSession<T>[]>(() => {
+    const keys = new Set(this.days().map((d) => d.key));
+    return this.sessions()
+      .map((session) => {
+        const date = new Date(session.startsAt);
+        const minutes = minutesOfDay(date);
+        return { session, key: dateKey(date), minutes, time: clock(minutes) };
+      })
+      .filter((s) => keys.has(s.key))
+      .sort((a, b) => a.minutes - b.minutes);
+  });
+
+  /** Vue mobile : jours fermés ou hors période, et jours qui ont au moins une séance. */
+  protected readonly list = computed<ListDay<T>[]>(() =>
+    this.days()
+      .map((day) => ({ day, sessions: this.weekSessions().filter((s) => s.key === day.key) }))
+      .filter(({ day, sessions }) => day.closure || sessions.length > 0),
+  );
+
   protected readonly rows = computed<(VisibleRow<T> | BandRow)[]>(() => {
     const days = this.days();
-    const keys = new Set(days.map((d) => d.key));
-    const weekSessions = this.sessions()
-      .map((session) => ({ session, date: new Date(session.startsAt) }))
-      .filter(({ date }) => keys.has(dateKey(date)));
+    const weekSessions = this.weekSessions();
 
     const ranges = weekSessions
-      .map(({ date }) => minutesOfDay(date))
-      .sort((a, b) => a - b)
+      .map(({ minutes }) => minutes)
       .map((start) => ({
         start: Math.max(0, Math.floor((start - PADDING_MINUTES) / STEP_MINUTES) * STEP_MINUTES),
         end: Math.min(
@@ -155,14 +184,11 @@ export class WeekGrid<T extends WeekGridSession> {
         cells: days.map((day) => ({
           day,
           sessions: weekSessions
-            .filter(({ date }) => {
-              const minutes = minutesOfDay(date);
-              return dateKey(date) === day.key && minutes >= segment.start && minutes < segment.end;
-            })
-            .map(({ session, date }) => ({
+            .filter(({ key, minutes }) => key === day.key && minutes >= segment.start && minutes < segment.end)
+            .map(({ session, minutes, time }) => ({
               session,
-              top: (minutesOfDay(date) - segment.start) * MINUTE_PX,
-              text: `${clock(minutesOfDay(date))} · ${session.activityType} · ${session.maxParticipants} pl.`,
+              top: (minutes - segment.start) * MINUTE_PX,
+              text: `${time} · ${session.activityType} · ${session.maxParticipants} pl.`,
             })),
         })),
       });

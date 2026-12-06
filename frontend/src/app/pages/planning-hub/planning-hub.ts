@@ -11,7 +11,7 @@ type PlanningTab = 'semaine-type' | 'planning';
 @Component({
   imports: [Planning, TimeSlots],
   templateUrl: './planning-hub.html',
-  styles: [':host { display: block; width: 100%; }'],
+  styles: [':host { display: block; width: 100%; }', '.onglets { margin-bottom: 1rem; }'],
 })
 export class PlanningHub {
   protected readonly tabs: { id: PlanningTab; label: string }[] = [

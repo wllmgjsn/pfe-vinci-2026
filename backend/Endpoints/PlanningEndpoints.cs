@@ -7,7 +7,8 @@ namespace backend.Endpoints;
 
 public static class PlanningEndpoints
 {
-    private const int MaxWeeks = 52;
+    /// <summary>Nombre maximal de semaines générées en une fois.</summary>
+    public const int MaxWeeks = 12;
 
     public static IEndpointRouteBuilder MapPlanningEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -30,7 +31,7 @@ public static class PlanningEndpoints
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["weeks"] = [$"Le nombre de semaines doit être compris entre 1 et {MaxWeeks}."]
+                ["weeks"] = [$"Entre 1 et {MaxWeeks} semaines."]
             });
         }
 
