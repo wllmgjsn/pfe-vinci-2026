@@ -1,0 +1,52 @@
+<h1 id="page-title">Mon planning</h1>
+<section class="card coach-schedule" aria-labelledby="page-title" [attr.aria-busy]="loading()">
+  <div class="week-navigation">
+    <button type="button" class="secondaire" (click)="changeWeek(-1)">← Précédente</button>
+    <strong>
+      Semaine du {{ weekStart() | date: 'd MMMM' : 'Europe/Brussels' }}
+    </strong>
+    <button type="button" class="secondaire" (click)="changeWeek(1)">Suivante →</button>
+  </div>
+
+  @if (loading()) {
+    <p class="feedback" role="status">Chargement de votre planning…</p>
+  } @else if (error()) {
+    <p class="feedback error" role="alert">{{ error() }}</p>
+  } @else if (days().length === 0) {
+    <p class="empty-state" role="status">Aucune séance cette semaine.</p>
+  } @else {
+    <div class="schedule-days">
+      @for (day of days(); track day.dateKey) {
+        <section class="schedule-day" [attr.aria-label]="day.date | date: 'EEEE d MMMM' : 'Europe/Brussels'">
+          <h2>{{ day.date | date: 'EEEE d MMMM' : 'Europe/Brussels' }}</h2>
+          <ul class="session-list">
+            @for (session of day.sessions; track session.id) {
+              <li class="session-card" [class.cancelled]="session.status === 'Cancelled'">
+                <div class="session-details">
+                  <h3>{{ activityLabels[session.activityType] }}</h3>
+                  <p>
+                    <time [attr.datetime]="session.startsAt">
+                      {{ session.startsAt | date: 'HH:mm' : 'Europe/Brussels' }}
+                    </time>
+                    <span aria-hidden="true"> · </span>
+                    {{ session.registeredCount }} / {{ session.maxParticipants }} inscrits
+                  </p>
+                </div>
+                @if (session.status === 'Cancelled') {
+                  <span class="badge cancelled-badge">Annulée</span>
+                }
+                <div
+                  class="capacity-track"
+                  role="img"
+                  [attr.aria-label]="session.registeredCount + ' inscrits sur ' + session.maxParticipants + ' places'"
+                >
+                  <span class="capacity-fill" [style.width.%]="registeredRatio(session)"></span>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  }
+</section>
