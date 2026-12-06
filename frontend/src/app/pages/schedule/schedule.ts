@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import {
   Component,
   computed,
@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, finalize, firstValueFrom, of, Subject, switchMap, tap, timer } from 'rxjs';
@@ -81,7 +82,7 @@ function dateInSessionTimeZone(value: Date): number {
 
 /** UC03 : consulter l'horaire et les places restantes. */
 @Component({
-  imports: [DatePipe],
+  imports: [CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './schedule.html',
   styleUrls: ['./schedule.css', './schedule-add-client.css'],
 })

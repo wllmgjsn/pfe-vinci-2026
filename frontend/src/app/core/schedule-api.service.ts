@@ -18,6 +18,7 @@ export interface ScheduleSession {
   cancellationReason: string | null;
   isBooked: boolean;
   bookingBlockReason: BookingBlockReason | null;
+  singleSessionPrice: number | null;
 }
 
 /** Participant renvoyé par GET /api/sessions/{id}/participants. */
@@ -43,6 +44,12 @@ export interface AddClientToSessionRequest {
 
 export interface CancelSessionRequest {
   reason: string;
+}
+
+export interface SingleSessionSummary {
+  activityType: Activity;
+  startsAt: string;
+  price: number;
 }
 
 export interface BookingResponse {
@@ -96,5 +103,16 @@ export class ScheduleApi {
 
   book(sessionId: number): Observable<BookingResponse> {
     return this.http.post<BookingResponse>(`${this.baseUrl}/${sessionId}/reservations`, {});
+  }
+
+  previewSingleSession(sessionId: number): Observable<SingleSessionSummary> {
+    return this.http.get<SingleSessionSummary>(`${this.baseUrl}/${sessionId}/reservations/single`);
+  }
+
+  simulateSingleSessionPayment(sessionId: number): Observable<BookingResponse> {
+    return this.http.post<BookingResponse>(
+      `${this.baseUrl}/${sessionId}/reservations/single/simulate-payment`,
+      {},
+    );
   }
 }

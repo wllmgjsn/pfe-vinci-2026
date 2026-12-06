@@ -39,6 +39,31 @@ h2::first-letter {
   flex: 1 1 11rem;
 }
 
+.client-session-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.client-session-card .session-card-header {
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+
+.client-booking-actions {
+  align-items: center;
+}
+
+.client-booking-actions button {
+  flex: 0 1 auto;
+}
+
+.session-card-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .participant-button {
   display: flex;
   align-items: center;
