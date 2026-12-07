@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
+import { Activity } from './schedule-api.service';
 
 export type SubscriptionPlanDurationUnit = 'Week' | 'Month';
 
@@ -14,7 +15,7 @@ export interface SubscriptionPlan {
 }
 
 export interface ActivityPlan extends SubscriptionPlan {
-  activityType: string;
+  activityType: Activity;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -26,7 +27,13 @@ export class SubscriptionPlanApi {
     return this.http.get<ActivityPlan[]>('/api/subscription-plans/all');
   }
 
+  getAvailablePlans(): Observable<ActivityPlan[]> {
+    return this.http.get<ActivityPlan[]>('/api/subscription-plans');
+  }
+
   getAquabikePlans(): Observable<SubscriptionPlan[]> {
-    return this.http.get<SubscriptionPlan[]>('/api/subscription-plans');
+    return this.getAvailablePlans().pipe(
+      map((plans) => plans.filter((plan) => plan.activityType === 'Aquabike')),
+    );
   }
 }

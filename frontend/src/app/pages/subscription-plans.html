@@ -1,5 +1,5 @@
 <section aria-labelledby="plans-title">
-  <p class="eyebrow">Aquabike</p>
+  <p class="eyebrow">{{ activityType() }}</p>
   <h1 id="plans-title">Nos formules</h1>
   <p class="intro">Découvrez les formules disponibles et choisissez celle qui vous convient.</p>
 
@@ -11,7 +11,7 @@
       <button type="button" (click)="retry()">Réessayer</button>
     </div>
   } @else if (plans().length === 0) {
-    <p class="message" role="status">Aucune formule Aquabike n’est disponible pour le moment.</p>
+    <p class="message" role="status">Aucune formule n’est disponible pour cette activité pour le moment.</p>
   } @else {
     <div class="plans-grid">
       @for (plan of plans(); track plan.id) {
@@ -28,7 +28,7 @@
               <dd>{{ validityLabel(plan) }}</dd>
             </div>
           </dl>
-          @if (!isStaff()) {
+          @if (!isStaff() && activityType() === 'Aquabike') {
             <a class="choose" [routerLink]="choiceLink(plan)">Choisir</a>
           }
         </article>
