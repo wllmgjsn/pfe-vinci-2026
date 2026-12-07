@@ -269,10 +269,14 @@ describe('Parcours du compte', () => {
 
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const buttons = page.querySelectorAll<HTMLButtonElement>('.carte button');
-    expect(buttons).toHaveLength(2);
+    const choose = (index: number) => {
+      page.querySelectorAll<HTMLButtonElement>('.creneau')[index].click();
+      fixture.detectChanges();
+      return page.querySelector<HTMLElement>('.session-card')!;
+    };
+    expect(page.querySelectorAll('.creneau')).toHaveLength(2);
 
-    buttons[1].click();
+    choose(1).querySelector('button')!.click();
     http.expectOne({ method: 'POST', url: '/api/sessions/2/reservations' }).flush(
       { error: 'Cette séance est complète.' },
       { status: 409, statusText: 'Conflict' },
@@ -280,7 +284,7 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Cette séance est complète.');
 
-    buttons[0].click();
+    choose(0).querySelector('button')!.click();
     http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
       sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
     });
@@ -288,16 +292,20 @@ describe('Parcours du compte', () => {
     http.expectOne('/api/sessions').flush(updatedSchedule);
     await fixture.whenStable();
 
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
+
     const expectInactiveSessions = () => {
-      const [booked, unavailable] = page.querySelectorAll<HTMLElement>('.carte.reservation-inactive');
+      const unavailable = choose(1);
+      expect(unavailable.classList).toContain('reservation-inactive');
+      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
+      const booked = choose(0);
+      expect(booked.classList).toContain('reservation-inactive');
       expect(booked.textContent).toContain('15 / 16 places');
       expect(booked.textContent).toContain('Déjà réservée');
       expect(booked.querySelector('button')).toBeNull();
-      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
-      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
     };
     expectInactiveSessions();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
 
     await router.navigateByUrl('/inscription');
     await router.navigateByUrl('/horaire');

@@ -1,0 +1,144 @@
+/* Vue calendrier : mois à gauche, horaires du jour à droite (empilés sur petit écran). */
+.agenda {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .agenda {
+    grid-template-columns: 22rem minmax(0, 1fr);
+  }
+}
+
+.calendrier {
+  width: 100%;
+  max-width: 26rem;
+  margin: 0 auto;
+}
+
+.mois {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.mois strong {
+  flex: 1;
+  font: 600 1.35rem var(--titres);
+  color: var(--petrole);
+  text-transform: capitalize;
+}
+
+.fleche {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--petrole);
+  font-size: 1.35rem;
+}
+
+.jours {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.jour-semaine {
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.jour,
+.creneau {
+  padding: 0;
+  border: 1px solid var(--bord);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--texte);
+  font-weight: 400;
+}
+
+.jour {
+  aspect-ratio: 1;
+}
+
+.jour.complet,
+.creneau.complet,
+.repere.complet {
+  border-color: #6b7574;
+  background: #6b7574;
+  color: #fff;
+}
+
+.jour.vide,
+.repere.vide {
+  border-color: #eceeed;
+  background: #eceeed;
+}
+
+.jour.vide {
+  color: var(--gris);
+  text-decoration: line-through;
+}
+
+.jour.choisi,
+.creneau.choisi {
+  border-color: var(--petrole);
+  background: var(--fluo);
+  color: var(--petrole-fonce);
+  font-weight: 700;
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--gris);
+  font-size: 0.75rem;
+}
+
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.repere {
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.2rem;
+  background: #fff;
+}
+
+.journee h2 {
+  margin: 0;
+}
+
+.creneaux {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.creneau {
+  min-height: 2.75rem;
+}
+
+.creneau.annule {
+  color: var(--gris);
+  text-decoration: line-through;
+}
+
+.creneau.reserve::after {
+  content: ' ✓';
+}

@@ -15,22 +15,77 @@
 </div>
 <p class="discret">Séances de 45 minutes.</p>
 
-<div class="ligne entre">
-  <button type="button" class="secondaire" [disabled]="week() === 0" (click)="changeWeek(-1)">
-    ← Précédente
-  </button>
-  <strong>Semaine du {{ weekStart() | date: 'd MMMM' }}</strong>
-  <button type="button" class="secondaire" (click)="changeWeek(1)">Suivante →</button>
-</div>
-
 @if (loading()) {
   <p class="discret">Chargement…</p>
 } @else if (error()) {
   <p class="badge non">{{ error() }}</p>
 } @else {
-  @for (day of days(); track day.date.getTime()) {
-    <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
-    @for (s of day.sessions; track s.id) {
+  <div class="agenda">
+    <section class="carte calendrier" aria-label="Calendrier des séances">
+      <div class="mois">
+        <strong aria-live="polite">{{ month() | date: 'LLLL yyyy' }}</strong>
+        <button type="button" class="fleche" aria-label="Mois précédent" [disabled]="!canGoBack()" (click)="changeMonth(-1)">
+          &lt;
+        </button>
+        <button type="button" class="fleche suivant" aria-label="Mois suivant" [disabled]="!canGoForward()" (click)="changeMonth(1)">
+          &gt;
+        </button>
+      </div>
+
+      <div class="jours">
+        @for (label of weekdays; track $index) {
+          <span class="jour-semaine" aria-hidden="true">{{ label }}</span>
+        }
+        @for (day of calendar(); track $index) {
+          @if (day) {
+            <button
+              type="button"
+              class="jour"
+              [class.vide]="day.empty"
+              [class.complet]="day.full"
+              [class.choisi]="day.key === selectedDay()"
+              [disabled]="day.empty"
+              [attr.aria-pressed]="day.key === selectedDay()"
+              [attr.aria-label]="(day.date | date: 'EEEE d MMMM') + (day.empty ? ', aucune séance' : day.full ? ', complet' : '')"
+              (click)="pickDay(day)"
+            >
+              {{ day.date.getDate() }}
+            </button>
+          } @else {
+            <span></span>
+          }
+        }
+      </div>
+
+      <ul class="legende">
+        <li><span class="repere"></span>Disponible</li>
+        <li><span class="repere complet"></span>Complet</li>
+        <li><span class="repere vide"></span>Aucune séance</li>
+      </ul>
+    </section>
+
+    <div class="journee">
+      @if (selectedDay(); as selected) {
+        <h2>{{ selected | date: 'EEEE d MMMM yyyy' }}</h2>
+        <p class="discret">Sélectionne un horaire.</p>
+        <div class="creneaux">
+          @for (slot of daySessions(); track slot.id) {
+            <button
+              type="button"
+              class="creneau"
+              [class.complet]="slot.status !== 'Cancelled' && scheduleRemainingPlaces(slot) === 0"
+              [class.annule]="slot.status === 'Cancelled'"
+              [class.reserve]="isClient() && slot.isBooked"
+              [attr.title]="isClient() && slot.isBooked ? 'Déjà réservée' : null"
+              [class.choisi]="slot.id === shownSessions()[0]?.id"
+              [attr.aria-pressed]="slot.id === shownSessions()[0]?.id"
+              (click)="pickSession(slot)"
+            >
+              {{ slot.startsAt | date: 'HH:mm' }}
+            </button>
+          }
+        </div>
+        @for (s of shownSessions(); track s.id) {
       <div
         class="carte session-card"
         [class.client-session-card]="isClient()"
@@ -109,10 +164,12 @@
           </div>
         }
       </div>
-    }
-  } @empty {
-    <p>Aucune séance cette semaine.</p>
-  }
+        }
+      } @else {
+        <p>Aucune séance ce mois-ci.</p>
+      }
+    </div>
+  </div>
 }
 
 @if (selectedSession(); as session) {

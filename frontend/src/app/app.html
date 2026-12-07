@@ -41,6 +41,11 @@
   <router-outlet />
 </main>
 
+<footer>
+  <strong>Kineline <span>Aqualine</span></strong>
+  <small>© 2026 Kineline. Tous droits réservés.</small>
+</footer>
+
 @if (ui.message(); as m) {
   <div class="toast" [class.erreur]="m.erreur" role="status">{{ m.texte }}</div>
 }

@@ -26,10 +26,14 @@ import {
   SessionParticipant,
 } from '../../core/schedule-api.service';
 
-/** Une journée de l'horaire et ses séances, triées par heure. */
-interface ScheduleDay {
+/** Une case du calendrier mensuel. */
+interface CalendarDay {
+  key: number;
   date: Date;
-  sessions: ScheduleSession[];
+  /** Aucune séance (ou semaine passée) : non cliquable. */
+  empty: boolean;
+  /** Toutes les séances du jour sont complètes ou annulées. */
+  full: boolean;
 }
 
 const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -57,12 +61,17 @@ function addDays(date: Date, days: number): Date {
   return result;
 }
 
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
+/** Minuit (heure locale) : identifie un jour du calendrier. */
+function dayKey(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function isUnavailable(session: ScheduleSession): boolean {
+  return session.status === 'Cancelled' || session.remainingPlaces <= 0;
 }
 
 const SESSION_DATE_FORMATTER = new Intl.DateTimeFormat('fr-CA', {
@@ -84,7 +93,7 @@ function dateInSessionTimeZone(value: Date): number {
 @Component({
   imports: [CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './schedule.html',
-  styleUrls: ['./schedule.css', './schedule-add-client.css'],
+  styleUrls: ['./schedule.css', './schedule-calendar.css', './schedule-add-client.css'],
 })
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);
@@ -120,7 +129,6 @@ export class Schedule implements OnInit {
   protected readonly sessions = signal<ScheduleSession[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
-  protected readonly week = signal(0);
   protected readonly activities: Activity[] = ['Aquabike', 'Aquagym', 'Aquapower'];
   protected readonly activity = signal<Activity>('Aquabike');
   protected readonly canViewParticipants = computed(() =>
@@ -193,20 +201,83 @@ export class Schedule implements OnInit {
   protected readonly attendanceUpdating = signal(false);
   protected readonly attendanceError = signal('');
 
-  protected readonly weekStart = computed(() => addDays(startOfWeek(new Date()), this.week() * 7));
+  protected readonly weekdays = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  private readonly pickedMonth = signal<Date | null>(null);
+  private readonly pickedDay = signal<number | null>(null);
+  private readonly pickedSessionId = signal<number | null>(null);
 
-  protected readonly days = computed<ScheduleDay[]>(() =>
-    Array.from({ length: 7 }, (_, i) => addDays(this.weekStart(), i))
-      .map((date) => ({
-        date,
-        sessions: this.sessions()
-          .filter(
-            (s) => s.activityType === this.activity() && isSameDay(new Date(s.startsAt), date),
-          )
-          .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
-      }))
-      .filter((day) => day.sessions.length > 0),
+  /** Séances de l'activité par jour, à partir de la semaine en cours, triées par heure. */
+  private readonly sessionsByDay = computed(() => {
+    const from = startOfWeek(new Date()).getTime();
+    const byDay = new Map<number, ScheduleSession[]>();
+    const sorted = this.sessions()
+      .filter((s) => s.activityType === this.activity())
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    for (const session of sorted) {
+      const key = dayKey(new Date(session.startsAt));
+      if (key < from) continue;
+      byDay.set(key, [...(byDay.get(key) ?? []), session]);
+    }
+    return byDay;
+  });
+
+  private readonly sessionDays = computed(() => [...this.sessionsByDay().keys()].sort((a, b) => a - b));
+
+  /** Mois affiché : celui choisi, sinon celui de la prochaine séance. */
+  protected readonly month = computed(() => {
+    const today = dayKey(new Date());
+    const days = this.sessionDays();
+    const next = days.find((key) => key >= today) ?? days.at(-1) ?? today;
+    return this.pickedMonth() ?? startOfMonth(new Date(next));
+  });
+
+  protected readonly canGoBack = computed(
+    () => this.month() > startOfMonth(startOfWeek(new Date())),
   );
+  protected readonly canGoForward = computed(() => {
+    const last = this.sessionDays().at(-1);
+    return last !== undefined && this.month() < startOfMonth(new Date(last));
+  });
+
+  /** Jour choisi, sinon le premier jour à venir du mois affiché. */
+  protected readonly selectedDay = computed<number | null>(() => {
+    const month = this.month().getTime();
+    const inMonth = this.sessionDays().filter(
+      (key) => startOfMonth(new Date(key)).getTime() === month,
+    );
+    const picked = this.pickedDay();
+    if (picked !== null && inMonth.includes(picked)) return picked;
+    const today = dayKey(new Date());
+    return inMonth.find((key) => key >= today) ?? inMonth[0] ?? null;
+  });
+
+  /** Cases du mois, du lundi au dimanche ; null = case vide avant le 1er. */
+  protected readonly calendar = computed<(CalendarDay | null)[]>(() => {
+    const first = this.month();
+    const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const days = Array.from({ length }, (_, i) => {
+      const date = addDays(first, i);
+      const sessions = this.sessionsByDay().get(date.getTime()) ?? [];
+      return {
+        key: date.getTime(),
+        date,
+        empty: sessions.length === 0,
+        full: sessions.length > 0 && sessions.every(isUnavailable),
+      };
+    });
+    return [...Array<null>((first.getDay() + 6) % 7).fill(null), ...days];
+  });
+
+  protected readonly daySessions = computed(
+    () => this.sessionsByDay().get(this.selectedDay() ?? -1) ?? [],
+  );
+
+  /** Séance détaillée sous les horaires (une seule, par défaut la première du jour). */
+  protected readonly shownSessions = computed(() => {
+    const sessions = this.daySessions();
+    const picked = sessions.find((s) => s.id === this.pickedSessionId()) ?? sessions[0];
+    return picked ? [picked] : [];
+  });
 
   async ngOnInit(): Promise<void> {
     if (!this.accountApi.current()) {
@@ -270,8 +341,19 @@ export class Schedule implements OnInit {
     }
   }
 
-  protected changeWeek(delta: number): void {
-    this.week.update((w) => w + delta);
+  protected changeMonth(delta: number): void {
+    const month = this.month();
+    this.pickedMonth.set(new Date(month.getFullYear(), month.getMonth() + delta, 1));
+  }
+
+  protected pickDay(day: CalendarDay): void {
+    this.pickedMonth.set(startOfMonth(day.date));
+    this.pickedDay.set(day.key);
+    this.pickedSessionId.set(null);
+  }
+
+  protected pickSession(session: ScheduleSession): void {
+    this.pickedSessionId.set(session.id);
   }
 
   protected viewParticipants(session: ScheduleSession): void {

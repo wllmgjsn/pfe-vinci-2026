@@ -1,8 +1,7 @@
-<section class="card" aria-labelledby="login-title">
-  @if (session(); as account) {
-    <h1 id="login-title">Bienvenue, {{ account.firstName }}</h1>
-    <p class="feedback" role="status">Tu es connecté.</p>
-  } @else {
+@if (session(); as account) {
+  <app-welcome [firstName]="account.firstName" [role]="account.role" />
+} @else {
+  <section class="card" aria-labelledby="login-title">
     <h1 id="login-title">Se connecter</h1>
     <form #loginForm="ngForm" (ngSubmit)="login()">
       <label>
@@ -11,16 +10,22 @@
       </label>
       <label>
         Mot de passe
-        <input name="password" type="password" autocomplete="current-password" required [(ngModel)]="password" />
+        <input
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          [(ngModel)]="password"
+        />
       </label>
       <a class="reset-link" routerLink="/mot-de-passe-oublie">Mot de passe oublié ?</a>
       <button type="submit" [disabled]="loginForm.invalid || pending() || checkingSession()">
         {{ pending() ? 'Connexion en cours…' : 'Se connecter' }}
       </button>
     </form>
-  }
 
-  @if (error()) {
-    <p class="feedback error" role="status">{{ error() }}</p>
-  }
-</section>
+    @if (error()) {
+      <p class="feedback error" role="status">{{ error() }}</p>
+    }
+  </section>
+}

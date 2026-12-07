@@ -1,0 +1,12 @@
+<h1 id="login-title">Bienvenue, {{ firstName() }}</h1>
+
+<div class="scene">
+  <div class="logo">
+    <span aria-hidden="true"></span>
+  </div>
+</div>
+
+<div class="actions">
+  <a class="bouton principal" routerLink="/horaire">Voir l’horaire</a>
+  <a class="bouton contour" [routerLink]="shortcut().url">{{ shortcut().text }}</a>
+</div>
