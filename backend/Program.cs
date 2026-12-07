@@ -1,6 +1,7 @@
 using backend.Data;
 using backend.Endpoints;
 using backend.Models;
+using backend.Security;
 using backend.Services;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
@@ -43,7 +44,7 @@ builder.Services.AddScoped<ReservationHistoryService>();
 builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddScoped<SubscriptionPurchaseService>();
 builder.Services.AddScoped<TimeSlotService>();
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(AuthorizationConfiguration.Configure);
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

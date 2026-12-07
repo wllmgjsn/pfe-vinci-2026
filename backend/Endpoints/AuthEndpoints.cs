@@ -13,11 +13,12 @@ public static class AuthEndpoints
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/auth/register", RegisterAccount)
+            .AllowAnonymous()
             .WithName("RegisterAccount")
             .WithTags("Authentication");
 
         var sessions = endpoints.MapGroup("/api/auth").WithTags("Authentication");
-        sessions.MapPost("/login", Login);
+        sessions.MapPost("/login", Login).AllowAnonymous();
         sessions.MapGet("/session", GetSession).RequireAuthorization();
         sessions.MapPost("/logout", (Delegate)Logout).RequireAuthorization();
 

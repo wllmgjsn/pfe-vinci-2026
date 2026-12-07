@@ -10,7 +10,7 @@ public static class SessionEndpoints
 {
     public static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/sessions", GetSchedule);
+        endpoints.MapGet("/api/sessions", GetSchedule).AllowAnonymous();
         endpoints.MapGet("/api/sessions/mine", GetCoachSchedule)
             .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Coach.ToString() })
             .WithName("GetCoachSchedule")

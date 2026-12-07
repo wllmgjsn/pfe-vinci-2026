@@ -1,0 +1,257 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using backend.Data;
+using backend.Endpoints;
+using backend.Models;
+using backend.Security;
+using backend.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace backend.Tests;
+
+public sealed class AuthorizationTests
+{
+    [Fact]
+    public async Task AnonymousUsersCanAccessOnlyThePublicRoutes()
+    {
+        using var server = CreateServer();
+        using var client = server.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/subscription-plans")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/_test/fallback")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/account/profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/clients?query=Sam")).StatusCode);
+
+        using var registration = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            firstName = "Sam",
+            lastName = "Client",
+            email = "sam@example.com",
+            birthDate = "1990-01-01",
+            address = "Rue Exemple 1",
+            password = "password123"
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = "absent@example.com",
+            password = "password123"
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task RoleProtectedEndpointsReturnExpectedUnauthorizedAndForbiddenResponses()
+    {
+        using var server = CreateServer();
+        using var client = server.CreateClient();
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await SendAsRole(client, "/api/sessions/mine", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/sessions/mine", Role.Coach)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/sessions/mine", Role.Client)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/clients?query=Sam", Role.Student)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/clients?query=Sam", Role.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/clients?query=Sam", Role.Coach)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/clients?query=Sam", Role.Client)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/timeslots?activity=Aquabike", Role.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/timeslots?activity=Aquabike", Role.Student)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/subscriptions/me", Role.Client)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/subscriptions/me", Role.Admin)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ClientProfileReadsAndUpdatesUseOnlyTheAuthenticatedClientsId()
+    {
+        using var server = CreateServer();
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.AddRange(
+                new User
+                {
+                    Role = Role.Client,
+                    FirstName = "Alice",
+                    LastName = "Connectee",
+                    Email = "alice@example.com",
+                    PasswordHash = "hash-1"
+                },
+                new User
+                {
+                    Role = Role.Client,
+                    FirstName = "Secret",
+                    LastName = "Autre",
+                    Email = "secret@example.com",
+                    PasswordHash = "hash-2",
+                    PhoneNumber = "0470123456"
+                });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = server.CreateClient();
+        using var profile = await SendAsRole(client, "/api/account/profile", Role.Client, userId: 1);
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        var profileJson = await profile.Content.ReadAsStringAsync();
+        Assert.Contains("Alice", profileJson);
+        Assert.DoesNotContain("Secret", profileJson);
+
+        using var otherClientProfile = await SendAsRole(client, "/api/clients/2", Role.Client, userId: 1);
+        Assert.Equal(HttpStatusCode.Forbidden, otherClientProfile.StatusCode);
+
+        using var update = new HttpRequestMessage(HttpMethod.Put, "/api/account/profile")
+        {
+            Content = JsonContent.Create(new
+            {
+                firstName = "Alice Updated",
+                lastName = "Connectee",
+                phoneNumber = (string?)null,
+                birthDate = (DateOnly?)null,
+                address = (string?)null
+            })
+        };
+        update.Headers.Add("X-Test-Role", Role.Client.ToString());
+        update.Headers.Add("X-Test-User-Id", "1");
+        using var updateResponse = await client.SendAsync(update);
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+
+        using var verifyScope = server.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal("Alice Updated", (await verifyDb.Users.SingleAsync(user => user.Id == 1)).FirstName);
+        Assert.Equal("Secret", (await verifyDb.Users.SingleAsync(user => user.Id == 2)).FirstName);
+        Assert.Equal("0470123456", (await verifyDb.Users.SingleAsync(user => user.Id == 2)).PhoneNumber);
+    }
+
+    private static async Task<HttpResponseMessage> SendAsRole(
+        HttpClient client,
+        string path,
+        Role? role,
+        int userId = 1)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (role is not null)
+        {
+            request.Headers.Add("X-Test-Role", role.Value.ToString());
+            request.Headers.Add("X-Test-User-Id", userId.ToString());
+        }
+
+        return await client.SendAsync(request);
+    }
+
+    private static TestApplication CreateServer()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var host = new HostBuilder()
+            .ConfigureWebHost(webHost => webHost
+                .UseTestServer()
+                .ConfigureServices(services =>
+            {
+                services.AddRouting();
+                services.AddDbContext<AppDbContext>(options =>
+                    options.UseInMemoryDatabase(databaseName));
+                services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+                services.AddScoped<IAccountService, AccountService>();
+                services.AddScoped<SessionGenerator>();
+                services.AddScoped<SessionService>();
+                services.AddScoped<BookingService>();
+                services.AddScoped<ReservationHistoryService>();
+                services.AddScoped<SubscriptionService>();
+                services.AddScoped<SubscriptionPurchaseService>();
+                services.AddScoped<TimeSlotService>();
+                services.AddAuthentication(TestAuthenticationHandler.SchemeName)
+                    .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
+                        TestAuthenticationHandler.SchemeName, _ => { });
+                services.AddAuthorization(AuthorizationConfiguration.Configure);
+            })
+            .Configure(app =>
+            {
+                app.UseRouting();
+                app.UseAuthentication();
+                app.UseAuthorization();
+                app.UseEndpoints(endpoints =>
+                {
+                    endpoints.MapAuthEndpoints();
+                    endpoints.MapSubscriptionPlanEndpoints();
+                    endpoints.MapSessionEndpoints();
+                    endpoints.MapReservationHistoryEndpoints();
+                    endpoints.MapClientEndpoints();
+                    endpoints.MapAccountEndpoints();
+                    endpoints.MapSubscriptionEndpoints();
+                    endpoints.MapSubscriptionPurchaseEndpoints();
+                    endpoints.MapTimeSlotEndpoints();
+                    endpoints.MapPlanningEndpoints();
+                    endpoints.MapGet("/_test/fallback", () => Results.Ok());
+                });
+            }))
+            .Start();
+
+        return new TestApplication(host);
+    }
+
+    private sealed class TestAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        public const string SchemeName = "Test";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (!Request.Headers.TryGetValue("X-Test-Role", out var role))
+            {
+                return Task.FromResult(AuthenticateResult.NoResult());
+            }
+
+            var userId = Request.Headers["X-Test-User-Id"].FirstOrDefault() ?? "1";
+            var identity = new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, userId),
+                    new Claim(ClaimTypes.Role, role.ToString())
+                ],
+                SchemeName);
+            var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
+            return Task.FromResult(AuthenticateResult.Success(ticket));
+        }
+
+    }
+
+    private sealed class TestApplication(IHost host) : IDisposable
+    {
+        private readonly TestServer _server = host.GetTestServer();
+
+        public IServiceProvider Services => host.Services;
+
+        public HttpClient CreateClient() => _server.CreateClient();
+
+        public void Dispose() => host.Dispose();
+    }
+}

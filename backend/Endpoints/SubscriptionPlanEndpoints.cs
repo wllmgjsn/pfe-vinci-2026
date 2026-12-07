@@ -17,6 +17,7 @@ public static class SubscriptionPlanEndpoints
     public static IEndpointRouteBuilder MapSubscriptionPlanEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/subscription-plans", GetAquabikePlans)
+            .AllowAnonymous()
             .WithName("GetAquabikeSubscriptionPlans")
             .WithTags("Subscription plans");
 
