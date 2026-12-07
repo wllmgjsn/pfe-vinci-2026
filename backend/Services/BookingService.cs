@@ -17,6 +17,8 @@ public enum BookingFailure
     NoActiveSubscription,
     OutsideValidity,
     NoCredits,
+    ConfirmationRequired,
+    SubscriptionUnavailable,
     SingleSessionUnavailable,
     ConcurrentChange
 }
@@ -27,13 +29,78 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
 {
     private const int MaxAttempts = 3;
 
-    public Task<BookingResult> BookAsync(int clientId, int sessionId, CancellationToken cancellationToken) =>
-        ReserveAsync(clientId, sessionId, isSingleSession: false, cancellationToken);
+    // subscriptionId: the one the client confirmed, when booking sets or moves its period.
+    public Task<BookingResult> BookAsync(
+        int clientId, int sessionId, int? subscriptionId, CancellationToken cancellationToken) =>
+        ReserveAsync(clientId, sessionId, isSingleSession: false, subscriptionId, cancellationToken);
 
     // Matches the pack checkout: online payment is simulated and accepted by the server.
     public Task<BookingResult> BookSingleSessionAsync(
         int clientId, int sessionId, CancellationToken cancellationToken) =>
-        ReserveAsync(clientId, sessionId, isSingleSession: true, cancellationToken);
+        ReserveAsync(clientId, sessionId, isSingleSession: true, subscriptionId: null, cancellationToken);
+
+    // The subscriptions that can take this session, and why the others cannot.
+    public async Task<(BookingOptionsResponse? Options, BookingFailure? Failure)> GetOptionsAsync(
+        int clientId, int sessionId, CancellationToken cancellationToken)
+    {
+        var session = await db.Sessions.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+        if (session is null)
+        {
+            return (null, BookingFailure.SessionNotFound);
+        }
+
+        var (_, _, failure) = await CheckAvailabilityAsync(session, clientId, cancellationToken);
+        if (failure is not null)
+        {
+            return (null, failure);
+        }
+
+        var today = SessionGenerator.TodayInBrussels();
+        var date = SessionGenerator.DateInBrussels(session.StartsAt);
+        var candidates = await SubscriptionPeriod.LoadCandidatesAsync(db, clientId, today, cancellationToken);
+        var closures = await ClosureCalendar.LoadAsync(db, cancellationToken);
+        var choice = SubscriptionPeriod.Choose(candidates, session.ActivityType, date, today, closures);
+        IEnumerable<SubscriptionFit> fits = choice.Covering is { } covering ? [covering] : choice.Moves;
+
+        var options = fits.Select(fit => new BookingOption(
+                fit.Candidate.Subscription.Id,
+                fit.Candidate.Subscription.Plan.Name,
+                fit.Candidate.Subscription.Plan.SessionCount - fit.Candidate.Subscription.SessionsUsed,
+                fit.StartDate,
+                fit.EndDate,
+                fit.Candidate.Subscription.StartDate))
+            .ToList();
+        var unavailable = candidates
+            .Where(c => c.Subscription.Plan.ActivityType == session.ActivityType
+                && SubscriptionPeriod.Fit(c, date, today, closures) is null)
+            .OrderBy(c => c.Subscription.PurchasedAt)
+            .Select(c => new UnavailableSubscription(
+                c.Subscription.Id, c.Subscription.Plan.Name, Explain(c, today, closures)))
+            .ToList();
+
+        return (new BookingOptionsResponse(options, unavailable), null);
+    }
+
+    private static string Explain(BookingCandidate candidate, DateOnly today, ClosureCalendar closures)
+    {
+        var subscription = candidate.Subscription;
+        if (subscription.SessionsUsed >= subscription.Plan.SessionCount)
+        {
+            return "Toutes ses séances sont déjà utilisées ou réservées.";
+        }
+
+        if (subscription.Plan.ValidityDuration > 0 && !(subscription.StartDate <= today)
+            && candidate.ReservedDates.Count > 0)
+        {
+            var (from, until) = SubscriptionPeriod.BookableRange(
+                subscription.Plan, candidate.ReservedDates, today, closures);
+            return "Trop éloignée de vos réservations avec cet abonnement : " +
+                $"il accepte les séances du {from:dd/MM/yyyy} au {until:dd/MM/yyyy}.";
+        }
+
+        return $"Valable du {subscription.StartDate:dd/MM/yyyy} au {subscription.EndDate:dd/MM/yyyy}.";
+    }
 
     public async Task<(SingleSessionSummary? Summary, BookingFailure? Failure)> PreviewSingleSessionAsync(
         int clientId, int sessionId, CancellationToken cancellationToken)
@@ -58,13 +125,14 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
     }
 
     private async Task<BookingResult> ReserveAsync(
-        int clientId, int sessionId, bool isSingleSession, CancellationToken cancellationToken)
+        int clientId, int sessionId, bool isSingleSession, int? subscriptionId,
+        CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await BookOnceAsync(clientId, sessionId, isSingleSession, cancellationToken);
+                return await BookOnceAsync(clientId, sessionId, isSingleSession, subscriptionId, cancellationToken);
             }
             catch (Exception error) when (FindPostgresError(error) is
             {
@@ -87,7 +155,8 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
     }
 
     private async Task<BookingResult> BookOnceAsync(
-        int clientId, int sessionId, bool isSingleSession, CancellationToken cancellationToken)
+        int clientId, int sessionId, bool isSingleSession, int? subscriptionId,
+        CancellationToken cancellationToken)
     {
         // Match the staff endpoints: lock the session first, then the subscription to debit.
         await using var transaction = await db.Database.BeginTransactionAsync(
@@ -110,16 +179,21 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
         var today = SessionGenerator.DateInBrussels(now);
         var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
 
-        if (!isSingleSession)
+        Subscription? subscription;
+        SubscriptionFit? fit = null;
+        BookingFailure? failure;
+        if (isSingleSession)
         {
-            // A waiting pack may have to start before being used.
-            await SubscriptionQueue.PromoteNextAsync(db, clientId, session.ActivityType, today, cancellationToken);
+            (subscription, failure) = await CreateSingleSessionAsync(
+                clientId, session.ActivityType, sessionDate, cancellationToken);
+        }
+        else
+        {
+            (subscription, fit, failure) = await sessionService.LockSubscriptionForBookingAsync(
+                clientId, session.ActivityType, sessionDate, today,
+                subscriptionId, allowDateChange: false, cancellationToken);
         }
 
-        var (subscription, failure) = isSingleSession
-            ? await CreateSingleSessionAsync(clientId, session.ActivityType, sessionDate, cancellationToken)
-            : await LockSubscriptionForBookingAsync(
-                clientId, session.ActivityType, today, sessionDate, cancellationToken);
         if (subscription is null)
         {
             return new(Failure: failure);
@@ -146,13 +220,18 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
         reservation.Subscription = subscription;
         reservation.Status = ReservationStatus.Confirmed;
         reservation.ReservedAt = now;
+        if (fit is not null)
+        {
+            SubscriptionPeriod.Apply(subscription, fit, today);
+        }
+
         subscription.SessionsUsed++;
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new(Booking: new BookingResponse(sessionId, session.MaxParticipants - occupied - 1,
-            subscription.Plan.SessionCount - subscription.SessionsUsed));
+            subscription.Plan.SessionCount - subscription.SessionsUsed, subscription.Plan.Name));
     }
 
     private async Task<(Reservation? Reservation, int Occupied, BookingFailure? Failure)> CheckAvailabilityAsync(
@@ -210,60 +289,6 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
         db.SubscriptionPlans
             .Where(p => p.IsActive && p.SessionCount == 1 && p.ValidityDuration == 0)
             .OrderByDescending(p => p.Id);
-
-    private async Task<(Subscription? Subscription, BookingFailure? Failure)> LockSubscriptionForBookingAsync(
-        int clientId, ActivityType activity, DateOnly today, DateOnly sessionDate,
-        CancellationToken cancellationToken)
-    {
-        var candidates = await ActiveSubscriptions(db, clientId, today)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        while (true)
-        {
-            var (candidate, failure) = FindSubscription(candidates, activity, sessionDate);
-            if (candidate is null)
-            {
-                return (null, failure);
-            }
-
-            var locked = await sessionService.LockSubscriptionAsync(candidate.Id, cancellationToken);
-            await db.Entry(locked).Reference(s => s.Plan).LoadAsync(cancellationToken);
-            if (locked.Status != SubscriptionStatus.Active || locked.StartDate is null
-                || locked.EndDate is null || locked.StartDate > today || locked.EndDate < today)
-            {
-                candidates.Remove(candidate);
-                continue;
-            }
-
-            candidates[candidates.IndexOf(candidate)] = locked;
-            if (FindSubscription([locked], activity, sessionDate).Subscription is not null)
-            {
-                return (locked, null);
-            }
-        }
-    }
-
-    internal static IQueryable<Subscription> ActiveSubscriptions(
-        AppDbContext db, int clientId, DateOnly day) =>
-        db.Subscriptions.Include(s => s.Plan)
-            .Where(s => s.ClientId == clientId && s.Status == SubscriptionStatus.Active
-                && s.StartDate <= day && s.EndDate >= day)
-            .OrderBy(s => s.EndDate)
-            .ThenBy(s => s.Id);
-
-    internal static (Subscription? Subscription, BookingFailure? Failure) FindSubscription(
-        IEnumerable<Subscription> subscriptions, ActivityType activity, DateOnly date)
-    {
-        var matching = subscriptions.Where(s => s.Plan.ActivityType == activity).ToList();
-        if (matching.Count == 0) return (null, BookingFailure.NoActiveSubscription);
-
-        var valid = matching.Where(s => s.StartDate <= date && s.EndDate >= date).ToList();
-        if (valid.Count == 0) return (null, BookingFailure.OutsideValidity);
-
-        var subscription = valid.FirstOrDefault(s => s.SessionsUsed < s.Plan.SessionCount);
-        return (subscription, subscription is null ? BookingFailure.NoCredits : null);
-    }
 
     private static PostgresException? FindPostgresError(Exception? error)
     {

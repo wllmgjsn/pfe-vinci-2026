@@ -42,24 +42,38 @@
           séance(s) restante(s) sur {{ subscription.sessionCount }}
         </p>
 
-        <dl>
-          @if (subscription.status === 'Upcoming' && subscription.startDate) {
+        @if (!subscription.startDate) {
+          <p class="period-note">
+            La validité commencera à la date de la première séance réservée.
+          </p>
+        } @else {
+          <dl>
+            @if (subscription.status === 'Inactive') {
+              <div>
+                <dt>Début prévu</dt>
+                <dd>{{ subscription.startDate | date: 'EEE d MMM y' }}</dd>
+              </div>
+            }
             <div>
-              <dt>À partir du</dt>
-              <dd>{{ subscription.startDate | date: 'EEE d MMM y' }}</dd>
+              <dt>Valable jusqu’au</dt>
+              <dd>{{ subscription.endDate | date: 'EEE d MMM y' }}</dd>
             </div>
+            @if (subscription.bookableFrom && subscription.bookableUntil) {
+              <div>
+                <dt>Réservable</dt>
+                <dd>
+                  du {{ subscription.bookableFrom | date: 'd MMM' }}
+                  au {{ subscription.bookableUntil | date: 'd MMM y' }}
+                </dd>
+              </div>
+            }
+          </dl>
+          @if (subscription.closureDays) {
+            <p class="closure-note">
+              Dont {{ subscription.closureDays }} jour(s) ajouté(s) pour fermeture du centre.
+            </p>
           }
-          <div>
-            <dt>Valable jusqu’au</dt>
-            <dd>
-              @if (subscription.endDate) {
-                {{ subscription.endDate | date: 'EEE d MMM y' }}
-              } @else {
-                Date connue à l’activation
-              }
-            </dd>
-          </div>
-        </dl>
+        }
         @if (canExtend(subscription)) {
           <button
             type="button"

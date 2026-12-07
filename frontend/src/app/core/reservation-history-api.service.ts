@@ -10,6 +10,7 @@ export interface ReservationHistoryEntry {
   startsAt: string;
   activityType: Activity;
   status: ReservationHistoryStatus;
+  planName: string;
 }
 
 @Injectable({ providedIn: 'root' })

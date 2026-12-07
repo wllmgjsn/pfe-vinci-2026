@@ -1,10 +1,10 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ScheduleApi, ScheduleSession } from '../../core/schedule-api.service';
-import { Subscription, SubscriptionApi } from '../../core/subscription-api.service';
+import { SubscriptionApi } from '../../core/subscription-api.service';
 import { ActivityPlan, SubscriptionPlanApi } from '../../core/subscription-plan-api.service';
 import { OrderLine, orderLines } from './order-dates';
 
@@ -23,7 +23,7 @@ const SALE_ERRORS: Record<string, string> = {
 
 /** Paiement au comptoir (cash ou carte) : les formules disponibles, toutes activités confondues. */
 @Component({
-  imports: [CurrencyPipe, DatePipe, RouterLink],
+  imports: [CurrencyPipe, RouterLink],
   templateUrl: './cash-payment.html',
   styleUrl: './cash-payment.css',
 })
@@ -37,8 +37,6 @@ export class CashPayment implements OnInit {
   protected readonly plans = signal<ActivityPlan[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
-  /** Abonnements que le client a déjà. */
-  private readonly current = signal<Subscription[]>([]);
   private readonly sessions = signal<ScheduleSession[]>([]);
   /** Dans l'ordre d'ajout, qui est aussi celui des abonnements ; une formule peut y revenir. */
   protected readonly selected = signal<ActivityPlan[]>([]);
@@ -47,7 +45,7 @@ export class CashPayment implements OnInit {
   /** Séance à réserver pour les séances uniques, par position dans `selected`. */
   private readonly oneOffSessionIds = signal<(number | undefined)[]>([]);
   protected readonly lines = computed(() =>
-    orderLines(this.selected(), this.current(), this.plans(), this.today, this.oneOffDates()),
+    orderLines(this.selected(), this.today, this.oneOffDates()),
   );
   /** Chaque séance unique doit avoir une séance qui a encore une place. */
   protected readonly sessionsChosen = computed(() =>
@@ -80,13 +78,11 @@ export class CashPayment implements OnInit {
   ngOnInit(): void {
     forkJoin({
       plans: this.planApi.getAllPlans(),
-      current: this.subscriptionApi.getForClient(this.clientId),
       sessions: this.scheduleApi.getSchedule(),
     }).subscribe({
-      next: ({ plans, current, sessions }) => {
+      next: ({ plans, sessions }) => {
         this.sessions.set(sessions);
         this.plans.set(plans);
-        this.current.set(current);
         this.loading.set(false);
       },
       error: () => {
@@ -150,7 +146,7 @@ export class CashPayment implements OnInit {
         session.activityType === line.plan.activityType &&
         session.status === 'Scheduled' &&
         Date.parse(session.startsAt) > now &&
-        brusselsDay.format(new Date(session.startsAt)) === line.startDate,
+        brusselsDay.format(new Date(session.startsAt)) === line.date,
     );
   }
 
@@ -201,12 +197,6 @@ export class CashPayment implements OnInit {
           this.byCard.set(false);
           this.saving.set(false);
           this.saved.set(true);
-          // Les dates de la commande suivante tiennent compte de ces abonnements.
-          this.subscriptionApi.getForClient(this.clientId).subscribe({
-            next: (current) => this.current.set(current),
-            error: () =>
-              this.error.set('Paiement enregistré. Recharge la page avant une autre vente.'),
-          });
           this.refreshSessions();
         },
         error: (error: HttpErrorResponse) => {

@@ -28,6 +28,7 @@
                     {{ reservation.startsAt | date: 'HH:mm' : 'Europe/Brussels' }}
                   </time>
                 </p>
+                <p>{{ reservation.planName }}</p>
               </div>
               <span class="badge presence-inconnue">Réservée</span>
             </li>
@@ -55,6 +56,7 @@
                     {{ reservation.startsAt | date: 'HH:mm' : 'Europe/Brussels' }}
                   </time>
                 </p>
+                <p>{{ reservation.planName }}</p>
               </div>
               <span class="badge" [class]="statusClass(reservation.status)">
                 {{ statusLabel(reservation.status) }}

@@ -95,7 +95,7 @@ describe('Horaire - participants', () => {
         lastName: 'Diallo',
         status: 'Confirmed',
         subscriptionPlanName: '10 séances',
-        subscriptionStatus: 'Upcoming',
+        subscriptionStatus: 'Inactive',
       },
       {
         clientId: 8,
@@ -124,7 +124,7 @@ describe('Horaire - participants', () => {
     expect(dialog.textContent).toContain('Statut de l’abonnement');
     expect(dialog.textContent).toContain('Actif');
     expect(dialog.textContent).toContain('En attente de paiement');
-    expect(dialog.textContent).toContain('À venir');
+    expect(dialog.textContent).toContain('Non actif');
     expect(dialog.textContent).toContain('Expiré');
 
     dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
