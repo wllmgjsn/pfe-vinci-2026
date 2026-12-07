@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using backend.Contracts.Auth;
 using backend.Services;
+using backend.Security;
 
 namespace backend.Endpoints;
 
@@ -37,7 +38,8 @@ public static class AuthEndpoints
 
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture)),
-                            new Claim(ClaimTypes.Role, user.Role.ToString())],
+                            new Claim(ClaimTypes.Role, user.Role.ToString()),
+                            new Claim(PasswordHashVersion.ClaimType, PasswordHashVersion.Create(user.PasswordHash!))],
 
             CookieAuthenticationDefaults.AuthenticationScheme);
         await context.SignInAsync(new ClaimsPrincipal(identity));

@@ -364,6 +364,19 @@ th {
   color: #a53d32;
 }
 
+.reset-link {
+  justify-self: end;
+  color: #137f86;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.reset-link:hover {
+  color: #0e6970;
+}
+
 @media (max-width: 480px) {
   .name-fields {
     grid-template-columns: 1fr;
