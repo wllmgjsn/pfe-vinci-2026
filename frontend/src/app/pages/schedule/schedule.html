@@ -33,7 +33,8 @@
     @for (s of day.sessions; track s.id) {
       <div
         class="carte session-card"
-        [class.reservation-inactive]="isClient() && (s.isBooked || !!s.bookingBlockReason)"
+        [class.client-session-card]="isClient()"
+        [class.reservation-inactive]="isClient() && (s.isBooked || (!!s.bookingBlockReason && s.singleSessionPrice == null))"
       >
         <div class="session-card-header">
           <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
@@ -48,10 +49,10 @@
           }
         </div>
         @if (s.status === 'Cancelled' && s.cancellationReason) {
-          <p class="discret cancellation-reason">{{ s.cancellationReason }}</p>
+          <p class="discret cancellation-reason session-card-note">{{ s.cancellationReason }}</p>
         }
         @if (isClient() && s.status === 'Scheduled' && (s.isBooked || scheduleRemainingPlaces(s) > 0)) {
-          <div class="session-card-actions">
+          <div class="session-card-actions client-booking-actions">
             @if (s.isBooked) {
               <span class="reservation-label">Déjà réservée</span>
             } @else {
@@ -60,15 +61,20 @@
                       (click)="book(s.id)">
                 {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
               </button>
-              @if (s.bookingBlockReason; as reason) {
-                <span class="discret">{{ bookingBlockLabels[reason] }}</span>
+              @if (s.singleSessionPrice != null) {
+                <a class="bouton secondaire" [routerLink]="['/horaire', s.id, 'seance-unique']">
+                  Séance unique {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}
+                </a>
               }
             }
           </div>
+          @if (!s.isBooked && s.bookingBlockReason; as reason) {
+            <p class="discret session-card-note">{{ bookingBlockLabels[reason] }}</p>
+          }
         }
         @if (bookingFeedback(); as feedback) {
           @if (feedback.sessionId === s.id) {
-            <p class="badge" [class.non]="feedback.error" [class.ok]="!feedback.error" role="status">
+            <p class="badge session-card-note" [class.non]="feedback.error" [class.ok]="!feedback.error" role="status">
               {{ feedback.text }}
             </p>
           }

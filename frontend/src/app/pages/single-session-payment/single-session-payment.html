@@ -1,0 +1,39 @@
+<section aria-labelledby="purchase-title">
+  @if (summary(); as session) {
+    <p class="eyebrow">{{ session.activityType }}</p>
+  }
+  <h1 id="purchase-title">Paiement</h1>
+
+  @if (loading()) {
+    <p class="message" role="status">Chargement…</p>
+  } @else {
+    @if (error()) {
+      <p class="message error" role="alert">{{ error() }}</p>
+    }
+
+    @if (summary(); as session) {
+      <article class="purchase-card">
+        <h2>Séance unique</h2>
+        <p class="price">{{ session.price | currency: 'EUR' }}</p>
+        <p class="detail">{{ session.startsAt | date: "EEEE d MMMM y 'à' HH:mm" }}</p>
+
+        @if (booked()) {
+          <p class="validity" role="status">Séance unique réservée.</p>
+        } @else {
+          <p class="notice">Paiement simulé : aucun montant ne sera réellement débité.</p>
+        }
+
+        <div class="actions">
+          <a class="secondary" routerLink="/horaire">Retour à l’horaire</a>
+          @if (!booked()) {
+            <button type="button" [disabled]="pending()" (click)="pay()">
+              {{ pending() ? 'Paiement en cours…' : 'Payer en ligne' }}
+            </button>
+          }
+        </div>
+      </article>
+    } @else {
+      <a routerLink="/horaire">Retour à l’horaire</a>
+    }
+  }
+</section>

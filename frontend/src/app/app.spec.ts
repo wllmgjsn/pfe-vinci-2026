@@ -2,8 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { AccountApi } from './core/account-api.service';
 
 describe('Parcours du compte', () => {
   const email = 'client@example.com';
@@ -141,7 +143,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaire', '/create-client-profile'],
+      ['/formules', '/horaire', '/search-client', '/create-client-profile'],
     );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
@@ -152,6 +154,64 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('affiche le lien vers les séances dans la navigation du client', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+      .find((anchor) => anchor.getAttribute('href') === '/historique-reservations');
+    expect(link?.textContent).toContain('Mes séances');
+  });
+
+  it('affiche le lien Mon planning au coach et lui ouvre sa page dédiée', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email, password }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Coach' });
+    await login;
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+      .find((anchor) => anchor.getAttribute('href') === '/mon-planning');
+    expect(link?.textContent).toContain('Mon planning');
+
+    const navigation = router.navigateByUrl('/mon-planning');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Coach' });
+    await navigation;
+    fixture.detectChanges();
+    http.expectOne('/api/sessions/mine').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/mon-planning');
+    expect(page.querySelector('h1')?.textContent).toContain('Mon planning');
+  });
+
+  it('redirige les autres rôles hors de Mon planning', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const navigation = router.navigateByUrl('/mon-planning');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
+    fixture.detectChanges();
+    http.expectOne('/api/sessions').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/horaire');
   });
 
   it('affiche les formules Aquabike sans connexion', async () => {
@@ -260,5 +320,65 @@ describe('Parcours du compte', () => {
     await Promise.resolve();
     await fixture.whenStable();
     expectInactiveSessions();
+  });
+
+  it('affiche la séance unique à côté de l’abonnement et propose un seul paiement en ligne', async () => {
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/horaire');
+    fixture.detectChanges();
+
+    const startsAt = new Date();
+    startsAt.setHours(23, 59, 0, 0);
+    const session = {
+      id: 21,
+      activityType: 'Aquabike',
+      startsAt: startsAt.toISOString(),
+      maxParticipants: 16,
+      remainingPlaces: 16,
+      status: 'Scheduled',
+      cancellationReason: null,
+      isBooked: false,
+      bookingBlockReason: 'NoActiveSubscription',
+      singleSessionPrice: 17,
+    };
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    http.expectOne('/api/sessions').flush([session]);
+
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const actions = page.querySelector('.client-booking-actions')!;
+    const regular = actions.querySelector<HTMLButtonElement>('button')!;
+    const single = actions.querySelector<HTMLAnchorElement>('a')!;
+    expect(regular.disabled).toBe(true);
+    expect(single.textContent).toContain('Séance unique');
+    expect(single.textContent).toContain('17');
+
+    single.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await fixture.whenStable();
+    expect(router.url).toBe('/horaire/21/seance-unique');
+    http.expectOne({ method: 'GET', url: '/api/sessions/21/reservations/single' }).flush({
+      activityType: session.activityType, startsAt: session.startsAt, price: 17,
+    });
+    await Promise.resolve();
+    await fixture.whenStable();
+    const paymentButtons = page.querySelectorAll<HTMLButtonElement>('.purchase-card button');
+    expect(paymentButtons).toHaveLength(1);
+    expect(paymentButtons[0].textContent).toContain('Payer en ligne');
+
+    paymentButtons[0].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/21/reservations/single/simulate-payment' })
+      .flush({ error: 'Cette séance est complète.' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('Cette séance est complète.');
+
+    paymentButtons[0].click();
+    http.expectOne({ method: 'POST', url: '/api/sessions/21/reservations/single/simulate-payment' }).flush({
+      sessionId: 21, remainingPlaces: 15, remainingCredits: 0,
+    });
+    await fixture.whenStable();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Séance unique réservée.');
+    expect(page.querySelector('.purchase-card button')).toBeNull();
   });
 });

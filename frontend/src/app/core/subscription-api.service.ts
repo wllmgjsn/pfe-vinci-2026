@@ -16,6 +16,15 @@ export interface Subscription {
   endDate: string | null;
   sessionCount: number;
   remainingSessions: number;
+  /** Durée de validité de la formule ; 0 pour une séance unique. */
+  validityDuration: number;
+  /** Début de la séance réservée (date et heure ISO) ; null pour un abonnement ou sans réservation. */
+  sessionStartsAt: string | null;
+}
+
+export interface ExtendSubscriptionRequest {
+  newEndDate: string;
+  reason: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -27,8 +36,35 @@ export class SubscriptionApi {
     return this.http.get<Subscription[]>('/api/subscriptions/me');
   }
 
+  /** Enregistre les formules payées au comptoir, dans l'ordre donné. */
+  sellAtCounter(
+    clientId: number,
+    planIds: number[],
+    paymentMethod: 'Cash' | 'Card',
+    /** La séance à réserver pour chaque séance unique, dans l'ordre des formules. */
+    oneOffSessionIds: number[],
+  ): Observable<void> {
+    return this.http.post<void>(`/api/clients/${clientId}/subscriptions`, {
+      planIds,
+      paymentMethod,
+      oneOffSessionIds,
+    });
+  }
+
   /** Abonnements en cours d'un client, pour les admins et les étudiants. */
   getForClient(clientId: number): Observable<Subscription[]> {
     return this.http.get<Subscription[]>(`/api/clients/${clientId}/subscriptions`);
+  }
+
+  /** Réservé aux admins ; l'abonnement doit être un pack actif prolongeable. */
+  extendForClient(
+    clientId: number,
+    subscriptionId: number,
+    request: ExtendSubscriptionRequest,
+  ): Observable<Subscription> {
+    return this.http.put<Subscription>(
+      `/api/clients/${clientId}/subscriptions/${subscriptionId}/extend`,
+      request,
+    );
   }
 }

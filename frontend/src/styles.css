@@ -144,6 +144,22 @@ input[type='radio'] {
   margin-bottom: 0.75rem;
 }
 
+dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  color: var(--texte);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+dialog[open] {
+  margin: auto;
+}
+
+dialog::backdrop {
+  background: rgb(4 58 63 / 0.6);
+}
+
 .etroit {
   max-width: 26rem;
   margin-inline: auto;
@@ -346,6 +362,19 @@ th {
 
 .feedback.error {
   color: #a53d32;
+}
+
+.reset-link {
+  justify-self: end;
+  color: #137f86;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.reset-link:hover {
+  color: #0e6970;
 }
 
 @media (max-width: 480px) {
