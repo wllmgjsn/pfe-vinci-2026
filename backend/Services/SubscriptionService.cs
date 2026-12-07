@@ -82,7 +82,7 @@ public class SubscriptionService
         {
             RecipientId = clientId,
             Message = $"Votre abonnement {subscription.Plan.ActivityType} a été prolongé jusqu’au " +
-                $"{request.NewEndDate:dd/MM/yyyy}. Motif : {reason}"
+                $"{request.NewEndDate:dd'/'MM'/'yyyy}. Motif : {reason}"
         });
 
         // Upcoming packs have no fixed dates: SubscriptionQueue will activate them only

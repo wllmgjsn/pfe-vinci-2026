@@ -239,7 +239,7 @@ public class SessionService
         NotificationCenter.Notify(
             _db,
             clientId,
-            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm}.");
+            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.");
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -300,7 +300,7 @@ public class SessionService
 
         await NotificationCenter.NotifyStaffAsync(
             _db,
-            $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} a été annulée " +
+            $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} a été annulée " +
             $"({notified} inscrit(s) prévenu(s)). Motif : {normalizedReason}",
             cancellationToken);
 
@@ -337,7 +337,7 @@ public class SessionService
         {
             AddCancellationNotification(
                 reservation.ClientId,
-                $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} est annulée. " +
+                $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} est annulée. " +
                 $"Motif : {reason}");
         }
 
@@ -393,7 +393,7 @@ public class SessionService
         var sessionStart = GetSessionDateTime(session.StartsAt);
         AddCancellationNotification(
             reservation.ClientId,
-            $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm} " +
+            $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} " +
             "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.");
 
         await _db.SaveChangesAsync(cancellationToken);
