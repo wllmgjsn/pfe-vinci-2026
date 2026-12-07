@@ -9,7 +9,8 @@
 
 	<ul>
 		@for (item of notifications.items(); track item.id) {
-		<li [id]="'notification-' + item.id" [class.selectionnee]="item.id === selectedId()">
+		<li [id]="'notification-' + item.id" [class.selectionnee]="item.id === selectedId()"
+			[class.nouvelle]="notifications.isNew(item)">
 			<p>{{ item.message }}</p>
 			<time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'EEEE d MMMM y, HH:mm' }}</time>
 		</li>

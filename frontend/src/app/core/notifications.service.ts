@@ -23,11 +23,18 @@ export class Notifications {
   readonly error = signal('');
   /** Last time the bell was opened, stored per user in this browser only. */
   private readonly seenAt = signal<string | null>(null);
+  /** Previous seenAt, kept while the bell shows what was new. Undefined: nothing to highlight. */
+  private readonly newSince = signal<string | null | undefined>(undefined);
 
   readonly unreadCount = computed(() => {
     const seenAt = this.seenAt();
     return this.items().filter((item) => !seenAt || item.createdAt > seenAt).length;
   });
+
+  isNew(item: AppNotification): boolean {
+    const since = this.newSince();
+    return since !== undefined && (since === null || item.createdAt > since);
+  }
 
   /** `then` runs once the list is up to date. */
   load(then?: () => void): void {
@@ -53,6 +60,7 @@ export class Notifications {
     this.userId = null;
     this.items.set([]);
     this.seenAt.set(null);
+    this.newSince.set(undefined);
   }
 
   markAllSeen(): void {
@@ -60,6 +68,8 @@ export class Notifications {
     const latest = this.items()[0]?.createdAt;
     if (userId === null || !latest) return;
 
+    // Highlight what was new until the next opening.
+    this.newSince.set(this.seenAt());
     this.seenAt.set(latest);
     try {
       localStorage.setItem(this.key(userId), latest);

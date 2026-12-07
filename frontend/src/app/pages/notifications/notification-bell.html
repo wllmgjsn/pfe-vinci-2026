@@ -17,7 +17,7 @@
 <div id="notifications-menu" class="menu">
 	<p class="titre">Notifications</p>
 	@for (item of notifications.items().slice(0, 5); track item.id) {
-	<a class="ligne" [routerLink]="['/notifications']" [queryParams]="{ id: item.id }" (click)="open.set(false)">
+	<a class="ligne" [class.nouvelle]="notifications.isNew(item)" [routerLink]="['/notifications']" [queryParams]="{ id: item.id }" (click)="open.set(false)">
 		<span class="message">{{ item.message }}</span>
 		<time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'dd/MM/y HH:mm' }}</time>
 	</a>
