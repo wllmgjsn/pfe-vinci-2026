@@ -23,4 +23,11 @@ export class ReservationHistoryApi {
   getUpcoming(): Observable<ReservationHistoryEntry[]> {
     return this.http.get<ReservationHistoryEntry[]>('/api/reservations/me/upcoming');
   }
+
+  cancel(sessionId: number, confirmAfterDeadline = false): Observable<{ creditRestored: boolean }> {
+    return this.http.post<{ creditRestored: boolean }>(
+      `/api/reservations/me/${sessionId}/cancel`,
+      { confirmAfterDeadline },
+    );
+  }
 }

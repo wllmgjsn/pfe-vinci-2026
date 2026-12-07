@@ -13,7 +13,99 @@ public class SessionService
         TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
 
     private readonly AppDbContext _db;
-    public SessionService(AppDbContext db) { _db = db; }
+    private readonly TimeProvider _timeProvider;
+
+    public SessionService(AppDbContext db, TimeProvider? timeProvider = null)
+    {
+        _db = db;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    public async Task<CancelClientReservationResult> CancelClientReservationAsync(
+        int clientId,
+        int sessionId,
+        bool confirmAfterDeadline,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+
+        var session = await LockSessionAsync(sessionId, cancellationToken);
+        if (session is null)
+        {
+            return new CancelClientReservationResult(CancelClientReservationStatus.SessionNotFound);
+        }
+
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (session.Status != SessionStatus.Scheduled || session.StartsAt <= now)
+        {
+            return new CancelClientReservationResult(CancelClientReservationStatus.SessionUnavailable);
+        }
+
+        var reservation = await _db.Reservations.SingleOrDefaultAsync(
+            item => item.ClientId == clientId && item.SessionId == sessionId,
+            cancellationToken);
+        if (reservation is null)
+        {
+            return new CancelClientReservationResult(CancelClientReservationStatus.ReservationNotFound);
+        }
+
+        if (reservation.Status == ReservationStatus.Cancelled)
+        {
+            return new CancelClientReservationResult(CancelClientReservationStatus.AlreadyCancelled);
+        }
+
+        if (reservation.Status != ReservationStatus.Confirmed)
+        {
+            return new CancelClientReservationResult(CancelClientReservationStatus.SessionUnavailable);
+        }
+
+        var creditRestored = now < GetCancellationDeadlineUtc(session.StartsAt);
+        if (!creditRestored && !confirmAfterDeadline)
+        {
+            return new CancelClientReservationResult(CancelClientReservationStatus.ConfirmationRequired);
+        }
+
+        if (creditRestored)
+        {
+            var subscription = await LockSubscriptionAsync(reservation.SubscriptionId, cancellationToken);
+            subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - 1);
+        }
+
+        reservation.Status = ReservationStatus.Cancelled;
+        var sessionStart = GetSessionDateTime(session.StartsAt);
+        var message = creditRestored
+            ? $"Le client a annulé sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm}. Une séance lui a été restituée."
+            : $"Le client a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm}. Aucun crédit n’a été restitué.";
+        var administratorIds = await _db.Users
+            .Where(user => user.Role == Role.Admin)
+            .Select(user => user.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var administratorId in administratorIds)
+        {
+            AddCancellationNotification(administratorId, message);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new CancelClientReservationResult(CancelClientReservationStatus.Cancelled, creditRestored);
+    }
+
+    private static DateTime GetCancellationDeadlineUtc(DateTime sessionStartsAtUtc)
+    {
+        var localStart = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(sessionStartsAtUtc, DateTimeKind.Utc),
+            SessionTimeZone);
+        var localDeadline = localStart.TimeOfDay >= new TimeSpan(17, 0, 0)
+            ? localStart.Date.AddHours(12)
+            : localStart.Date.AddDays(-1).AddHours(20);
+
+        return TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(localDeadline, DateTimeKind.Unspecified),
+            SessionTimeZone);
+    }
 
     public async Task<List<ScheduleSessionResponse>> GetSchedule(
         int? clientId = null, CancellationToken cancellationToken = default)

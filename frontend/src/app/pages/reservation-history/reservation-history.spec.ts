@@ -5,6 +5,7 @@ import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import localeFrBe from '@angular/common/locales/fr-BE';
+import { Ui } from '../../core/ui.service';
 import { ReservationHistory } from './reservation-history';
 
 registerLocaleData(localeFrBe);
@@ -74,6 +75,61 @@ describe('Historique des réservations', () => {
 
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent)
       .toContain('Impossible de charger vos réservations');
+  });
+
+  it('annule une réservation et l’ajoute à l’historique', async () => {
+    const fixture = render();
+    const page = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/reservations/me/upcoming').flush([
+      { sessionId: 5, startsAt: '2026-12-10T18:30:00Z', activityType: 'Aquabike', status: 'Confirmed' },
+    ]);
+    http.expectOne('/api/reservations/me/history').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>('.cancel-reservation')!.click();
+    const request = http.expectOne('/api/reservations/me/5/cancel');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ confirmAfterDeadline: false });
+    request.flush({ creditRestored: true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.querySelector('.cancel-reservation')).toBeNull();
+    expect(page.textContent).toContain('Aucune réservation à venir.');
+    expect(page.textContent).toContain('Annulée');
+    expect(TestBed.inject(Ui).message()?.texte).toContain('Une séance a été rendue');
+  });
+
+  it('demande confirmation après le délai avant de soumettre l’annulation', async () => {
+    const fixture = render();
+    const page = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/reservations/me/upcoming').flush([
+      { sessionId: 5, startsAt: '2026-12-10T18:30:00Z', activityType: 'Aquabike', status: 'Confirmed' },
+    ]);
+    http.expectOne('/api/reservations/me/history').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>('.cancel-reservation')!.click();
+    http.expectOne('/api/reservations/me/5/cancel').flush(
+      { code: 'confirmation_required', message: 'Aucun crédit ne sera rendu.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await Promise.resolve();
+    const ui = TestBed.inject(Ui);
+    expect(ui.confirmation()?.question).toBe('Aucun crédit ne sera rendu.');
+    ui.repondre(true);
+    await Promise.resolve();
+
+    const confirmationRequest = http.expectOne('/api/reservations/me/5/cancel');
+    expect(confirmationRequest.request.body).toEqual({ confirmAfterDeadline: true });
+    confirmationRequest.flush({ creditRestored: false });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain('Annulée');
+    expect(ui.message()?.texte).toContain('ne sera pas rendue');
   });
 
   function render(): ComponentFixture<ReservationHistory> {

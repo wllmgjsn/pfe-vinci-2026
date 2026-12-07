@@ -30,6 +30,21 @@
   min-width: 0;
 }
 
+.cancel-reservation {
+  flex: none;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--petrole-fonce);
+  cursor: pointer;
+}
+
+.cancel-reservation:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .session-details h3 {
   margin: 0;
   color: var(--petrole-fonce);
