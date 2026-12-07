@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, effect, ElementRef, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, interval } from 'rxjs';
 import { AccountApi } from '../../core/account-api.service';
 import { Notifications } from '../../core/notifications.service';
 
@@ -23,13 +24,19 @@ export class NotificationBell {
 
   constructor() {
     const session = inject(AccountApi).current;
-    // Load when a user signs in, then after each page change and each time the bell is opened.
+    // Load when a user signs in, then after each page change, every 30 s and each time the bell is opened.
     effect(() => {
       if (session()) this.notifications.load();
       else this.notifications.clear();
     });
     inject(Router)
       .events.pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe(() => {
+        if (session()) this.notifications.load();
+      });
+    // Actions that stay on the same page (a closure, a cancellation…) show up within 30 s.
+    interval(30_000)
+      .pipe(takeUntilDestroyed())
       .subscribe(() => {
         if (session()) this.notifications.load();
       });
