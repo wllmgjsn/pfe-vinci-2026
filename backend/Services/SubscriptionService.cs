@@ -96,6 +96,7 @@ public class SubscriptionService
     }
 
     // Current subscriptions only: not expired, not past their end date, with sessions left.
+    // A one-off session stays listed once booked, until its day has passed.
     public async Task<List<SubscriptionResponse>> GetCurrentAsync(int clientId, CancellationToken cancellationToken = default)
     {
         var today = SessionGenerator.TodayInBrussels();
@@ -112,7 +113,7 @@ public class SubscriptionService
                 && s.Status != SubscriptionStatus.Expired
                 && s.Status != SubscriptionStatus.PendingPayment
                 && (s.EndDate == null || s.EndDate >= today)
-                && s.SessionsUsed < s.Plan.SessionCount)
+                && (s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount))
             .OrderBy(s => s.StartDate == null)
             .ThenBy(s => s.StartDate)
             .ThenBy(s => s.PurchasedAt)
@@ -124,7 +125,12 @@ public class SubscriptionService
                 s.StartDate,
                 s.EndDate,
                 s.Plan.SessionCount,
-                s.Plan.SessionCount - s.SessionsUsed))
+                s.Plan.SessionCount - s.SessionsUsed,
+                s.Plan.ValidityDuration,
+                s.Plan.ValidityDuration != 0 ? null : _db.Reservations
+                    .Where(r => r.SubscriptionId == s.Id && r.Status != ReservationStatus.Cancelled)
+                    .Select(r => (DateTime?)r.Session.StartsAt)
+                    .FirstOrDefault()))
             .ToListAsync(cancellationToken);
     }
 

@@ -3,6 +3,14 @@
   margin: 1.5rem 0 2.5rem;
 }
 
+.suite {
+  margin-top: 2.5rem;
+}
+
+h2 + dl {
+  margin-top: 0.6rem;
+}
+
 .carte .ligne {
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -51,6 +59,8 @@ dt {
 
 dd {
   margin: 0;
+  /* Reste aligné à droite même s’il passe sous son libellé. */
+  margin-left: auto;
   font-weight: 600;
 }
 

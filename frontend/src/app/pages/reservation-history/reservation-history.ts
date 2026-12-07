@@ -1,6 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import {
   ReservationHistoryApi,
   ReservationHistoryEntry,
@@ -8,7 +10,7 @@ import {
 } from '../../core/reservation-history-api.service';
 
 @Component({
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   templateUrl: './reservation-history.html',
   styleUrl: './reservation-history.css',
   host: { class: 'account-card' },
@@ -16,6 +18,7 @@ import {
 export class ReservationHistory implements OnInit {
   private readonly reservationHistoryApi = inject(ReservationHistoryApi);
 
+  protected readonly upcomingReservations = signal<ReservationHistoryEntry[]>([]);
   protected readonly reservations = signal<ReservationHistoryEntry[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
@@ -27,16 +30,20 @@ export class ReservationHistory implements OnInit {
   };
 
   ngOnInit(): void {
-    this.reservationHistoryApi.getMine().subscribe({
-      next: (reservations) => {
-        this.reservations.set(reservations);
+    forkJoin({
+      upcoming: this.reservationHistoryApi.getUpcoming(),
+      history: this.reservationHistoryApi.getMine(),
+    }).subscribe({
+      next: ({ upcoming, history }) => {
+        this.upcomingReservations.set(upcoming);
+        this.reservations.set(history);
         this.loading.set(false);
       },
       error: (error: HttpErrorResponse) => {
         this.loading.set(false);
         this.error.set(error.status === 401
-          ? 'Connectez-vous pour consulter votre historique.'
-          : 'Impossible de charger votre historique. Réessayez dans un instant.');
+          ? 'Connectez-vous pour consulter vos réservations.'
+          : 'Impossible de charger vos réservations. Réessayez dans un instant.');
       },
     });
   }

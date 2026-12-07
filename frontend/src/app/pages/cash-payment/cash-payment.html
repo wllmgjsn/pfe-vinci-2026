@@ -1,0 +1,167 @@
+<a [routerLink]="['/clients', clientId]">← Retour au client</a>
+
+<h1>Sélectionnez les formules pour le client</h1>
+
+@if (loading()) {
+  <p role="status">Chargement des formules…</p>
+} @else if (error()) {
+  <p class="feedback error" role="alert">{{ error() }}</p>
+} @else {
+  @for (activity of activities(); track activity.name) {
+    <section>
+      <h2>{{ activity.name }}</h2>
+      <div class="grid">
+        @for (plan of activity.plans; track plan.id) {
+          <article class="plan" [class.selected]="quantity(plan) > 0">
+            <h3>{{ plan.name }}</h3>
+            <p class="price">{{ plan.price | currency: 'EUR' }}</p>
+            <dl>
+              <div>
+                <dt>Séances incluses</dt>
+                <dd>{{ plan.sessionCount }}</dd>
+              </div>
+              <div>
+                <dt>Validité</dt>
+                <dd>{{ validityLabel(plan) }}</dd>
+              </div>
+            </dl>
+            <div class="quantity">
+              <button
+                type="button"
+                class="secondaire"
+                [disabled]="quantity(plan) === 0 || saving()"
+                [attr.aria-label]="'Retirer ' + activity.name + ', ' + plan.name"
+                (click)="remove(plan)"
+              >
+                −
+              </button>
+              <output [attr.aria-label]="'Quantité : ' + activity.name + ', ' + plan.name">{{ quantity(plan) }}</output>
+              <button
+                type="button"
+                [disabled]="saving()"
+                [attr.aria-label]="'Ajouter ' + activity.name + ', ' + plan.name"
+                (click)="add(plan)"
+              >
+                +
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  } @empty {
+    <p role="status">Aucune formule n’est disponible.</p>
+  }
+
+  <section class="recap" aria-labelledby="recap-title">
+    <h2 id="recap-title">Récapitulatif de la commande</h2>
+    @if (lines().length) {
+      <ul>
+        @for (line of lines(); track $index; let index = $index) {
+          <li>
+            <div>
+              <strong>{{ line.plan.activityType }} : {{ line.plan.name }}</strong>
+              @if (line.plan.validityDuration === 0) {
+                <label class="session-date">
+                  Séance unique, date de la séance
+                  <input
+                    type="date"
+                    required
+                    [min]="today"
+                    [value]="line.startDate"
+                    [disabled]="saving()"
+                    (input)="setOneOffDate(index, $any($event.target).value)"
+                  />
+                </label>
+                @if (line.startDate < today) {
+                  <span class="date-error" role="alert"
+                    >Choisissez une date à partir d’aujourd’hui.</span
+                  >
+                } @else {
+                  @let daySessions = sessionsFor(line);
+                  @if (daySessions.length) {
+                    <label class="session-date">
+                      Heure de la séance à réserver
+                      <select
+                        required
+                        [disabled]="saving()"
+                        (change)="setOneOffSession(index, +$any($event.target).value || undefined)"
+                      >
+                        <option value="" [selected]="chosenSession(line, index) === null">Choisir…</option>
+                        @for (session of daySessions; track session.id) {
+                          <option
+                            [value]="session.id"
+                            [selected]="chosenSession(line, index) === session.id"
+                            [disabled]="unavailable(session, index)"
+                          >
+                            {{ sessionLabel(session) }}
+                          </option>
+                        }
+                      </select>
+                    </label>
+                  }
+                  @if (!daySessions.length) {
+                    <span class="date-error" role="alert">Aucune séance à venir ce jour-là.</span>
+                  } @else if (!hasPlace(daySessions, index)) {
+                    <span class="date-error" role="alert">Plus de place ce jour-là.</span>
+                  }
+                }
+              } @else {
+                <span>
+                  @if (line.queued) {
+                    Commence dès que l’abonnement précédent est terminé (séances toutes utilisées ou
+                    validité dépassée), au plus tard le {{ line.startDate | date: 'dd/MM/y' }}.
+                    Valable {{ validityLabel(line.plan) }} à partir de son début, donc jusqu’au
+                    {{ line.endDate | date: 'dd/MM/y' }} au plus tard.
+                  } @else {
+                    Valable du {{ line.startDate | date: 'dd/MM/y' }} au
+                    {{ line.endDate | date: 'dd/MM/y' }}
+                  }
+                </span>
+              }
+            </div>
+            <span>{{ line.plan.price | currency: 'EUR' }}</span>
+          </li>
+        }
+      </ul>
+      <div class="payment-method">
+        <span [class.active]="!byCard()" aria-hidden="true">Cash</span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="Paiement par carte (terminal) au lieu du cash"
+          [checked]="byCard()"
+          [disabled]="saving()"
+          (change)="setByCard($any($event.target).checked)"
+        />
+        <span [class.active]="byCard()" aria-hidden="true">Carte (terminal)</span>
+      </div>
+      <p class="total"><span>Total à payer {{ byCard() ? 'par carte' : 'en cash' }}</span> <strong>{{ total() | currency: 'EUR' }}</strong></p>
+      <form class="confirm" (submit)="$event.preventDefault(); submit()">
+        <label for="confirmation">Écrivez 'VALIDER' pour valider le paiement</label>
+        <div>
+          <input
+            id="confirmation"
+            type="text"
+            autocomplete="off"
+            [value]="confirmation()"
+            [disabled]="saving()"
+            (input)="confirmation.set($any($event.target).value)"
+          />
+          <button type="submit" [disabled]="!confirmed() || !sessionsChosen() || saving()">
+            {{ saving() ? 'Enregistrement…' : 'Valider' }}
+          </button>
+        </div>
+      </form>
+      @if (saveError()) {
+        <p class="feedback error" role="alert">{{ saveError() }}</p>
+      }
+    } @else if (saved()) {
+      <p role="status">
+        Paiement enregistré. <a [routerLink]="['/clients', clientId]">Voir le profil du client</a>
+      </p>
+    } @else {
+      <p>Aucune formule sélectionnée.</p>
+    }
+  </section>
+}

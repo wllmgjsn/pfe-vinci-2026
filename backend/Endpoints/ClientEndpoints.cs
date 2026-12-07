@@ -107,7 +107,9 @@ public static class ClientEndpoints
                 result.Subscription.StartDate,
                 result.Subscription.EndDate,
                 result.Subscription.Plan.SessionCount,
-                result.Subscription.Plan.SessionCount - result.Subscription.SessionsUsed)),
+                result.Subscription.Plan.SessionCount - result.Subscription.SessionsUsed,
+                result.Subscription.Plan.ValidityDuration,
+                null)),
             _ => throw new InvalidOperationException($"Résultat de prolongation inattendu : {result.Status}.")
         };
     }
