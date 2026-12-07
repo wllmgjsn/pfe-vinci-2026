@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using backend.Contracts.Auth;
 using backend.Services;
+using backend.Security;
 
 namespace backend.Endpoints;
 
@@ -13,11 +14,12 @@ public static class AuthEndpoints
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/auth/register", RegisterAccount)
+            .AllowAnonymous()
             .WithName("RegisterAccount")
             .WithTags("Authentication");
 
         var sessions = endpoints.MapGroup("/api/auth").WithTags("Authentication");
-        sessions.MapPost("/login", Login);
+        sessions.MapPost("/login", Login).AllowAnonymous();
         sessions.MapGet("/session", GetSession).RequireAuthorization();
         sessions.MapPost("/logout", (Delegate)Logout).RequireAuthorization();
 
@@ -36,7 +38,8 @@ public static class AuthEndpoints
 
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture)),
-                            new Claim(ClaimTypes.Role, user.Role.ToString())],
+                            new Claim(ClaimTypes.Role, user.Role.ToString()),
+                            new Claim(PasswordHashVersion.ClaimType, PasswordHashVersion.Create(user.PasswordHash!))],
 
             CookieAuthenticationDefaults.AuthenticationScheme);
         await context.SignInAsync(new ClaimsPrincipal(identity));

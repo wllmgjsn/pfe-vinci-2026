@@ -8,6 +8,14 @@ import { adminGuard } from './core/admin.guard';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
   { path: 'connexion', loadComponent: () => import('./pages/login').then((page) => page.Login) },
+  {
+    path: 'mot-de-passe-oublie',
+    loadComponent: () => import('./pages/request-password-reset').then((page) => page.RequestPasswordReset),
+  },
+  {
+    path: 'reinitialiser-mot-de-passe',
+    loadComponent: () => import('./pages/reset-password').then((page) => page.ResetPassword),
+  },
   { path: 'inscription', loadComponent: () => import('./pages/registration').then((page) => page.Registration) },
   { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
   {
@@ -58,6 +66,11 @@ export const routes: Routes = [
     path: 'gestion/planning',
     canActivate: [adminGuard],
     loadComponent: () => import('./pages/planning-hub/planning-hub').then((page) => page.PlanningHub),
+  },
+  {
+    path: 'clients/:id/paiement-cash',
+    canActivate: [staffGuard],
+    loadComponent: () => import('./pages/cash-payment/cash-payment').then((page) => page.CashPayment),
   },
   { path: '**', redirectTo: 'connexion' },
 ];

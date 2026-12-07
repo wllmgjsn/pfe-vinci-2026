@@ -153,6 +153,22 @@ public sealed class SubscriptionServiceTests
     }
 
     [Fact]
+    public async Task CurrentSubscriptionsCarryThePlanValidityDuration()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var pack = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
+        var activePack = await AddActiveAsync(db, client, pack, sessionsUsed: 0);
+        var session = await AddActiveAsync(db, client, oneOff, sessionsUsed: 0);
+
+        var subscriptions = await new SubscriptionService(db).GetCurrentAsync(client.Id);
+
+        Assert.Equal(5, subscriptions.Single(s => s.Id == activePack.Id).ValidityDuration);
+        Assert.Equal(0, subscriptions.Single(s => s.Id == session.Id).ValidityDuration);
+    }
+
+        [Fact]
     public async Task ExtendingActivePackUpdatesEndDateNotifiesClientAndLeavesQueueWaiting()
     {
         await using var db = CreateDatabase();

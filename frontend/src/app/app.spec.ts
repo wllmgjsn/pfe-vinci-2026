@@ -150,7 +150,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
   });
 
-  it('affiche le lien vers l’historique dans la navigation du client', async () => {
+  it('affiche le lien vers les séances dans la navigation du client', async () => {
     const fixture = TestBed.createComponent(App);
     const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
     http.expectOne({ method: 'POST', url: '/api/auth/login' })
@@ -161,7 +161,7 @@ describe('Parcours du compte', () => {
     const page = fixture.nativeElement as HTMLElement;
     const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
       .find((anchor) => anchor.getAttribute('href') === '/historique-reservations');
-    expect(link?.textContent).toContain('Historique des réservations');
+    expect(link?.textContent).toContain('Mes séances');
   });
 
   it('affiche le lien Mon planning au coach et lui ouvre sa page dédiée', async () => {

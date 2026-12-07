@@ -38,7 +38,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(u => u.FirstName).HasMaxLength(50);
             e.Property(u => u.Email).HasMaxLength(255);
             e.Property(u => u.PhoneNumber).HasMaxLength(20);
-            e.Property(u => u.PasswordHash).HasMaxLength(255);
+            e.Property(u => u.PasswordHash).HasMaxLength(255).IsConcurrencyToken();
             e.Property(u => u.Address).HasMaxLength(255);
 
             e.HasIndex(u => u.Email).IsUnique();   // several NULLs allowed (guests without email)

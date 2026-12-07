@@ -9,6 +9,66 @@ namespace backend.Tests;
 public sealed class ReservationHistoryServiceTests
 {
     [Fact]
+    public async Task UpcomingReturnsConfirmedScheduledReservationsForTheClientInDateOrder()
+    {
+        await using var db = CreateDatabase();
+        var client = new User { Role = Role.Client, FirstName = "Camille", LastName = "Client" };
+        var otherClient = new User { Role = Role.Client, FirstName = "Sam", LastName = "Autre" };
+        var plan = new SubscriptionPlan
+        {
+            Name = "Pack",
+            ActivityType = ActivityType.Aquabike,
+            Price = 100,
+            SessionCount = 10,
+            ValidityDuration = 5,
+            DurationUnit = DurationUnit.Week
+        };
+        db.Users.AddRange(client, otherClient);
+        db.SubscriptionPlans.Add(plan);
+        await db.SaveChangesAsync();
+
+        var subscription = new Subscription
+        {
+            ClientId = client.Id,
+            PlanId = plan.Id,
+            Status = SubscriptionStatus.Active,
+            PaymentMethod = PaymentMethod.Online
+        };
+        var otherSubscription = new Subscription
+        {
+            ClientId = otherClient.Id,
+            PlanId = plan.Id,
+            Status = SubscriptionStatus.Active,
+            PaymentMethod = PaymentMethod.Online
+        };
+        db.Subscriptions.AddRange(subscription, otherSubscription);
+        await db.SaveChangesAsync();
+
+        var now = DateTime.UtcNow;
+        var later = await AddReservation(
+            db, client.Id, subscription.Id, now.AddDays(2), ReservationStatus.Confirmed);
+        var sooner = await AddReservation(
+            db, client.Id, subscription.Id, now.AddDays(1), ReservationStatus.Confirmed);
+        await AddReservation(
+            db, client.Id, subscription.Id, now.AddDays(3), ReservationStatus.Cancelled);
+        var cancelledSession = await AddReservation(
+            db, client.Id, subscription.Id, now.AddDays(4), ReservationStatus.Confirmed);
+        cancelledSession.Session.Status = SessionStatus.Cancelled;
+        await AddReservation(
+            db, client.Id, subscription.Id, now.AddDays(-1), ReservationStatus.Confirmed);
+        await AddReservation(
+            db, otherClient.Id, otherSubscription.Id, now.AddDays(1), ReservationStatus.Confirmed);
+
+        var upcoming = await new ReservationHistoryService(db)
+            .GetUpcomingForClientAsync(client.Id, CancellationToken.None);
+
+        Assert.Collection(
+            upcoming,
+            first => Assert.Equal(sooner.Session.StartsAt, first.StartsAt),
+            second => Assert.Equal(later.Session.StartsAt, second.StartsAt));
+    }
+
+    [Fact]
     public async Task HistoryReturnsPastAndCancelledReservationsForOnlyTheClientInDateOrder()
     {
         await using var db = CreateDatabase();

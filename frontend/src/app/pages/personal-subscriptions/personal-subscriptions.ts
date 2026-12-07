@@ -18,6 +18,12 @@ import {
   SubscriptionStatus,
 } from '../../core/subscription-api.service';
 
+const brusselsTime = new Intl.DateTimeFormat('fr-BE', {
+  timeZone: 'Europe/Brussels',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 /** UC27 : abonnements en cours, les siens ou ceux d'un client consulté par l'équipe. */
 @Component({
   selector: 'app-personal-subscriptions',
@@ -34,6 +40,12 @@ export class PersonalSubscriptions implements OnInit {
   readonly clientId = input<number | null>(null);
 
   protected readonly subscriptions = signal<Subscription[]>([]);
+  protected readonly packs = computed(() =>
+    this.subscriptions().filter((subscription) => subscription.validityDuration !== 0),
+  );
+  protected readonly oneOffs = computed(() =>
+    this.subscriptions().filter((subscription) => subscription.validityDuration === 0),
+  );
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly selectedExtension = signal<Subscription | null>(null);
@@ -52,6 +64,10 @@ export class PersonalSubscriptions implements OnInit {
     Upcoming: 'À venir',
     Expired: 'Expiré',
   };
+
+  protected startTime(startsAt: string): string {
+    return brusselsTime.format(new Date(startsAt));
+  }
 
   async ngOnInit(): Promise<void> {
     const clientId = this.clientId();
