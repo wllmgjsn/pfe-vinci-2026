@@ -83,6 +83,23 @@ public sealed class SubscriptionPurchaseServiceTests
         Assert.Equal(plan.Price, subscription.PricePaid);
     }
 
+    [Theory]
+    [InlineData(ActivityType.Aquabike)]
+    [InlineData(ActivityType.Aquapower)]
+    [InlineData(ActivityType.Aquagym)]
+    public async Task PurchaseSupportsEveryActivity(ActivityType activity)
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5, activity: activity);
+
+        var result = await CreateService(db).CreateAsync(client.Id, new(plan.Id));
+
+        Assert.Equal(PurchaseStatus.Ok, result.Status);
+        Assert.Equal(plan.Id, result.Summary!.PlanId);
+        Assert.Equal(SubscriptionStatus.PendingPayment, (await db.Subscriptions.SingleAsync()).Status);
+    }
+
     [Fact]
     public async Task PaymentActivatesThePurchase()
     {
@@ -326,11 +343,15 @@ public sealed class SubscriptionPurchaseServiceTests
     }
 
     private static async Task<SubscriptionPlan> AddPlanAsync(
-        AppDbContext db, int sessionCount, int weeks, bool isActive = true)
+        AppDbContext db,
+        int sessionCount,
+        int weeks,
+        bool isActive = true,
+        ActivityType activity = ActivityType.Aquabike)
     {
         var plan = new SubscriptionPlan
         {
-            ActivityType = ActivityType.Aquabike,
+            ActivityType = activity,
             Name = $"{sessionCount} séances - {weeks} semaines",
             Price = 10 * sessionCount,
             SessionCount = sessionCount,

@@ -1,5 +1,5 @@
 <section aria-labelledby="purchase-title">
-  <p class="eyebrow">Aquabike</p>
+  <p class="eyebrow">{{ plan()?.activityType }}</p>
   <h1 id="purchase-title">{{ step() === 'payment' ? 'Paiement' : 'Acheter une formule' }}</h1>
 
   @if (loading()) {

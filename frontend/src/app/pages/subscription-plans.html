@@ -28,7 +28,7 @@
               <dd>{{ validityLabel(plan) }}</dd>
             </div>
           </dl>
-          @if (!isStaff() && activityType() === 'Aquabike') {
+          @if (!isStaff()) {
             <a class="choose" [routerLink]="choiceLink(plan)">Choisir</a>
           }
         </article>

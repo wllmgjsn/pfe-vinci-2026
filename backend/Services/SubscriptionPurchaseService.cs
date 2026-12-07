@@ -258,13 +258,12 @@ public class SubscriptionPurchaseService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
-    // Active Aquabike packs only. One-off sessions are sold with the booking.
+    // Active activity packs only. One-off sessions are sold with the booking.
     private Task<SubscriptionPlan?> FindPlanAsync(int planId, CancellationToken cancellationToken) =>
         _db.SubscriptionPlans.SingleOrDefaultAsync(
             plan =>
                 plan.Id == planId &&
                 plan.IsActive &&
-                plan.ActivityType == ActivityType.Aquabike &&
                 plan.ValidityDuration > 0,
             cancellationToken);
 

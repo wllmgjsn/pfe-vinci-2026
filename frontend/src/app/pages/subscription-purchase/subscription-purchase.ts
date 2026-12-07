@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { SubscriptionPlan, SubscriptionPlanApi } from '../../core/subscription-plan-api.service';
+import { ActivityPlan, SubscriptionPlanApi } from '../../core/subscription-plan-api.service';
 import {
   PurchaseSummary,
   SubscriptionPurchaseApi,
@@ -23,7 +23,7 @@ export class SubscriptionPurchase implements OnInit {
   private readonly planApi = inject(SubscriptionPlanApi);
   private readonly purchaseApi = inject(SubscriptionPurchaseApi);
 
-  protected readonly plan = signal<SubscriptionPlan | null>(null);
+  protected readonly plan = signal<ActivityPlan | null>(null);
   protected readonly summary = signal<PurchaseSummary | null>(null);
   protected readonly step = signal<Step>('summary');
   protected readonly loading = signal(true);
@@ -34,7 +34,7 @@ export class SubscriptionPurchase implements OnInit {
     const planId = Number(this.route.snapshot.paramMap.get('planId'));
 
     try {
-      const plans = await firstValueFrom(this.planApi.getAquabikePlans());
+      const plans = await firstValueFrom(this.planApi.getAvailablePlans());
       // One-off sessions are bought from the schedule, not here.
       const plan = plans.find((item) => item.id === planId && item.validityDuration > 0) ?? null;
       this.plan.set(plan);
