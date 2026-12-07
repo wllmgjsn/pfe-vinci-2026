@@ -30,6 +30,15 @@
                 </p>
               </div>
               <span class="badge presence-inconnue">Réservée</span>
+              <button
+                type="button"
+                class="cancel-reservation"
+                [disabled]="cancellingSessionId() !== null"
+                [attr.aria-busy]="cancellingSessionId() === reservation.sessionId"
+                (click)="cancelReservation(reservation)"
+              >
+                {{ cancellingSessionId() === reservation.sessionId ? 'Annulation…' : 'Annuler' }}
+              </button>
             </li>
           }
         </ol>
