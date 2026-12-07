@@ -9,7 +9,7 @@ export const STAFF_ROLES = ['Admin', 'Student'];
 export const staffGuard: CanActivateFn = () => {
   const login = inject(Router).parseUrl('/connexion');
   return inject(AccountApi).session().pipe(
-    map((session) => STAFF_ROLES.includes(session.role) || login),
+    map((session) => (!session.mustChangePassword && STAFF_ROLES.includes(session.role)) || login),
     catchError(() => of(login)),
   );
 };

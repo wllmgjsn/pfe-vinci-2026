@@ -37,7 +37,10 @@ export class App {
 
   /** Uniquement les pages qui existent déjà. */
   protected readonly liens = computed<Lien[]>(() => {
-    const role = this.session()?.role ?? '';
+    const account = this.session();
+    if (account?.mustChangePassword) return [];
+
+    const role = account?.role ?? '';
     if (role === 'Client') {
       return [{ url: '/historique-reservations', texte: 'Mes séances' }];
     }
@@ -50,7 +53,12 @@ export class App {
       ? [
           { url: '/search-client', texte: 'Rechercher un client' },
           { url: '/create-client-profile', texte: 'Nouveau client' },
-          ...(role === 'Admin' ? [{ url: '/gestion/planning', texte: 'Planning' }] : []),
+          ...(role === 'Admin'
+            ? [
+                { url: '/gestion/planning', texte: 'Planning' },
+                { url: '/gestion/comptes', texte: 'Gestion des comptes' },
+              ]
+            : []),
         ]
       : [];
   });

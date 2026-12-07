@@ -137,7 +137,14 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaire', '/search-client', '/create-client-profile'],
+      [
+        '/formules',
+        '/horaire',
+        '/search-client',
+        '/create-client-profile',
+        '/gestion/planning',
+        '/gestion/comptes',
+      ],
     );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
@@ -148,6 +155,55 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('impose le remplacement du mot de passe temporaire avant les autres actions', async () => {
+    const { fixture, page, form } = await ouvrir('/');
+    remplir(form, { email, password });
+
+    soumettre(form, '/api/auth/login').flush({
+      firstName: 'Camille',
+      role: 'Student',
+      mustChangePassword: true,
+    });
+    await fixture.whenStable();
+    expect(page.querySelector('h1')?.textContent).toContain('Choisir un nouveau mot de passe');
+    expect(page.querySelector('input[name="newPassword"]')).not.toBeNull();
+    expect(page.querySelectorAll('nav a')).toHaveLength(0);
+
+    const passwordForm = page.querySelector('form')!;
+    remplir(passwordForm, {
+      newPassword: 'new-secure-password',
+      confirmNewPassword: 'new-secure-password',
+    });
+    const change = soumettre(passwordForm, '/api/auth/change-temporary-password');
+    expect(change.request.body).toEqual({ newPassword: 'new-secure-password' });
+    change.flush({
+      firstName: 'Camille',
+      role: 'Student',
+      mustChangePassword: false,
+    });
+    await fixture.whenStable();
+
+    expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('mot de passe a été modifié');
+
+    page.querySelector<HTMLButtonElement>('.deconnexion')!.click();
+    http.expectOne({ method: 'POST', url: '/api/auth/logout' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    const loginForm = page.querySelector('form')!;
+    remplir(loginForm, { email: 'another@example.com', password: 'another-password' });
+    soumettre(loginForm, '/api/auth/login').flush({
+      firstName: 'Autre',
+      role: 'Student',
+      mustChangePassword: false,
+    });
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Tu es connecté.');
+    expect(page.querySelector('[role="status"]')?.textContent).not.toContain('mot de passe a été modifié');
   });
 
   it('affiche le lien vers les séances dans la navigation du client', async () => {
@@ -269,7 +325,7 @@ describe('Parcours du compte', () => {
 
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const buttons = page.querySelectorAll<HTMLButtonElement>('.carte button');
+    const buttons = page.querySelectorAll<HTMLButtonElement>('main .carte button');
     expect(buttons).toHaveLength(2);
 
     buttons[1].click();

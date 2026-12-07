@@ -1,0 +1,147 @@
+<h1>Gestion des comptes</h1>
+<p class="discret">
+  Créez et gérez les comptes Admin et Student. Vous pourrez réactiver un compte désactivé ultérieurement.
+</p>
+
+@if (error()) {
+  <p class="alerte" role="alert">{{ error() }}</p>
+}
+
+@if (temporaryPassword(); as password) {
+  <section class="carte mot-de-passe" aria-labelledby="temporary-password-title">
+    <h2 id="temporary-password-title">Mot de passe temporaire</h2>
+    <p>
+      Communiquez ce mot de passe à la personne concernée. Vous ne pourrez le consulter qu’une seule fois,
+      et elle devra le changer lors de sa première connexion.
+    </p>
+    <output aria-label="Mot de passe temporaire">{{ password }}</output>
+    <button type="button" class="secondaire" (click)="forgetTemporaryPassword()">
+      Mot de passe noté
+    </button>
+  </section>
+}
+
+<section class="carte" aria-labelledby="create-title">
+  <h2 id="create-title">Créer un compte</h2>
+  <form #accountForm="ngForm" class="formulaire" (ngSubmit)="createAccount()">
+    <div class="champs-nom">
+      <label>
+        Prénom
+        <input
+          name="firstName"
+          [(ngModel)]="firstName"
+          required
+          maxlength="50"
+          autocomplete="given-name"
+          [attr.aria-invalid]="fieldErrors()['firstName'] ? 'true' : null"
+        />
+        @if (fieldErrors()['firstName']) {
+          <span class="erreur-champ">{{ fieldErrors()['firstName'] }}</span>
+        }
+      </label>
+      <label>
+        Nom
+        <input
+          name="lastName"
+          [(ngModel)]="lastName"
+          required
+          maxlength="50"
+          autocomplete="family-name"
+          [attr.aria-invalid]="fieldErrors()['lastName'] ? 'true' : null"
+        />
+        @if (fieldErrors()['lastName']) {
+          <span class="erreur-champ">{{ fieldErrors()['lastName'] }}</span>
+        }
+      </label>
+    </div>
+    <label>
+      Adresse e-mail
+      <input
+        name="email"
+        type="email"
+        [(ngModel)]="email"
+        required
+        maxlength="255"
+        autocomplete="email"
+        [attr.aria-invalid]="fieldErrors()['email'] ? 'true' : null"
+      />
+      @if (fieldErrors()['email']) {
+        <span class="erreur-champ">{{ fieldErrors()['email'] }}</span>
+      }
+    </label>
+    <label>
+      Rôle
+      <select name="role" [(ngModel)]="role" required>
+        <option value="Student">Student</option>
+        <option value="Admin">Admin</option>
+      </select>
+    </label>
+    <button type="submit" [disabled]="accountForm.invalid || saving()">
+      {{ saving() ? 'Création en cours…' : 'Créer le compte' }}
+    </button>
+  </form>
+</section>
+
+<section aria-labelledby="accounts-title">
+  <div class="ligne entre">
+    <h2 id="accounts-title">Comptes existants</h2>
+    <button type="button" class="secondaire" [disabled]="loading()" (click)="loadAccounts()">
+      Actualiser
+    </button>
+  </div>
+
+  @if (loading()) {
+    <p role="status">Chargement des comptes…</p>
+  } @else if (accounts().length === 0) {
+    <p class="discret">Aucun compte Admin ou Student.</p>
+  } @else {
+    <div class="defilement">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Nom</th>
+            <th scope="col">E-mail</th>
+            <th scope="col">Rôle</th>
+            <th scope="col">État</th>
+            <th scope="col">Créé le</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (account of accounts(); track account.id) {
+            <tr>
+              <td>{{ account.firstName }} {{ account.lastName }}</td>
+              <td>{{ account.email }}</td>
+              <td>{{ accountRoleLabel(account.role) }}</td>
+              <td>
+                <span class="badge" [class.ok]="account.isActive" [class.non]="!account.isActive">
+                  {{ account.isActive ? 'Actif' : 'Désactivé' }}
+                </span>
+                @if (account.mustChangePassword) {
+                  <span class="badge attention">Mot de passe à changer</span>
+                }
+              </td>
+              <td>{{ account.createdAt | date: 'dd/MM/yyyy' }}</td>
+              <td>
+                <button
+                  type="button"
+                  [class.danger]="account.isActive"
+                  [class.secondaire]="!account.isActive"
+                  [disabled]="changingStatusId() !== null || account.id === session()?.id"
+                  [attr.title]="account.id === session()?.id ? 'Tu ne peux pas désactiver ton propre compte.' : null"
+                  (click)="toggleStatus(account)"
+                >
+                  @if (changingStatusId() === account.id) {
+                    Mise à jour…
+                  } @else {
+                    {{ account.isActive ? 'Désactiver' : 'Réactiver' }}
+                  }
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
