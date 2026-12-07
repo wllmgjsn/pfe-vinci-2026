@@ -75,17 +75,14 @@ public class SessionService
 
         reservation.Status = ReservationStatus.Cancelled;
         var sessionStart = GetSessionDateTime(session.StartsAt);
+        var clientName = await _db.Users
+            .Where(user => user.Id == clientId)
+            .Select(user => user.FirstName + " " + user.LastName)
+            .SingleAsync(cancellationToken);
         var message = creditRestored
-            ? $"Le client a annulé sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm}. Une séance lui a été restituée."
-            : $"Le client a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm}. Aucun crédit n’a été restitué.";
-        var administratorIds = await _db.Users
-            .Where(user => user.Role == Role.Admin)
-            .Select(user => user.Id)
-            .ToListAsync(cancellationToken);
-        foreach (var administratorId in administratorIds)
-        {
-            AddCancellationNotification(administratorId, message);
-        }
+            ? $"{clientName} a annulé sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Une séance lui a été restituée."
+            : $"{clientName} a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Aucun crédit n’a été restitué.";
+        await NotificationCenter.NotifyStaffAsync(_db, message, cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
