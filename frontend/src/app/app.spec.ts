@@ -24,9 +24,7 @@ describe('Parcours du compte', () => {
 
   afterEach(() => {
     // The header bell loads the notifications of a signed-in user.
-    http
-      .match('/api/notifications/me')
-      .forEach((request) => request.flush({ userId: 1, items: [] }));
+    http.match('/api/notifications/me').forEach((request) => request.flush({ userId: 1, items: [] }));
     http.verify();
   });
 
@@ -271,10 +269,7 @@ describe('Parcours du compte', () => {
       { ...session, id: 2, bookingBlockReason: 'NoCredits' },
     ];
     http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
-    http.expectOne('/api/sessions').flush([
-      { id: 1, ...session },
-      { id: 2, ...session },
-    ]);
+    http.expectOne('/api/sessions').flush([{ id: 1, ...session }, { id: 2, ...session }]);
 
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
@@ -282,28 +277,23 @@ describe('Parcours du compte', () => {
     expect(buttons).toHaveLength(2);
 
     buttons[1].click();
-    http
-      .expectOne({ method: 'POST', url: '/api/sessions/2/reservations' })
-      .flush({ error: 'Cette séance est complète.' }, { status: 409, statusText: 'Conflict' });
-    await fixture.whenStable();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain(
-      'Cette séance est complète.',
+    http.expectOne({ method: 'POST', url: '/api/sessions/2/reservations' }).flush(
+      { error: 'Cette séance est complète.' },
+      { status: 409, statusText: 'Conflict' },
     );
+    await fixture.whenStable();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Cette séance est complète.');
 
     buttons[0].click();
     http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
-      sessionId: 1,
-      remainingPlaces: 15,
-      remainingCredits: 0,
+      sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
     });
     await Promise.resolve();
     http.expectOne('/api/sessions').flush(updatedSchedule);
     await fixture.whenStable();
 
     const expectInactiveSessions = () => {
-      const [booked, unavailable] = page.querySelectorAll<HTMLElement>(
-        '.carte.reservation-inactive',
-      );
+      const [booked, unavailable] = page.querySelectorAll<HTMLElement>('.carte.reservation-inactive');
       expect(booked.textContent).toContain('15 / 16 places');
       expect(booked.textContent).toContain('Déjà réservée');
       expect(booked.querySelector('button')).toBeNull();

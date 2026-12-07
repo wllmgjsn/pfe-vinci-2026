@@ -16,22 +16,13 @@ export const routes: Routes = [
     path: 'reinitialiser-mot-de-passe',
     loadComponent: () => import('./pages/reset-password').then((page) => page.ResetPassword),
   },
-  {
-    path: 'inscription',
-    loadComponent: () => import('./pages/registration').then((page) => page.Registration),
-  },
-  {
-    path: 'formules',
-    loadComponent: () =>
-      import('./pages/subscription-plans').then((page) => page.SubscriptionPlans),
-  },
+  { path: 'inscription', loadComponent: () => import('./pages/registration').then((page) => page.Registration) },
+  { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
   {
     path: 'formules/:planId/achat',
     canActivate: [clientGuard],
     loadComponent: () =>
-      import('./pages/subscription-purchase/subscription-purchase').then(
-        (page) => page.SubscriptionPurchase,
-      ),
+      import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
   },
   {
     path: 'horaire/:sessionId/seance-unique',
@@ -39,10 +30,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/single-session-payment/single-session-payment').then((page) => page.SingleSessionPayment),
   },
-  {
-    path: 'horaire',
-    loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule),
-  },
+  { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
   {
     path: 'mon-planning',
     canActivate: [coachGuard],
@@ -62,14 +50,12 @@ export const routes: Routes = [
   {
     path: 'create-client-profile',
     canActivate: [staffGuard],
-    loadComponent: () =>
-      import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
+    loadComponent: () => import('./pages/create-profile').then((page) => page.UserProfileCreationForm),
   },
   {
     path: 'search-client',
     canActivate: [staffGuard],
-    loadComponent: () =>
-      import('./pages/search-client/search-client').then((page) => page.SearchClient),
+    loadComponent: () => import('./pages/search-client/search-client').then((page) => page.SearchClient),
   },
   {
     path: 'clients/:id',
