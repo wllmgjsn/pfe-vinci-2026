@@ -137,6 +137,6 @@ export class TimeSlots implements OnInit {
   private errorMessage(error: HttpErrorResponse): string {
     return error.status === 409
       ? (error.error?.error ?? 'Ce créneau chevauche un autre créneau.')
-      : 'L’opération a échoué. Réessaie dans un instant.';
+      : 'L’opération a échoué. Réessayez dans un instant.';
   }
 }

@@ -110,8 +110,8 @@ export class RangeCalendar implements OnInit {
 
   protected readonly summary = computed(() => {
     const { start, end } = this.value();
-    if (!start) return 'Choisis le premier jour de la fermeture.';
-    if (!end) return `Du ${this.format(start, 'd MMM yyyy')}… choisis le dernier jour.`;
+    if (!start) return 'Choisissez le premier jour de la fermeture.';
+    if (!end) return `Du ${this.format(start, 'd MMM yyyy')}… choisissez le dernier jour.`;
     if (start === end) return `Le ${this.format(start, 'd MMM yyyy')}`;
     return `Du ${this.format(start, 'd MMM')} au ${this.format(end, 'd MMM yyyy')}`;
   });

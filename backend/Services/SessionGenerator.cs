@@ -67,7 +67,7 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
         if (from < nextStart)
         {
             return new SavePlanningResult(
-                Error: $"Le planning a changé depuis la proposition : il doit maintenant commencer le {nextStart.ToString("d MMMM yyyy", French)}. Recommence la génération.",
+                Error: $"Le planning a changé depuis la proposition : il doit maintenant commencer le {nextStart.ToString("d MMMM yyyy", French)}. Recommencez la génération.",
                 IsConflict: true);
         }
 

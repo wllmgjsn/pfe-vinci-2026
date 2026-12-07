@@ -4,7 +4,7 @@
 
 @if (period(); as p) {
   <h2>Du {{ p.from | date: 'd MMMM' }} au {{ p.to | date: 'd MMMM yyyy' }} · {{ p.weeks }} semaines · {{ draft().length }} séances</h2>
-  <p class="discret">Brouillon : rien n'est enregistré avant la confirmation. Clique sur une séance pour la modifier.</p>
+  <p class="discret">Brouillon : rien n'est enregistré avant la confirmation. Cliquez sur une séance pour la modifier.</p>
 
   <div class="ligne entre navigation">
     <button type="button" class="secondaire" [disabled]="weekIndex() === 0" (click)="changeWeek(-1)">

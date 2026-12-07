@@ -182,7 +182,7 @@ export class Closures implements OnInit {
     return (
       error.error?.error ??
       validationMessages[0] ??
-      'L’opération a échoué. Réessaie dans un instant.'
+      'L’opération a échoué. Réessayez dans un instant.'
     );
   }
 }

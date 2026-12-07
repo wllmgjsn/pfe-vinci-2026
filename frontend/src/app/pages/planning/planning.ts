@@ -299,7 +299,7 @@ export class Planning {
 
   private validate(startsAt: Date, key: number | null, period: Period): string {
     if (Number.isNaN(startsAt.getTime())) {
-      return 'Indique une date et une heure valides.';
+      return 'Indiquez une date et une heure valides.';
     }
     const minutes = minutesOfDay(startsAt);
     if (minutes < EARLIEST_START || minutes > LATEST_START) {
@@ -350,7 +350,7 @@ export class Planning {
     return (
       error.error?.error ??
       validationMessages[0] ??
-      'L’opération a échoué. Réessaie dans un instant.'
+      'L’opération a échoué. Réessayez dans un instant.'
     );
   }
 }
