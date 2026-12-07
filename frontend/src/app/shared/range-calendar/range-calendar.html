@@ -1,0 +1,41 @@
+<div class="calendrier">
+  <div class="ligne entre entete">
+    <button type="button" class="secondaire nav" [disabled]="!canGoBack()" (click)="changeMonth(-1)" aria-label="Mois précédent">
+      ←
+    </button>
+    <strong class="mois" aria-live="polite">{{ monthLabel() }}</strong>
+    <button type="button" class="secondaire nav" [disabled]="!canGoForward()" (click)="changeMonth(1)" aria-label="Mois suivant">
+      →
+    </button>
+  </div>
+
+  <div class="jours-mois" role="grid">
+    @for (label of weekdays; track label) {
+      <span class="jour-semaine">{{ label }}</span>
+    }
+    @for (week of weeks(); track $index) {
+      @for (cell of week; track $index) {
+        @if (cell; as d) {
+          <button
+            type="button"
+            class="jour"
+            [class.bloque]="d.blocked"
+            [class.bord]="d.edge"
+            [class.plage]="d.inRange"
+            [class.aujourdhui]="d.today"
+            [disabled]="d.disabled"
+            [attr.aria-pressed]="d.edge || d.inRange"
+            [attr.aria-label]="d.key"
+            (click)="select(d)"
+          >
+            {{ d.day }}
+          </button>
+        } @else {
+          <span></span>
+        }
+      }
+    }
+  </div>
+
+  <p class="resume">{{ summary() }}</p>
+</div>

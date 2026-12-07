@@ -1,0 +1,70 @@
+<h2>Fermetures {{ year() }}</h2>
+
+<div class="ligne">
+  <button type="button" class="secondaire" [disabled]="pending()" (click)="changeYear(-1)">← {{ year() - 1 }}</button>
+  <strong>{{ year() }}</strong>
+  <button type="button" class="secondaire" [disabled]="pending()" (click)="changeYear(1)">{{ year() + 1 }} →</button>
+</div>
+<p class="discret">
+  Les séances programmées pendant une fermeture sont annulées, leurs inscrits remboursés et notifiés.
+  Raccourcir ou supprimer une fermeture ne rétablit pas les séances déjà annulées.
+</p>
+
+<p>
+  <button type="button" class="accent" [disabled]="pending() || !canAdd()" (click)="create()">Ajouter une fermeture</button>
+</p>
+
+@if (loading()) {
+  <p class="discret">Chargement…</p>
+} @else {
+  @for (c of closures(); track c.id) {
+    <div class="carte ligne entre" [class.passee]="isPast(c)">
+      <span>
+        <strong>
+          @if (c.startDate === c.endDate) {
+            Le {{ c.startDate | date: 'd MMM yyyy' }}
+          } @else {
+            Du {{ c.startDate | date: 'd MMM' }} au {{ c.endDate | date: 'd MMM yyyy' }}
+          }
+        </strong>
+        · {{ c.reason }}
+      </span>
+      @if (!isPast(c)) {
+        <span class="ligne">
+          <button type="button" class="secondaire" [disabled]="pending()" (click)="edit(c)">Modifier</button>
+          <button type="button" class="danger" [disabled]="pending()" (click)="remove(c)">Supprimer</button>
+        </span>
+      }
+    </div>
+  } @empty {
+    <p>Aucune fermeture en {{ year() }}.</p>
+  }
+}
+
+<dialog #formDialog class="carte" aria-labelledby="closure-form-title" (close)="formOpen.set(false)">
+  <form class="formulaire" (ngSubmit)="save()">
+    <h2 id="closure-form-title">{{ editingId() !== null ? 'Modifier la fermeture' : 'Nouvelle fermeture' }}</h2>
+    @if (formOpen()) {
+      <app-range-calendar
+        [min]="calendarMin()"
+        [startMax]="calendarStartMax()"
+        [max]="calendarMax()"
+        [blocked]="blocked()"
+        [(value)]="range"
+      />
+    }
+    <label>
+      Raison
+      <input name="reason" required maxlength="255" placeholder="ex. Vacances de Noël" [(ngModel)]="reason" />
+    </label>
+    @if (formError()) {
+      <p class="badge non" role="alert">{{ formError() }}</p>
+    }
+    <div class="ligne">
+      <button type="submit" class="accent" [disabled]="pending() || !range.start || !range.end || !reason.trim()">
+        Enregistrer
+      </button>
+      <button type="button" class="secondaire" (click)="closeForm()">Annuler</button>
+    </div>
+  </form>
+</dialog>
