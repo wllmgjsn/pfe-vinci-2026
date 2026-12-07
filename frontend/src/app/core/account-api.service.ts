@@ -16,6 +16,16 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface PasswordResetRequest {
+  email: string;
+}
+
+export interface ConfirmPasswordResetRequest {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
 export interface AccountSession {
   firstName: string;
   role: string;
@@ -53,6 +63,14 @@ export class AccountApi {
 
   register(request: RegisterAccountRequest): Observable<RegisterAccountResponse> {
     return this.http.post<RegisterAccountResponse>(`${this.baseUrl}/register`, request);
+  }
+
+  requestPasswordReset(request: PasswordResetRequest): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/password-reset/request`, request);
+  }
+
+  confirmPasswordReset(request: ConfirmPasswordResetRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/password-reset/confirm`, request);
   }
 
   login(request: LoginRequest): Observable<AccountSession> {
