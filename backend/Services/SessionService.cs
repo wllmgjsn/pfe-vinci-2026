@@ -292,9 +292,27 @@ public class SessionService
             return new CancelSessionResult(CancelSessionStatus.SessionStarted);
         }
 
+        await CancelLoadedSessionAsync(session, normalizedReason, cancellationToken);
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new CancelSessionResult(CancelSessionStatus.Cancelled);
+    }
+
+    /// <summary>
+    /// Annule une séance déjà chargée (et verrouillée) dans la transaction en cours :
+    /// rembourse et annule ses réservations, puis notifie les inscrits. N'enregistre rien.
+    /// Renvoie le nombre d'inscrits notifiés.
+    /// </summary>
+    internal async Task<int> CancelLoadedSessionAsync(
+        Session session,
+        string reason,
+        CancellationToken cancellationToken)
+    {
         var reservations = await _db.Reservations
             .Where(reservation =>
-                reservation.SessionId == sessionId &&
+                reservation.SessionId == session.Id &&
                 reservation.Status != ReservationStatus.Cancelled)
             .OrderBy(reservation => reservation.SubscriptionId)
             .ThenBy(reservation => reservation.ClientId)
@@ -303,20 +321,17 @@ public class SessionService
         await RefundAndCancelReservationsAsync(reservations, cancellationToken);
 
         session.Status = SessionStatus.Cancelled;
-        session.CancellationReason = normalizedReason;
+        session.CancellationReason = reason;
 
         foreach (var reservation in reservations)
         {
             AddCancellationNotification(
                 reservation.ClientId,
                 $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} est annulée. " +
-                $"Motif : {normalizedReason}");
+                $"Motif : {reason}");
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        return new CancelSessionResult(CancelSessionStatus.Cancelled);
+        return reservations.Count;
     }
 
     public async Task<RemoveClientFromSessionResult> RemoveClientFromSessionAsync(
