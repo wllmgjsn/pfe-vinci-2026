@@ -99,7 +99,8 @@ public static class AuthEndpoints
     private static IResult Session(HttpContext context, User user)
     {
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new SessionResponse(user.FirstName, user.Role.ToString()));
+        return Results.Ok(new SessionResponse(
+            user.Id, user.FirstName, user.Role.ToString(), user.MustChangePassword));
     }
 
     private static ClaimsPrincipal CreatePrincipal(User user)

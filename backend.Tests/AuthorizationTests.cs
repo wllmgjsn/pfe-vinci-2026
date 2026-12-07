@@ -100,6 +100,30 @@ public sealed class AuthorizationTests
         temporaryPasswordRequest.Headers.Add("X-Test-Temporary-Password", "true");
         using var temporaryPasswordResponse = await client.SendAsync(temporaryPasswordRequest);
         Assert.Equal(HttpStatusCode.Forbidden, temporaryPasswordResponse.StatusCode);
+
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.Add(new User
+            {
+                Role = Role.Admin,
+                FirstName = "Admin",
+                LastName = "Test",
+                Email = "admin@example.com",
+                PasswordHash = "test-hash",
+                MustChangePassword = true
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var temporarySessionRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/session");
+        temporarySessionRequest.Headers.Add("X-Test-Role", Role.Admin.ToString());
+        temporarySessionRequest.Headers.Add("X-Test-Temporary-Password", "true");
+        using var temporarySessionResponse = await client.SendAsync(temporarySessionRequest);
+        Assert.Equal(HttpStatusCode.OK, temporarySessionResponse.StatusCode);
+        Assert.Contains(
+            "\"id\":1,\"firstName\":\"Admin\",\"role\":\"Admin\",\"mustChangePassword\":true",
+            await temporarySessionResponse.Content.ReadAsStringAsync());
     }
 
     [Fact]
