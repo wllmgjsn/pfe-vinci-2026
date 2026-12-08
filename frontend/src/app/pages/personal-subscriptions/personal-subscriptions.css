@@ -51,43 +51,6 @@ h2 {
   position: relative;
 }
 
-.info {
-  display: inline-grid;
-  width: 1.15rem;
-  height: 1.15rem;
-  margin-left: 0.3rem;
-  place-items: center;
-  padding: 0;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--gris);
-  font: italic 600 0.75rem/1 Georgia, serif;
-  vertical-align: text-bottom;
-  cursor: help;
-}
-
-.info-bubble {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  left: 0;
-  z-index: 1;
-  visibility: hidden;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  background: var(--petrole-fonce);
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 400;
-}
-
-.info:hover + .info-bubble,
-.info:focus + .info-bubble,
-.info-bubble:hover {
-  visibility: visible;
-}
-
 dl {
   margin: 0;
   padding-top: 0.6rem;

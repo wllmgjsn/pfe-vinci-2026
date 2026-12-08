@@ -120,11 +120,25 @@
                 {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
               </button>
               @if (s.reusableSingleSessionId != null) {
-                <button type="button" class="accent"
-                        [disabled]="bookingId() !== null"
-                        (click)="bookWithSingleSession(s)">
-                  Utiliser ma séance unique
-                </button>
+                <span class="single-session-reuse">
+                  <button type="button" class="accent"
+                          [disabled]="bookingId() !== null"
+                          (click)="bookWithSingleSession(s)">
+                    Utiliser une séance unique ({{ s.reusableSingleSessionCount }})
+                  </button>
+                  <button type="button" class="info" aria-label="À propos de vos séances uniques"
+                          [attr.aria-describedby]="'single-session-info-' + s.id">
+                    i
+                  </button>
+                  <span class="info-bubble" role="tooltip" [id]="'single-session-info-' + s.id">
+                    @if (s.reusableSingleSessionCount === 1) {
+                      Il vous reste une séance unique annulée : utilisez-la pour réserver sans payer à nouveau.
+                    } @else {
+                      Il vous reste {{ s.reusableSingleSessionCount }} séances uniques annulées : utilisez-les pour
+                      réserver sans payer à nouveau.
+                    }
+                  </span>
+                </span>
               }
               @if (s.singleSessionPrice != null) {
                 <a class="bouton secondaire" [routerLink]="['/horaires', s.id, 'seance-unique']">

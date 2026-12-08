@@ -164,6 +164,7 @@ public sealed class BookingServiceTests
         var booked = await Book(db, oneOff, session, oneOff.Id);
 
         Assert.Equal(oneOff.Id, offered.ReusableSingleSessionId);
+        Assert.Equal(1, offered.ReusableSingleSessionCount);
         Assert.Null(listed.StartDate);
         Assert.Equal(BookingFailure.NoActiveSubscription, withoutAsking.Failure);
         Assert.Null(booked.Failure);

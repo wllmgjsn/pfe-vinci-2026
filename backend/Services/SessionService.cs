@@ -148,6 +148,7 @@ public class SessionService
             var needsChoice = false;
             string? warning = null;
             int? oneOffId = null;
+            var oneOffCount = 0;
             if (canRequestBooking)
             {
                 if (s.StartsAt <= now)
@@ -161,7 +162,9 @@ public class SessionService
                     reason = choice.Failure;
                     needsChoice = choice.Covering is null && choice.Moves.Count > 0;
                     warning = RunningOutWarning(choice.Covering, today);
-                    oneOffId = SubscriptionPeriod.ChooseOneOff(candidates, s.ActivityType)?.Subscription.Id;
+                    var oneOffs = SubscriptionPeriod.UnusedOneOffs(candidates, s.ActivityType).ToList();
+                    oneOffId = oneOffs.FirstOrDefault()?.Subscription.Id;
+                    oneOffCount = oneOffs.Count;
                 }
             }
 
@@ -171,7 +174,7 @@ public class SessionService
                 : null;
             return new ScheduleSessionResponse(s.Id, s.ActivityType.ToString(), s.StartsAt,
                 s.MaxParticipants, s.RemainingPlaces, s.Status.ToString(), s.CancellationReason,
-                s.IsBooked, reason?.ToString(), price, needsChoice, warning, oneOffId);
+                s.IsBooked, reason?.ToString(), price, needsChoice, warning, oneOffId, oneOffCount);
         }).ToList();
     }
 
@@ -587,7 +590,7 @@ public class SessionService
             var id = requestedId
                 ?? choice.Covering?.Candidate.Subscription.Id
                 ?? (allowDateChange
-                    ? SubscriptionPeriod.ChooseOneOff(candidates, activity)?.Subscription.Id
+                    ? SubscriptionPeriod.UnusedOneOffs(candidates, activity).FirstOrDefault()?.Subscription.Id
                         ?? choice.Moves.FirstOrDefault()?.Candidate.Subscription.Id
                     : null);
             if (id is null)

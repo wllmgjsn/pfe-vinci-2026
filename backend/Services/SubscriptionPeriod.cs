@@ -93,16 +93,16 @@ public static class SubscriptionPeriod
         return dates.Max() <= end ? new(candidate, start, end, ChangesDates: true) : null;
     }
 
-    // The oldest unused one-off for this activity.
-    public static BookingCandidate? ChooseOneOff(IEnumerable<BookingCandidate> candidates, ActivityType activity) =>
+    // The unused one-offs for this activity, oldest first.
+    public static IEnumerable<BookingCandidate> UnusedOneOffs(
+        IEnumerable<BookingCandidate> candidates, ActivityType activity) =>
         candidates
             .Where(c => c.Subscription.Plan.ActivityType == activity && c.Subscription.Plan.ValidityDuration == 0
                 && c.Subscription.SessionsUsed < c.Subscription.Plan.SessionCount)
             .OrderBy(c => c.Subscription.PurchasedAt)
-            .ThenBy(c => c.Subscription.Id)
-            .FirstOrDefault();
+            .ThenBy(c => c.Subscription.Id);
 
-    // Packs only: a one-off is used on request, see ChooseOneOff.
+    // Packs only: a one-off is used on request, see UnusedOneOffs.
     public static BookingChoice Choose(
         IEnumerable<BookingCandidate> candidates, ActivityType activity, DateOnly date, DateOnly today,
         ClosureCalendar closures)
