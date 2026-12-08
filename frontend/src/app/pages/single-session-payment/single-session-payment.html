@@ -24,7 +24,7 @@
         }
 
         <div class="actions">
-          <a class="secondary" routerLink="/horaire">Retour à l’horaire</a>
+          <a class="secondary" routerLink="/horaires">Retour à l’horaire</a>
           @if (!booked()) {
             <button type="button" [disabled]="pending()" (click)="pay()">
               {{ pending() ? 'Paiement en cours…' : 'Payer en ligne' }}
@@ -33,7 +33,7 @@
         </div>
       </article>
     } @else {
-      <a routerLink="/horaire">Retour à l’horaire</a>
+      <a routerLink="/horaires">Retour à l’horaire</a>
     }
   }
 </section>

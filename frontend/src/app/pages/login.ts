@@ -4,11 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
 import { AccountApi } from '../core/account-api.service';
+import { Welcome } from '../shared/welcome/welcome';
 
 @Component({
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Welcome],
   templateUrl: './login.html',
-  host: { class: 'account-card' },
+  // Une fois connecté, l'écran d'accueil occupe toute la largeur.
+  host: { '[class.account-card]': '!session()' },
 })
 export class Login implements OnInit {
   private readonly accountApi = inject(AccountApi);
