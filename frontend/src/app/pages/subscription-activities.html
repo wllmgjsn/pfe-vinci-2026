@@ -1,0 +1,13 @@
+<section aria-labelledby="activities-title">
+  <h1 id="activities-title">Nos formules</h1>
+  <p class="intro">Choisissez une activité pour découvrir les formules disponibles.</p>
+
+  <div class="activities-grid">
+    @for (activity of activities; track activity.path) {
+      <a class="activity-card" [routerLink]="['/formules', activity.path]">
+        <span class="activity-name">{{ activity.name }}</span>
+        <span class="activity-action">Voir les formules <span aria-hidden="true">→</span></span>
+      </a>
+    }
+  </div>
+</section>

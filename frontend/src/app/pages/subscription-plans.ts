@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AccountApi } from '../core/account-api.service';
 import { STAFF_ROLES } from '../core/staff.guard';
+import { Activity } from '../core/schedule-api.service';
 import { SubscriptionPlan, SubscriptionPlanApi } from '../core/subscription-plan-api.service';
 
 @Component({
@@ -13,21 +15,35 @@ import { SubscriptionPlan, SubscriptionPlanApi } from '../core/subscription-plan
   host: { class: 'plans-page' },
 })
 export class SubscriptionPlans implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly subscriptionPlanApi = inject(SubscriptionPlanApi);
   private readonly accountApi = inject(AccountApi);
+  private requestId = 0;
   private readonly priceFormatter = new Intl.NumberFormat('fr-FR', {
     style: 'currency',
     currency: 'EUR',
   });
 
+  protected readonly activityType = signal<Activity | null>(null);
   protected readonly plans = signal<SubscriptionPlan[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   // Staff members do not buy subscriptions.
   protected readonly isStaff = computed(() => STAFF_ROLES.includes(this.accountApi.current()?.role ?? ''));
 
-  async ngOnInit(): Promise<void> {
-    await this.loadPlans();
+  ngOnInit(): void {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const activity = this.toActivity(params.get('activity'));
+      if (!activity) {
+        void this.router.navigateByUrl('/formules');
+        return;
+      }
+
+      this.activityType.set(activity);
+      void this.loadPlans(activity);
+    });
   }
 
   protected formatPrice(price: number): string {
@@ -57,23 +73,41 @@ export class SubscriptionPlans implements OnInit {
   }
 
   protected retry(): void {
-    void this.loadPlans();
+    const activity = this.activityType();
+    if (activity) {
+      void this.loadPlans(activity);
+    }
   }
 
-  private async loadPlans(): Promise<void> {
+  private async loadPlans(activity: Activity): Promise<void> {
+    const requestId = ++this.requestId;
     this.loading.set(true);
     this.error.set('');
 
     try {
-      this.plans.set(await firstValueFrom(this.subscriptionPlanApi.getAquabikePlans()));
+      const plans = await firstValueFrom(this.subscriptionPlanApi.getAvailablePlans());
+      if (requestId === this.requestId) {
+        this.plans.set(plans.filter((plan) => plan.activityType === activity));
+      }
     } catch (error) {
-      this.error.set(
-        error instanceof HttpErrorResponse && error.status === 0
-          ? 'Impossible de joindre le serveur. Vérifiez que le backend est démarré.'
-          : 'Les formules n’ont pas pu être chargées. Réessayez plus tard.',
-      );
+      if (requestId === this.requestId) {
+        this.error.set(
+          error instanceof HttpErrorResponse && error.status === 0
+            ? 'Impossible de joindre le serveur. Vérifiez que le backend est démarré.'
+            : 'Les formules n’ont pas pu être chargées. Réessaiez plus tard.',
+        );
+      }
     } finally {
-      this.loading.set(false);
+      if (requestId === this.requestId) {
+        this.loading.set(false);
+      }
     }
+  }
+
+  private toActivity(value: string | null): Activity | null {
+    if (value === 'aquabike') return 'Aquabike';
+    if (value === 'aquapower') return 'Aquapower';
+    if (value === 'aquagym') return 'Aquagym';
+    return null;
   }
 }

@@ -5,14 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Endpoints;
 
-public sealed record SubscriptionPlanResponse(
-    int Id,
-    string Name,
-    int SessionCount,
-    int ValidityDuration,
-    string DurationUnit,
-    decimal Price);
-
 public sealed record ActivityPlanResponse(
     int Id,
     string ActivityType,
@@ -26,9 +18,9 @@ public static class SubscriptionPlanEndpoints
 {
     public static IEndpointRouteBuilder MapSubscriptionPlanEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/subscription-plans", GetAquabikePlans)
+        endpoints.MapGet("/api/subscription-plans", GetAllPlans)
             .AllowAnonymous()
-            .WithName("GetAquabikeSubscriptionPlans")
+            .WithName("GetSubscriptionPlans")
             .WithTags("Subscription plans");
 
         // Every activity, for the counter sale: staff only.
@@ -54,28 +46,6 @@ public static class SubscriptionPlanEndpoints
             .Select(plan => new ActivityPlanResponse(
                 plan.Id,
                 plan.ActivityType.ToString(),
-                plan.Name,
-                plan.SessionCount,
-                plan.ValidityDuration,
-                plan.DurationUnit.ToString(),
-                plan.Price))
-            .ToListAsync(cancellationToken);
-
-        return Results.Ok(plans);
-    }
-
-    private static async Task<IResult> GetAquabikePlans(
-        AppDbContext db,
-        CancellationToken cancellationToken)
-    {
-        var plans = await db.SubscriptionPlans
-            .AsNoTracking()
-            .Where(plan => plan.ActivityType == ActivityType.Aquabike && plan.IsActive)
-            .OrderBy(plan => plan.ValidityDuration *
-                (plan.DurationUnit == DurationUnit.Month ? 30 : 7))
-            .ThenBy(plan => plan.SessionCount)
-            .Select(plan => new SubscriptionPlanResponse(
-                plan.Id,
                 plan.Name,
                 plan.SessionCount,
                 plan.ValidityDuration,
