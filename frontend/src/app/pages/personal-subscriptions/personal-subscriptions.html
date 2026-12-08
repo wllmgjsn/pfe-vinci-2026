@@ -43,9 +43,26 @@
         </p>
 
         @if (!subscription.startDate) {
-          <p class="period-note">
-            La validité commencera à la date de la première séance réservée.
-          </p>
+          <dl>
+            <div class="period-pending">
+              <dt>Valable jusqu’au</dt>
+              <dd>
+                À déterminer
+                <button
+                  type="button"
+                  class="info"
+                  aria-label="Comment la validité est déterminée"
+                  [attr.aria-describedby]="'period-info-' + subscription.id"
+                >
+                  i
+                </button>
+                <span class="info-bubble" role="tooltip" [id]="'period-info-' + subscription.id">
+                  La validité de cet abonnement commencera à la date de la première séance réservée en dehors des
+                  plages de validité des abonnements actifs pour cette activité.
+                </span>
+              </dd>
+            </div>
+          </dl>
         } @else {
           <dl>
             @if (subscription.status === 'Inactive') {
