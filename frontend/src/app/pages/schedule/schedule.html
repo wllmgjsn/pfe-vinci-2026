@@ -132,10 +132,10 @@
                   </button>
                   <span class="info-bubble" role="tooltip" [id]="'single-session-info-' + s.id">
                     @if (s.reusableSingleSessionCount === 1) {
-                      Il vous reste une séance unique annulée : utilisez-la pour réserver sans payer à nouveau.
+                      Vous avez annulé une séance unique : vous pouvez réserver une autre sans payer à nouveau.
                     } @else {
-                      Il vous reste {{ s.reusableSingleSessionCount }} séances uniques annulées : utilisez-les pour
-                      réserver sans payer à nouveau.
+                      Vous avez annulé {{ s.reusableSingleSessionCount }} séances uniques : vous pouvez les utiliser pour
+                      réserver d'autres séances sans payer à nouveau.
                     }
                   </span>
                 </span>
