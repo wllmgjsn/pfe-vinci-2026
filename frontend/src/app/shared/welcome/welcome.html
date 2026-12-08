@@ -1,4 +1,9 @@
-<h1 id="login-title">Bienvenue, {{ firstName() }}</h1>
+<header>
+  <h1 id="login-title">Bienvenue, {{ firstName() }}</h1>
+  @if (role() !== 'Client') {
+    <p class="role">{{ roleLabel() }}</p>
+  }
+</header>
 
 <div class="scene">
   <div aria-hidden="true">
