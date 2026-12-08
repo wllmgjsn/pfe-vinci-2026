@@ -36,8 +36,6 @@ export class Welcome {
     switch (this.role()) {
       case 'Client':
         return { url: '/historique-reservations', text: 'Mes séances' };
-      case 'Coach':
-        return { url: '/mon-planning', text: 'Mon planning' };
       default:
         return { url: '/search-client', text: 'Rechercher un client' };
     }

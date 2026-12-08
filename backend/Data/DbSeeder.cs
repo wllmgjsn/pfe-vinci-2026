@@ -215,7 +215,6 @@ public static class DbSeeder
                     ActivityType = seed.ActivityType,
                     DayOfWeek = seed.DayOfWeek,
                     StartTime = startTime
-                    // DefaultCoachId stays null until coaches exist
                 });
             }
         }

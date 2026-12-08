@@ -193,23 +193,6 @@ public class SessionService
             : null;
     }
 
-    public Task<List<CoachScheduleSessionResponse>> GetCoachScheduleAsync(
-        int coachId,
-        CancellationToken cancellationToken) =>
-        _db.Sessions
-            .AsNoTracking()
-            .Where(session => session.CoachId == coachId)
-            .OrderBy(session => session.StartsAt)
-            .Select(session => new CoachScheduleSessionResponse(
-                session.Id,
-                session.ActivityType,
-                session.StartsAt,
-                session.Status,
-                session.MaxParticipants,
-                OccupiedPlaces(_db.Reservations)
-                    .Count(reservation => reservation.SessionId == session.Id)))
-            .ToListAsync(cancellationToken);
-
     internal static IQueryable<Reservation> OccupiedPlaces(IQueryable<Reservation> reservations) =>
         reservations.Where(r => r.Status != ReservationStatus.Cancelled);
 

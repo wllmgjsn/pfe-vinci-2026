@@ -190,50 +190,6 @@ describe('Parcours du compte', () => {
     expect(link?.textContent).toContain('Mes séances');
   });
 
-  it('affiche le lien Mon planning au coach et lui ouvre sa page dédiée', async () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const login = firstValueFrom(
-      TestBed.inject(AccountApi).login({ email, password }),
-    );
-    http.expectOne({ method: 'POST', url: '/api/auth/login' })
-      .flush({ firstName: 'Camille', role: 'Coach' });
-    await login;
-    fixture.detectChanges();
-
-    const page = fixture.nativeElement as HTMLElement;
-    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
-      .find((anchor) => anchor.getAttribute('href') === '/mon-planning');
-    expect(link?.textContent).toContain('Mon planning');
-
-    const navigation = router.navigateByUrl('/mon-planning');
-    await new Promise((resolve) => setTimeout(resolve));
-    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Coach' });
-    await navigation;
-    fixture.detectChanges();
-    http.expectOne('/api/sessions/mine').flush([]);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(router.url).toBe('/mon-planning');
-    expect(page.querySelector('h1')?.textContent).toContain('Mon planning');
-  });
-
-  it('redirige les autres rôles hors de Mon planning', async () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const navigation = router.navigateByUrl('/mon-planning');
-    await new Promise((resolve) => setTimeout(resolve));
-    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
-    await navigation;
-    fixture.detectChanges();
-    http.expectOne('/api/sessions').flush([]);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(router.url).toBe('/horaires');
-  });
-
   it('propose les activités sur la page des formules sans charger leurs plans', async () => {
     const fixture = TestBed.createComponent(App);
     await router.navigateByUrl('/formules');
