@@ -12,6 +12,15 @@ public class SessionService
     private static readonly TimeZoneInfo SessionTimeZone =
         TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
 
+    // A session starting at this local time or later is an evening session.
+    private static readonly TimeOnly EveningStart = new(17, 0);
+
+    // UC50: evening sessions are checked the same day, the others the evening before.
+    public static readonly TimeOnly EveningSessionsCheckTime = new(13, 0);
+    public static readonly TimeOnly MorningSessionsCheckTime = new(20, 0);
+
+    private const string UnderbookedReason = "Nombre d’inscrits insuffisant (6 ou moins).";
+
     private readonly AppDbContext _db;
     private readonly TimeProvider _timeProvider;
 
@@ -95,7 +104,7 @@ public class SessionService
         var localStart = TimeZoneInfo.ConvertTimeFromUtc(
             DateTime.SpecifyKind(sessionStartsAtUtc, DateTimeKind.Utc),
             SessionTimeZone);
-        var localDeadline = localStart.TimeOfDay >= new TimeSpan(17, 0, 0)
+        var localDeadline = localStart.TimeOfDay >= EveningStart.ToTimeSpan()
             ? localStart.Date.AddHours(12)
             : localStart.Date.AddDays(-1).AddHours(20);
 
@@ -410,17 +419,91 @@ public class SessionService
         var notified = await CancelLoadedSessionAsync(
             session, normalizedReason, cancellationToken, extendSubscriptions: true);
 
-        await NotificationCenter.NotifyStaffAsync(
-            _db,
-            $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} a été annulée " +
-            $"({notified} inscrit(s) prévenu(s)). Motif : {normalizedReason}",
-            cancellationToken);
+        await NotifyStaffOfCancellationAsync(session, notified, normalizedReason, cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new CancelSessionResult(CancelSessionStatus.Cancelled);
     }
+
+    /// <summary>
+    /// UC50 : séances à vérifier à cette échéance (heure de Bruxelles). À 13 h, celles du soir
+    /// même ; à 20 h, celles du lendemain qui commencent avant 17 h.
+    /// </summary>
+    public async Task<List<int>> GetSessionsToCheckAsync(
+        DateTime localCheckTime,
+        CancellationToken cancellationToken)
+    {
+        var checkDate = DateOnly.FromDateTime(localCheckTime);
+        var checkTime = TimeOnly.FromDateTime(localCheckTime);
+        DateTime fromUtc, toUtc;
+        if (checkTime == EveningSessionsCheckTime)
+        {
+            fromUtc = SessionGenerator.ToUtc(checkDate, EveningStart);
+            toUtc = SessionGenerator.ToUtc(checkDate.AddDays(1), TimeOnly.MinValue);
+        }
+        else if (checkTime == MorningSessionsCheckTime)
+        {
+            fromUtc = SessionGenerator.ToUtc(checkDate.AddDays(1), TimeOnly.MinValue);
+            toUtc = SessionGenerator.ToUtc(checkDate.AddDays(1), EveningStart);
+        }
+        else
+        {
+            throw new ArgumentOutOfRangeException(nameof(localCheckTime), localCheckTime, "Not a check time.");
+        }
+
+        return await _db.Sessions
+            .Where(s => s.Status == SessionStatus.Scheduled && s.StartsAt >= fromUtc && s.StartsAt < toUtc)
+            .OrderBy(s => s.StartsAt)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// UC50 : annule la séance si elle compte trop peu d'inscrits, restitue leur séance,
+    /// prolonge leur abonnement et les prévient. Renvoie vrai si la séance a été annulée.
+    /// </summary>
+    public async Task<bool> CancelIfUnderbookedAsync(int sessionId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+
+        var session = await LockSessionAsync(sessionId, cancellationToken);
+        if (session is null
+            || session.Status != SessionStatus.Scheduled
+            || session.StartsAt <= _timeProvider.GetUtcNow().UtcDateTime)
+        {
+            return false;
+        }
+
+        var registered = await OccupiedPlaces(_db.Reservations)
+            .CountAsync(r => r.SessionId == sessionId, cancellationToken);
+        if (registered > Session.MaxParticipantsForAutoCancellation)
+        {
+            return false;
+        }
+
+        var notified = await CancelLoadedSessionAsync(
+            session, UnderbookedReason, cancellationToken, extendSubscriptions: true);
+        await NotifyStaffOfCancellationAsync(session, notified, UnderbookedReason, cancellationToken);
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private Task NotifyStaffOfCancellationAsync(
+        Session session,
+        int notified,
+        string reason,
+        CancellationToken cancellationToken) =>
+        NotificationCenter.NotifyStaffAsync(
+            _db,
+            $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} a été annulée " +
+            $"({notified} inscrit(s) prévenu(s)). Motif : {reason}",
+            cancellationToken);
 
     /// <summary>
     /// Annule une séance déjà chargée (et verrouillée) dans la transaction en cours :

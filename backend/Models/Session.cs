@@ -8,6 +8,9 @@ public class Session
     /// <summary>Nombre de places proposé par défaut pour une nouvelle séance.</summary>
     public const int DefaultMaxParticipants = 16;
 
+    /// <summary>Une séance avec ce nombre d'inscrits ou moins est annulée automatiquement (UC50).</summary>
+    public const int MaxParticipantsForAutoCancellation = 6;
+
     public int Id { get; set; }
     public ActivityType ActivityType { get; set; }
     public DateTime StartsAt { get; set; }               // date + time, always stored in UTC
