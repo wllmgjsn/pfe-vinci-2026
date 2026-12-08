@@ -273,6 +273,7 @@ describe('Parcours du compte', () => {
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquagym');
     expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
+    expect(page.querySelector<HTMLAnchorElement>('.back-link')?.getAttribute('href')).toBe('/formules');
     expect(page.querySelectorAll('.plan-card')).toHaveLength(1);
     expect(page.textContent).toContain('Aquagym - 10 séances');
     expect(page.textContent).not.toContain('Aquabike - 10 séances');
