@@ -282,7 +282,7 @@ export class Planning {
       this.period.set(null);
       this.closeConfirm();
       this.ui.afficher(`${created} séances enregistrées.`);
-      await this.router.navigateByUrl('/horaire');
+      await this.router.navigateByUrl('/horaires');
     } catch (error) {
       this.closeConfirm();
       this.error.set(this.errorMessage(error as HttpErrorResponse));

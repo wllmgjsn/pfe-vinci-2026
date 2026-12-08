@@ -69,7 +69,7 @@ export class SubscriptionPlans implements OnInit {
       return '/connexion';
     }
 
-    return plan.validityDuration === 0 ? '/horaire' : ['/formules', plan.id, 'achat'];
+    return plan.validityDuration === 0 ? '/horaires' : ['/formules', plan.id, 'achat'];
   }
 
   protected retry(): void {

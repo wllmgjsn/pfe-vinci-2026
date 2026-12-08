@@ -119,7 +119,7 @@ describe('Parcours du compte', () => {
     const { fixture, page, form } = await ouvrir('/');
     expect(router.url).toBe('/connexion');
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaire', '/connexion', '/inscription'],
+      ['/formules', '/horaires', '/connexion', '/inscription'],
     );
 
     remplir(form, { email, password: 'incorrect' });
@@ -137,7 +137,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaire', '/search-client', '/create-client-profile'],
+      ['/formules', '/horaires', '/search-client', '/create-client-profile'],
     );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
@@ -205,7 +205,7 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(router.url).toBe('/horaire');
+    expect(router.url).toBe('/horaires');
   });
 
   it('propose les activités sur la page des formules sans charger leurs plans', async () => {
@@ -324,7 +324,7 @@ describe('Parcours du compte', () => {
 
   it('grise une réservation confirmée et les séances sans crédit, même en rouvrant l’horaire', async () => {
     const fixture = TestBed.createComponent(App);
-    await router.navigateByUrl('/horaire');
+    await router.navigateByUrl('/horaires');
     fixture.detectChanges();
 
     const startsAt = new Date();
@@ -348,10 +348,14 @@ describe('Parcours du compte', () => {
 
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const buttons = page.querySelectorAll<HTMLButtonElement>('.carte button');
-    expect(buttons).toHaveLength(2);
+    const choose = (index: number) => {
+      page.querySelectorAll<HTMLButtonElement>('.creneau')[index].click();
+      fixture.detectChanges();
+      return page.querySelector<HTMLElement>('.session-card')!;
+    };
+    expect(page.querySelectorAll('.creneau')).toHaveLength(2);
 
-    buttons[1].click();
+    choose(1).querySelector('button')!.click();
     http.expectOne({ method: 'POST', url: '/api/sessions/2/reservations' }).flush(
       { error: 'Cette séance est complète.' },
       { status: 409, statusText: 'Conflict' },
@@ -359,7 +363,7 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Cette séance est complète.');
 
-    buttons[0].click();
+    choose(0).querySelector('button')!.click();
     http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
       sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
     });
@@ -367,19 +371,23 @@ describe('Parcours du compte', () => {
     http.expectOne('/api/sessions').flush(updatedSchedule);
     await fixture.whenStable();
 
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
+
     const expectInactiveSessions = () => {
-      const [booked, unavailable] = page.querySelectorAll<HTMLElement>('.carte.reservation-inactive');
+      const unavailable = choose(1);
+      expect(unavailable.classList).toContain('reservation-inactive');
+      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
+      const booked = choose(0);
+      expect(booked.classList).toContain('reservation-inactive');
       expect(booked.textContent).toContain('15 / 16 places');
       expect(booked.textContent).toContain('Déjà réservée');
       expect(booked.querySelector('button')).toBeNull();
-      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
-      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
     };
     expectInactiveSessions();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
 
     await router.navigateByUrl('/inscription');
-    await router.navigateByUrl('/horaire');
+    await router.navigateByUrl('/horaires');
     fixture.detectChanges();
     http.expectOne('/api/sessions').flush(updatedSchedule);
     await Promise.resolve();
@@ -389,7 +397,7 @@ describe('Parcours du compte', () => {
 
   it('affiche la séance unique à côté de l’abonnement et propose un seul paiement en ligne', async () => {
     const fixture = TestBed.createComponent(App);
-    await router.navigateByUrl('/horaire');
+    await router.navigateByUrl('/horaires');
     fixture.detectChanges();
 
     const startsAt = new Date();
@@ -422,7 +430,7 @@ describe('Parcours du compte', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
     await fixture.whenStable();
-    expect(router.url).toBe('/horaire/21/seance-unique');
+    expect(router.url).toBe('/horaires/21/seance-unique');
     http.expectOne({ method: 'GET', url: '/api/sessions/21/reservations/single' }).flush({
       activityType: session.activityType, startsAt: session.startsAt, price: 17,
     });
