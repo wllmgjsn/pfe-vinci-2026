@@ -24,7 +24,8 @@
       @if (user.mustChangePassword) {
         <span>Changement de mot de passe requis</span>
       } @else {
-        <a class="profil" routerLink="/profil" routerLinkActive="actif" ariaCurrentWhenActive="page" aria-label="Mon profil">
+        <app-notification-bell />
+      <a class="profil" routerLink="/profil" routerLinkActive="actif" ariaCurrentWhenActive="page" aria-label="Mon profil">
           <span class="profil-nom">{{ user.firstName }}</span>
           <span class="profil-survol" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" focusable="false">

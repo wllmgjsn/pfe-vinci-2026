@@ -124,7 +124,7 @@ public sealed class SubscriptionServiceTests
         var notification = Assert.Single(db.Notifications);
         Assert.Equal(client.Id, notification.RecipientId);
         Assert.Contains("Motif : maladie", notification.Message);
-        Assert.Contains(newEndDate.ToString("dd/MM/yyyy"), notification.Message);
+        Assert.Contains(newEndDate.ToString("dd'/'MM'/'yyyy"), notification.Message);
     }
 
     [Fact]

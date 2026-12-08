@@ -197,5 +197,6 @@ app.MapSubscriptionPurchaseEndpoints();
 app.MapTimeSlotEndpoints();
 app.MapPlanningEndpoints();
 app.MapClosureEndpoints();
+app.MapNotificationEndpoints();
 
 app.Run();

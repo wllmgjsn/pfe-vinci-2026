@@ -137,6 +137,14 @@ public class ClosureService
             cancelled++;
         }
 
+        // One staff notification for the whole closure.
+        await NotificationCenter.NotifyStaffAsync(
+            _db,
+            $"Fermeture {(id is null ? "créée" : "modifiée")} du {startDate.ToString("d MMMM yyyy", French)} " +
+            $"au {endDate.ToString("d MMMM yyyy", French)} ({reason}) : " +
+            $"{cancelled} séance(s) annulée(s), {notified} inscrit(s) prévenu(s).",
+            cancellationToken);
+
         await _db.SaveChangesAsync(cancellationToken);
         await SubscriptionPeriod.RefreshClosureDaysAsync(_db, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);

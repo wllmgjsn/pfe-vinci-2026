@@ -75,17 +75,14 @@ public class SessionService
 
         reservation.Status = ReservationStatus.Cancelled;
         var sessionStart = GetSessionDateTime(session.StartsAt);
+        var clientName = await _db.Users
+            .Where(user => user.Id == clientId)
+            .Select(user => user.FirstName + " " + user.LastName)
+            .SingleAsync(cancellationToken);
         var message = creditRestored
-            ? $"Le client a annulé sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm}. Une séance lui a été restituée."
-            : $"Le client a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm}. Aucun crédit n’a été restitué.";
-        var administratorIds = await _db.Users
-            .Where(user => user.Role == Role.Admin)
-            .Select(user => user.Id)
-            .ToListAsync(cancellationToken);
-        foreach (var administratorId in administratorIds)
-        {
-            AddCancellationNotification(administratorId, message);
-        }
+            ? $"{clientName} a annulé sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Une séance lui a été restituée."
+            : $"{clientName} a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Aucun crédit n’a été restitué.";
+        await NotificationCenter.NotifyStaffAsync(_db, message, cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -361,6 +358,10 @@ public class SessionService
 
         SubscriptionPeriod.Apply(eligibleSubscription, fit!, today);
         eligibleSubscription.SessionsUsed++;
+        NotificationCenter.Notify(
+            _db,
+            clientId,
+            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.");
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -418,7 +419,13 @@ public class SessionService
             return new CancelSessionResult(CancelSessionStatus.SessionStarted);
         }
 
-        await CancelLoadedSessionAsync(session, normalizedReason, cancellationToken);
+        var notified = await CancelLoadedSessionAsync(session, normalizedReason, cancellationToken);
+
+        await NotificationCenter.NotifyStaffAsync(
+            _db,
+            $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} a été annulée " +
+            $"({notified} inscrit(s) prévenu(s)). Motif : {normalizedReason}",
+            cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -453,7 +460,7 @@ public class SessionService
         {
             AddCancellationNotification(
                 reservation.ClientId,
-                $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd/MM/yyyy HH:mm} est annulée. " +
+                $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} est annulée. " +
                 $"Motif : {reason}");
         }
 
@@ -509,7 +516,7 @@ public class SessionService
         var sessionStart = GetSessionDateTime(session.StartsAt);
         AddCancellationNotification(
             reservation.ClientId,
-            $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd/MM/yyyy HH:mm} " +
+            $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} " +
             "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.");
 
         await _db.SaveChangesAsync(cancellationToken);

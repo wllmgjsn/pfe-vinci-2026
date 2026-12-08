@@ -85,5 +85,11 @@ export const routes: Routes = [
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/cash-payment/cash-payment').then((page) => page.CashPayment),
   },
+  {
+    path: 'notifications',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/notifications/notifications-page').then((page) => page.NotificationsPage),
+  },
   { path: '**', redirectTo: 'connexion' },
 ];

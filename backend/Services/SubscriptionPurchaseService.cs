@@ -159,6 +159,7 @@ public class SubscriptionPurchaseService
         }
 
         var nextSession = 0;
+        var purchased = new List<string>();
 
         // One at a time: the order of payment is the order in which the packs are used.
         foreach (var plan in planIds.Select(planId => plans[planId]))
@@ -184,7 +185,19 @@ public class SubscriptionPurchaseService
             {
                 await BookWithAsync(subscription, session, cancellationToken);
             }
+
+            purchased.Add(sessionDate is { } date
+                ? $"{plan.ActivityType} · {plan.Name} le {date:dd'/'MM'/'yyyy}"
+                : $"{plan.ActivityType} · {plan.Name}");
         }
+
+        // The client was not there to see it on screen.
+        var method = request.PaymentMethod == PaymentMethod.Cash ? "en espèces" : "par carte";
+        NotificationCenter.Notify(
+            _db,
+            clientId,
+            $"Votre achat au comptoir a été enregistré (paiement {method}) : {string.Join(", ", purchased)}.");
+        await _db.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return CashSaleStatus.Ok;

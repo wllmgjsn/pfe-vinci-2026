@@ -22,7 +22,11 @@ describe('Parcours du compte', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // The header bell loads the notifications of a signed-in user.
+    http.match('/api/notifications/me').forEach((request) => request.flush({ userId: 1, items: [] }));
+    http.verify();
+  });
 
   async function ouvrir(path: string) {
     const fixture = TestBed.createComponent(App);
