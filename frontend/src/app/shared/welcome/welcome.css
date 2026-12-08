@@ -30,6 +30,8 @@ h1 {
 }
 
 .logo {
+  position: relative; /* devant les bulles : elles sortent de derrière */
+  z-index: 1;
   animation: se-ranger 0.45s 1.5s ease-in-out both;
 }
 
@@ -41,6 +43,23 @@ h1 {
   background: var(--petrole);
   mask: url('/kineline-logo-blanc-scaled.png') center / contain no-repeat;
   animation: grandir 0.45s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+/* Bulle graphique : un simple anneau pétrole, visible sur le cadre clair. */
+.bulle {
+  position: absolute;
+  top: calc(50% + 0.75rem - var(--taille) / 2);
+  left: calc(50% - var(--taille) / 2);
+  width: var(--taille);
+  height: var(--taille);
+  border: 2px solid rgb(0 80 87 / 0.5);
+  border-radius: 50%;
+  pointer-events: none;
+  /* Trois mouvements superposés pour une trajectoire courbe et continue. */
+  animation:
+    ecarter 1.7s var(--delai) cubic-bezier(0.22, 1, 0.36, 1) both,
+    flotter 1.9s var(--delai) ease-in-out both,
+    fondre 1.9s var(--delai) ease-in-out both;
 }
 
 .actions {
@@ -83,6 +102,36 @@ h1 {
   }
 }
 
+/* Part du centre, derrière le logo, et reste autour de lui. */
+@keyframes ecarter {
+  from {
+    translate: 0 0;
+    scale: 0.3;
+  }
+  to {
+    /* Se resserre sur les petits écrans. */
+    translate: calc(var(--x) * min(1rem, 3vw)) var(--y);
+    scale: 1;
+  }
+}
+
+@keyframes flotter {
+  to {
+    transform: translateY(-1.25rem);
+  }
+}
+
+@keyframes fondre {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  65% {
+    opacity: 1;
+  }
+}
+
 @keyframes monter {
   from {
     opacity: 0;
@@ -90,12 +139,16 @@ h1 {
   }
 }
 
-/* Sans animation : contenu affiché directement. */
+/* Sans animation : contenu affiché directement, sans bulles. */
 @media (prefers-reduced-motion: reduce) {
   h1,
   .logo,
   .logo span,
   .actions {
     animation: none;
+  }
+
+  .bulle {
+    display: none;
   }
 }
