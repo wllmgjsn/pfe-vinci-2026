@@ -24,7 +24,7 @@ public static class SessionEndpoints
             .WithName("UpdateSessionAttendance")
             .WithTags("Sessions");
         endpoints.MapPost("/api/sessions/{sessionId:int}/participants", AddClientToSession)
-            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("AddClientToSession")
             .WithTags("Sessions");
         endpoints.MapDelete(

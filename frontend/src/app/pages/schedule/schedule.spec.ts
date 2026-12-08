@@ -656,7 +656,7 @@ describe('Horaire - participants', () => {
     expect(dialog.textContent).toContain('Aucun client trouvé.');
   });
 
-  it('réserve le bouton d’ajout au rôle administrateur', async () => {
+  it('permet à un étudiant d’ajouter un client, sans pouvoir en retirer', async () => {
     const login = firstValueFrom(
       TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
     );
@@ -682,7 +682,7 @@ describe('Horaire - participants', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(page.querySelector('.add-client-button')).toBeNull();
+    expect(page.querySelector('.add-client-button')).not.toBeNull();
     expect(page.querySelector('.cancel-session-button')).toBeNull();
     expect(page.querySelector('.remove-participant-button')).toBeNull();
   });
