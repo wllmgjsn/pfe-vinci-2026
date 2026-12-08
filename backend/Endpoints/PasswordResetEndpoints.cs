@@ -10,7 +10,7 @@ public static class PasswordResetEndpoints
     private const string RequestMessage =
         "Si un compte correspond à cette adresse, un lien de réinitialisation va être envoyé.";
     private const string InvalidTokenMessage =
-        "Ce lien de réinitialisation est invalide ou a expiré. Demande-en un nouveau.";
+        "Ce lien de réinitialisation est invalide ou a expiré. Demandez-en un nouveau.";
 
     public static IEndpointRouteBuilder MapPasswordResetEndpoints(this IEndpointRouteBuilder endpoints)
     {

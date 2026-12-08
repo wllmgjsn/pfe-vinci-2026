@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -67,7 +67,7 @@ describe('Parcours du compte', () => {
     creation.flush({ id: 1, email, role: 'Client' }, { status: 201, statusText: 'Created' });
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain(
-      'Ton compte a bien été créé.',
+      'Votre compte a bien été créé.',
     );
 
     remplir(form, { password });
@@ -116,8 +116,7 @@ describe('Parcours du compte', () => {
   });
 
   it('refuse un mauvais mot de passe puis ouvre et ferme la session client', async () => {
-    const { fixture, page, form } = await ouvrir('/');
-    expect(router.url).toBe('/connexion');
+    const { fixture, page, form } = await ouvrir('/connexion');
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
       ['/formules', '/horaires', '/connexion', '/inscription'],
     );
@@ -148,6 +147,29 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('présente les activités au visiteur et renvoie un utilisateur connecté vers sa bienvenue', async () => {
+    const fixture = TestBed.createComponent(App);
+    const aller = async (reponse: (requete: TestRequest) => void) => {
+      const navigation = router.navigateByUrl('/');
+      await new Promise((resolve) => setTimeout(resolve));
+      reponse(http.expectOne('/api/auth/session'));
+      await navigation;
+      fixture.detectChanges();
+    };
+
+    await aller((requete) => requete.flush(null, { status: 401, statusText: 'Unauthorized' }));
+    const page = fixture.nativeElement as HTMLElement;
+    expect(router.url).toBe('/');
+    expect(Array.from(page.querySelectorAll('article h3'), (titre) => titre.textContent)).toEqual(
+      ['Aquabike', 'Aquagym', 'Aquapower'],
+    );
+
+    await router.navigateByUrl('/inscription');
+    await aller((requete) => requete.flush({ firstName: 'Camille', role: 'Client' }));
+    expect(router.url).toBe('/connexion');
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
   });
 
   it('affiche le lien vers les séances dans la navigation du client', async () => {
@@ -298,7 +320,7 @@ describe('Parcours du compte', () => {
       const unavailable = choose(1);
       expect(unavailable.classList).toContain('reservation-inactive');
       expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
-      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
+      expect(unavailable.textContent).toContain('Plus de séance sur votre abonnement');
       const booked = choose(0);
       expect(booked.classList).toContain('reservation-inactive');
       expect(booked.textContent).toContain('15 / 16 places');

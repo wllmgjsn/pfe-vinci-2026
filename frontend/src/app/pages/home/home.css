@@ -1,0 +1,82 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.hero {
+  padding: clamp(1.75rem, 6vw, 3.5rem) clamp(1.25rem, 5vw, 3rem);
+  border-radius: 1rem;
+  background:
+    linear-gradient(90deg, var(--petrole) 45%, rgb(0 80 87 / 0.35)),
+    url('/header-eau.svg') right center / cover no-repeat,
+    var(--petrole);
+  color: #fff;
+}
+
+.hero h1 {
+  color: #fff;
+  font-size: clamp(2rem, 6vw, 3.2rem);
+}
+
+.hero span {
+  display: block;
+  color: var(--fluo);
+}
+
+.hero p {
+  max-width: 34rem;
+  margin: 0 0 1.5rem;
+}
+
+.hero .bouton:not(.accent) {
+  border-color: #fff;
+  background: transparent;
+}
+
+.activites {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+}
+
+article {
+  overflow: hidden;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+article img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+article div {
+  padding: 1rem 1.25rem;
+}
+
+.accroche {
+  margin-top: 0;
+  color: var(--petrole);
+  font-weight: 600;
+}
+
+ul {
+  padding-left: 1.1rem;
+}
+
+.etapes {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+}
+
+.etapes h3 {
+  display: inline;
+}
+
+address {
+  font-style: normal;
+}

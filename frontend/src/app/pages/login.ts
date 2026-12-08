@@ -47,7 +47,7 @@ export class Login implements OnInit {
       this.error.set(
         error instanceof HttpErrorResponse && error.status === 401
           ? 'Adresse e-mail ou mot de passe incorrect.'
-          : 'La connexion a échoué. Réessaie dans un instant.',
+          : 'La connexion a échoué. Réessayez dans un instant.',
       );
     } finally {
       this.pending.set(false);

@@ -86,7 +86,7 @@ export class CashPayment implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.error.set('Impossible de charger les formules. Réessaie dans un instant.');
+        this.error.set('Impossible de charger les formules. Réessayez dans un instant.');
         this.loading.set(false);
       },
     });
@@ -203,7 +203,7 @@ export class CashPayment implements OnInit {
           this.saving.set(false);
           this.saveError.set(
             SALE_ERRORS[error.error?.code] ??
-              'L’enregistrement n’a pas pu être confirmé. Vérifie les abonnements du client avant de réessayer.',
+              'L’enregistrement n’a pas pu être confirmé. Vérifiez les abonnements du client avant de réessayer.',
           );
           this.refreshSessions();
         },
@@ -214,7 +214,7 @@ export class CashPayment implements OnInit {
   private refreshSessions(): void {
     this.scheduleApi.getSchedule().subscribe({
       next: (sessions) => this.sessions.set(sessions),
-      error: () => this.error.set('Impossible d’actualiser les places. Recharge la page.'),
+      error: () => this.error.set('Impossible d’actualiser les places. Rechargez la page.'),
     });
   }
 

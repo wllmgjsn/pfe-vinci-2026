@@ -68,12 +68,12 @@ public sealed class PasswordResetService : IPasswordResetService
         await _emailSender.SendAsync(
             new EmailMessage(
                 user.Email!,
-                "Réinitialiser ton mot de passe Kineline",
-                $"Pour choisir un nouveau mot de passe, ouvre ce lien :\n{resetUrl}\n\n"
-                    + "Ce lien expire dans 30 minutes. Si tu n'es pas à l'origine de cette demande, ignore cet e-mail.",
-                $"<p>Pour choisir un nouveau mot de passe, utilise ce lien :</p>"
+                "Réinitialiser votre mot de passe Kineline",
+                $"Pour choisir un nouveau mot de passe, ouvrez ce lien :\n{resetUrl}\n\n"
+                    + "Ce lien expire dans 30 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+                $"<p>Pour choisir un nouveau mot de passe, utilisez ce lien :</p>"
                     + $"<p><a href=\"{encodedUrl}\">Réinitialiser mon mot de passe</a></p>"
-                    + "<p>Ce lien expire dans 30 minutes. Si tu n'es pas à l'origine de cette demande, ignore cet e-mail.</p>"),
+                    + "<p>Ce lien expire dans 30 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>"),
             cancellationToken);
     }
 

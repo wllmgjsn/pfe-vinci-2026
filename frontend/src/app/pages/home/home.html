@@ -1,0 +1,68 @@
+<section class="hero" aria-labelledby="titre-accueil">
+  <h1 id="titre-accueil">Bougez dans l’eau, <span>à votre rythme</span></h1>
+  <p>
+    Aquabike, aquagym et aquapower à Tubize, dans une piscine chauffée, avec des instructeurs forts de plus de 10
+    années d’expérience.
+  </p>
+  <div class="ligne">
+    <a class="bouton accent" routerLink="/inscription">Créer un compte</a>
+    <a class="bouton" routerLink="/horaires">Voir l’horaire</a>
+  </div>
+</section>
+
+<h2>Nos activités</h2>
+<div class="activites">
+  @for (activite of activites; track activite.nom) {
+    <article>
+      <img [src]="activite.image" [alt]="activite.alt" loading="lazy" />
+      <div>
+        <h3>{{ activite.nom }}</h3>
+        <p class="accroche">{{ activite.accroche }}</p>
+        <p>{{ activite.description }}</p>
+        <ul>
+          @for (atout of activite.atouts; track atout) {
+            <li>{{ atout }}</li>
+          }
+        </ul>
+        <p class="discret">{{ activite.public }}</p>
+      </div>
+    </article>
+  }
+</div>
+
+<h2>Comment ça marche ?</h2>
+<ol class="grille etapes">
+  <li class="carte">
+    <h3>Créez votre compte</h3>
+    <p>Quelques informations suffisent.</p>
+  </li>
+  <li class="carte">
+    <h3>Choisissez votre formule</h3>
+    <p>Séance unique ou abonnement. <a routerLink="/formules">Voir les formules aquabike</a></p>
+  </li>
+  <li class="carte">
+    <h3>Réservez votre place</h3>
+    <p>Choisissez votre créneau dans <a routerLink="/horaires">l’horaire</a>.</p>
+  </li>
+</ol>
+
+<h2>Nous trouver</h2>
+<div class="carte ligne entre">
+  <address>
+    <strong>Kineline</strong><br />
+    Rue du Boulet 9, 1480 Tubize<br />
+    <a href="tel:+3223553324">+32 (0)2 355 33 24</a>
+  </address>
+  <div class="ligne">
+    <a
+      class="bouton secondaire"
+      href="https://www.google.com/maps/dir/?api=1&destination=Kineline%2C+Rue+du+Boulet+9%2C+1480+Tubize"
+      target="_blank"
+      rel="noopener"
+      >Voir l’itinéraire</a
+    >
+    <a class="bouton secondaire" href="https://www.kineline.be/reglement-aqua/" target="_blank" rel="noopener"
+      >Lire le règlement</a
+    >
+  </div>
+</div>

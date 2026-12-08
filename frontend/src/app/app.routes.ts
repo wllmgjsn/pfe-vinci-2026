@@ -4,9 +4,15 @@ import { clientGuard } from './core/client.guard';
 import { coachGuard } from './core/coach.guard';
 import { staffGuard } from './core/staff.guard';
 import { adminGuard } from './core/admin.guard';
+import { guestGuard } from './core/guest.guard';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'connexion' },
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/home/home').then((page) => page.Home),
+  },
   { path: 'connexion', loadComponent: () => import('./pages/login').then((page) => page.Login) },
   {
     path: 'mot-de-passe-oublie',

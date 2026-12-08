@@ -49,9 +49,9 @@ export class SingleSessionPayment implements OnInit {
   private errorMessage(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       if (typeof error.error?.error === 'string') return error.error.error;
-      if (error.status === 401) return 'Reconnecte-toi pour réserver cette séance.';
+      if (error.status === 401) return 'Reconnectez-vous pour réserver cette séance.';
     }
 
-    return 'Impossible de réserver cette séance. Réessaie dans un instant.';
+    return 'Impossible de réserver cette séance. Réessayez dans un instant.';
   }
 }

@@ -398,3 +398,16 @@ th {
     grid-template-columns: 1fr;
   }
 }
+
+/* Fondu entre les pages. Sans effet sur les navigateurs qui ne le gèrent pas. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

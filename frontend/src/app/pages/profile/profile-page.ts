@@ -91,11 +91,11 @@ export class ProfilePage implements OnInit {
         if (error.status === 401) {
           void this.router.navigateByUrl('/connexion');
         } else if (this.clientId === null) {
-          this.error.set('Impossible de charger ton profil. Réessaie dans un instant.');
+          this.error.set('Impossible de charger votre profil. Réessayez dans un instant.');
         } else {
           this.error.set(error.status === 404
             ? 'Ce client n’existe pas.'
-            : 'Impossible de charger ce profil. Réessaie dans un instant.');
+            : 'Impossible de charger ce profil. Réessayez dans un instant.');
         }
       },
     });
@@ -176,7 +176,7 @@ export class ProfilePage implements OnInit {
           this.saveErrors.set(
             error.status === 400 && errors
               ? Object.values(errors).flat()
-              : ['La sauvegarde a échoué. Réessaie dans un instant.'],
+              : ['La sauvegarde a échoué. Réessayez dans un instant.'],
           );
         },
       });

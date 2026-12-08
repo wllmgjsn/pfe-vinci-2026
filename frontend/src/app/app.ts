@@ -63,7 +63,7 @@ export class App {
         if (error.status === 401) {
           void this.router.navigateByUrl('/connexion');
         } else {
-          this.error.set('La déconnexion a échoué. Réessaie dans un instant.');
+          this.error.set('La déconnexion a échoué. Réessayez dans un instant.');
         }
       },
     });
