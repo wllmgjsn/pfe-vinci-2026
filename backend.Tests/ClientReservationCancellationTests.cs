@@ -32,6 +32,26 @@ public sealed class ClientReservationCancellationTests
     }
 
     [Fact]
+    public async Task CancellingTheOnlyReservationOfAPackClearsItsValidity()
+    {
+        await using var db = CreateDatabase();
+        // Far in the future: the period is recomputed against the real clock.
+        var (client, subscription, session, _) = await SeedAsync(db, new DateTime(2099, 12, 10, 9, 0, 0));
+        subscription.StartDate = new DateOnly(2099, 12, 10);
+        subscription.EndDate = new DateOnly(2100, 1, 14);
+        subscription.Status = SubscriptionStatus.Inactive;
+        await db.SaveChangesAsync();
+
+        await new SessionService(db, AtBrusselsTime(2099, 12, 9, 19, 0))
+            .CancelClientReservationAsync(
+                client.Id, session.Id, confirmAfterDeadline: false, CancellationToken.None);
+
+        Assert.Null(subscription.StartDate);
+        Assert.Null(subscription.EndDate);
+        Assert.Equal(SubscriptionStatus.Inactive, subscription.Status);
+    }
+
+    [Fact]
     public async Task LateCancellationRequiresConfirmationAndDoesNotRestoreCredit()
     {
         await using var db = CreateDatabase();
