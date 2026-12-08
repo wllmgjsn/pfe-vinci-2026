@@ -407,7 +407,8 @@ public class SessionService
             return new CancelSessionResult(CancelSessionStatus.SessionStarted);
         }
 
-        var notified = await CancelLoadedSessionAsync(session, normalizedReason, cancellationToken);
+        var notified = await CancelLoadedSessionAsync(
+            session, normalizedReason, cancellationToken, extendSubscriptions: true);
 
         await NotificationCenter.NotifyStaffAsync(
             _db,
@@ -424,12 +425,15 @@ public class SessionService
     /// <summary>
     /// Annule une séance déjà chargée (et verrouillée) dans la transaction en cours :
     /// rembourse et annule ses réservations, puis notifie les inscrits. N'enregistre rien.
+    /// Avec <paramref name="extendSubscriptions"/>, les abonnements commencés des inscrits
+    /// sont aussi prolongés d'une semaine (une fermeture compte déjà ses jours fermés).
     /// Renvoie le nombre d'inscrits notifiés.
     /// </summary>
     internal async Task<int> CancelLoadedSessionAsync(
         Session session,
         string reason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool extendSubscriptions = false)
     {
         var reservations = await _db.Reservations
             .Where(reservation =>
@@ -444,12 +448,27 @@ public class SessionService
         session.Status = SessionStatus.Cancelled;
         session.CancellationReason = reason;
 
+        var closures = extendSubscriptions
+            ? await ClosureCalendar.LoadAsync(_db, cancellationToken)
+            : null;
+        var today = SessionGenerator.TodayInBrussels();
         foreach (var reservation in reservations)
         {
-            AddCancellationNotification(
-                reservation.ClientId,
+            var message =
                 $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} est annulée. " +
-                $"Motif : {reason}");
+                $"Motif : {reason}";
+            if (closures is not null)
+            {
+                // Already locked, with its plan loaded, by the refund above.
+                var subscription = (await _db.Subscriptions.FindAsync(
+                    [reservation.SubscriptionId], cancellationToken))!;
+                if (SubscriptionPeriod.ExtendByOneWeek(subscription, closures, today))
+                {
+                    message += $" Votre abonnement est prolongé d’une semaine, jusqu’au {subscription.EndDate:dd'/'MM'/'yyyy}.";
+                }
+            }
+
+            AddCancellationNotification(reservation.ClientId, message);
         }
 
         return reservations.Count;
