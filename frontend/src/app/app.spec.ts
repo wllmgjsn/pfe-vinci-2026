@@ -149,8 +149,8 @@ describe('Parcours du compte', () => {
       .expectOne({ method: 'POST', url: '/api/auth/logout' })
       .flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
-    expect(router.url).toBe('/connexion');
-    expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+    expect(router.url).toBe('/');
+    expect(page.querySelector('.deconnexion')).toBeNull();
   });
 
   it('présente les activités au visiteur et renvoie un utilisateur connecté vers sa bienvenue', async () => {

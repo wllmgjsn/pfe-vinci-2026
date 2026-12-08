@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AccountApi } from './core/account-api.service';
 import { NotificationBell } from './pages/notifications/notification-bell';
 import { STAFF_ROLES } from './core/staff.guard';
+import { LOGGED_OUT } from './core/guest.guard';
 import { Ui } from './core/ui.service';
 
 interface Lien {
@@ -63,14 +64,21 @@ export class App {
   protected deconnecter(): void {
     this.error.set('');
     this.accountApi.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/connexion'),
+      next: () => this.quitter(),
       error: (error: HttpErrorResponse) => {
         if (error.status === 401) {
-          void this.router.navigateByUrl('/connexion');
+          this.quitter();
         } else {
           this.error.set('La déconnexion a échoué. Réessayez dans un instant.');
         }
       },
     });
+  }
+
+  /** L'en-tête et la page changent ensemble, dans le même fondu. */
+  private quitter(): void {
+    void this.router
+      .navigateByUrl('/', { info: LOGGED_OUT })
+      .finally(() => this.accountApi.forgetSession());
   }
 }

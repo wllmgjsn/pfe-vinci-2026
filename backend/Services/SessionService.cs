@@ -67,13 +67,14 @@ public class SessionService
             return new CancelClientReservationResult(CancelClientReservationStatus.ConfirmationRequired);
         }
 
+        reservation.Status = ReservationStatus.Cancelled;
         if (creditRestored)
         {
             var subscription = await LockSubscriptionAsync(reservation.SubscriptionId, cancellationToken);
             subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - 1);
+            await SubscriptionPeriod.RecomputeAfterCancellationAsync(_db, subscription, cancellationToken);
         }
 
-        reservation.Status = ReservationStatus.Cancelled;
         var sessionStart = GetSessionDateTime(session.StartsAt);
         var clientName = await _db.Users
             .Where(user => user.Id == clientId)

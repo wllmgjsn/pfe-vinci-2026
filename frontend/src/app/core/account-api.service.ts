@@ -106,11 +106,14 @@ export class AccountApi {
     }));
   }
 
+  /** La session reste affichée jusqu'à l'appel de `forgetSession`, une fois la page changée. */
   logout(): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/logout`, {}).pipe(tap({
-      next: () => this.currentSession.set(null),
-      error: (error) => this.forgetIfUnauthorized(error),
-    }));
+    return this.http.post<void>(`${this.baseUrl}/logout`, {})
+      .pipe(tap({ error: (error) => this.forgetIfUnauthorized(error) }));
+  }
+
+  forgetSession(): void {
+    this.currentSession.set(null);
   }
 
   private forgetIfUnauthorized(error: HttpErrorResponse): void {
