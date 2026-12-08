@@ -43,7 +43,7 @@ export class UserProfileCreationForm {
       error: (error: HttpErrorResponse) => {
         const validationMessages = Object.values(error.error?.errors ?? {}).flat();
         this.message.set(error.status === 401 || error.status === 403
-          ? 'Connecte-toi avec un compte de l’équipe.'
+          ? 'Connectez-vous avec un compte de l’équipe.'
           : error.error?.error ?? validationMessages[0] ?? 'La création du profil a échoué.');
         this.isError.set(true);
         this.pending.set(false);

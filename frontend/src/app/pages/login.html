@@ -3,7 +3,7 @@
     <section class="card" aria-labelledby="login-title">
       <h1 id="login-title">Choisir un nouveau mot de passe</h1>
       <p class="intro">
-        Pour sécuriser ton compte, remplace le mot de passe temporaire avant de continuer.
+        Pour sécuriser votre compte, remplacez le mot de passe temporaire avant de continuer.
       </p>
       <form #passwordForm="ngForm" (ngSubmit)="changeTemporaryPassword()">
         <label>
@@ -40,9 +40,9 @@
     </section>
   } @else {
     <app-welcome [firstName]="account.firstName" [role]="account.role" />
-    <p class="feedback" role="status">
-      {{ passwordChangeMessage() || 'Tu es connecté.' }}
-    </p>
+    @if (passwordChangeMessage()) {
+      <p class="feedback" role="status" style="text-align: center">{{ passwordChangeMessage() }}</p>
+    }
   }
 } @else {
   <section class="card" aria-labelledby="login-title">

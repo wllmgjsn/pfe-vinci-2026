@@ -67,7 +67,7 @@
     <div class="journee">
       @if (selectedDay(); as selected) {
         <h2>{{ selected | date: 'EEEE d MMMM yyyy' }}</h2>
-        <p class="discret">Sélectionne un horaire.</p>
+        <p class="discret">Sélectionnez un horaire.</p>
         <div class="creneaux">
           @for (slot of daySessions(); track slot.id) {
             <button

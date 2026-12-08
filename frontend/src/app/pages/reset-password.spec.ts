@@ -58,7 +58,7 @@ describe('ResetPassword', () => {
     await fixture.whenStable();
 
     expect(page.querySelector('[role="status"]')?.textContent).toContain(
-      'Tu peux maintenant te connecter',
+      'Vous pouvez maintenant vous connecter',
     );
   });
 

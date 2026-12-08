@@ -46,8 +46,8 @@ export class SearchClient {
             ? this.clientApi.search(query).pipe(
                 catchError((error: HttpErrorResponse) => {
                   this.error.set(error.status === 401 || error.status === 403
-                    ? 'Connecte-toi avec un compte de l’équipe.'
-                    : 'La recherche a échoué. Modifie ta saisie pour réessayer.');
+                    ? 'Connectez-vous avec un compte de l’équipe.'
+                    : 'La recherche a échoué. Modifiez votre saisie pour réessayer.');
                   return of(null);
                 }),
               )

@@ -60,13 +60,6 @@ nav {
   margin-left: auto;
 }
 
-/* Téléphone : le menu passe à la ligne, sous le logo. */
-@media (max-width: 600px) {
-  nav {
-    flex-basis: 100%;
-  }
-}
-
 nav a,
 .compte a,
 .compte button {
@@ -229,4 +222,19 @@ main {
 .toast.erreur {
   background: var(--danger);
   color: #fff;
+}
+
+/* Téléphone : logo, menu et compte sur des lignes séparées, tous centrés. */
+@media (max-width: 600px) {
+  header,
+  nav,
+  .compte {
+    justify-content: center;
+  }
+
+  nav,
+  .compte {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }

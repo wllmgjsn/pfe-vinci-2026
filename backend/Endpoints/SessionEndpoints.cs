@@ -150,7 +150,7 @@ public static class SessionEndpoints
             BookingFailure.SessionNotFound => Results.NotFound(new { error = "Séance introuvable." }),
             BookingFailure.SessionCancelled => Refuse("Cette séance est annulée."),
             BookingFailure.DeadlinePassed => Refuse("Le délai de réservation est dépassé."),
-            BookingFailure.AlreadyBooked => Refuse("Tu es déjà inscrit à cette séance."),
+            BookingFailure.AlreadyBooked => Refuse("Vous êtes déjà inscrit à cette séance."),
             BookingFailure.SessionFull => Refuse("Cette séance est complète."),
             BookingFailure.NoActiveSubscription => Refuse("Vous n’avez pas d’abonnement pour cette activité."),
             BookingFailure.OutsideValidity => Refuse("Cette séance ne tient pas dans la période de validité de votre abonnement."),
@@ -158,7 +158,7 @@ public static class SessionEndpoints
             BookingFailure.ConfirmationRequired => Refuse("Choisissez l’abonnement à utiliser pour cette séance."),
             BookingFailure.SubscriptionUnavailable => Refuse("Cet abonnement ne peut plus être utilisé pour cette séance."),
             BookingFailure.SingleSessionUnavailable => Refuse("L’option séance unique est indisponible pour cette séance."),
-            BookingFailure.ConcurrentChange => Refuse("Les places ou les crédits ont changé. Réessaie."),
+            BookingFailure.ConcurrentChange => Refuse("Les places ou les crédits ont changé. Réessayez."),
             _ => throw new InvalidOperationException("Unknown booking failure.")
         };
 

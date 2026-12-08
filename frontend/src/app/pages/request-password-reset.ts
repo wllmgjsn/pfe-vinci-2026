@@ -31,8 +31,8 @@ export class RequestPasswordReset {
       error: (error: HttpErrorResponse) => {
         this.message.set(
           error.status === 429
-            ? 'Trop de demandes. Réessaie dans quelques minutes.'
-            : 'La demande n’a pas pu être traitée. Réessaie dans un instant.',
+            ? 'Trop de demandes. Réessayez dans quelques minutes.'
+            : 'La demande n’a pas pu être traitée. Réessayez dans un instant.',
         );
         this.isError.set(true);
         this.pending.set(false);

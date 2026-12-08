@@ -15,10 +15,17 @@
   color: var(--petrole);
 }
 
-h1 {
-  margin: 0;
+header {
   text-align: center;
   animation: apparaitre 0.3s 0.55s both;
+}
+
+h1 {
+  margin: 0;
+}
+
+.role {
+  margin: 0.25rem 0 0;
 }
 
 .scene {
@@ -141,7 +148,7 @@ h1 {
 
 /* Sans animation : contenu affiché directement, sans bulles. */
 @media (prefers-reduced-motion: reduce) {
-  h1,
+  header,
   .logo,
   .logo span,
   .actions {

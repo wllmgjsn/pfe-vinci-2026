@@ -53,7 +53,7 @@ export class Login implements OnInit {
       this.error.set(
         error instanceof HttpErrorResponse && error.status === 401
           ? 'Adresse e-mail ou mot de passe incorrect.'
-          : 'La connexion a échoué. Réessaie dans un instant.',
+          : 'La connexion a échoué. Réessayez dans un instant.',
       );
     } finally {
       this.pending.set(false);
@@ -79,12 +79,12 @@ export class Login implements OnInit {
       await firstValueFrom(this.accountApi.changeTemporaryPassword(this.newPassword));
       this.newPassword = '';
       this.confirmNewPassword = '';
-      this.passwordChangeMessage.set('Ton mot de passe a été modifié. Tu peux maintenant utiliser ton compte.');
+      this.passwordChangeMessage.set('Votre mot de passe a été modifié. Vous pouvez maintenant utiliser votre compte.');
     } catch (error) {
       this.passwordChangeError.set(
         error instanceof HttpErrorResponse && error.status === 400
           ? error.error?.errors?.newPassword?.[0] ?? 'Le nouveau mot de passe est invalide.'
-          : 'Le changement de mot de passe a échoué. Réessaie dans un instant.',
+          : 'Le changement de mot de passe a échoué. Réessayez dans un instant.',
       );
     } finally {
       this.changingPassword.set(false);

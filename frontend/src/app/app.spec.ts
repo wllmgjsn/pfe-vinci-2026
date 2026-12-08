@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -71,7 +71,7 @@ describe('Parcours du compte', () => {
     creation.flush({ id: 1, email, role: 'Client' }, { status: 201, statusText: 'Created' });
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain(
-      'Ton compte a bien été créé.',
+      'Votre compte a bien été créé.',
     );
 
     remplir(form, { password });
@@ -120,8 +120,7 @@ describe('Parcours du compte', () => {
   });
 
   it('refuse un mauvais mot de passe puis ouvre et ferme la session client', async () => {
-    const { fixture, page, form } = await ouvrir('/');
-    expect(router.url).toBe('/connexion');
+    const { fixture, page, form } = await ouvrir('/connexion');
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
       ['/formules', '/horaires', '/connexion', '/inscription'],
     );
@@ -154,53 +153,27 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
   });
 
-  it('impose le remplacement du mot de passe temporaire avant les autres actions', async () => {
-    const { fixture, page, form } = await ouvrir('/');
-    remplir(form, { email, password });
+  it('présente les activités au visiteur et renvoie un utilisateur connecté vers sa bienvenue', async () => {
+    const fixture = TestBed.createComponent(App);
+    const aller = async (reponse: (requete: TestRequest) => void) => {
+      const navigation = router.navigateByUrl('/');
+      await new Promise((resolve) => setTimeout(resolve));
+      reponse(http.expectOne('/api/auth/session'));
+      await navigation;
+      fixture.detectChanges();
+    };
 
-    soumettre(form, '/api/auth/login').flush({
-      firstName: 'Camille',
-      role: 'Student',
-      mustChangePassword: true,
-    });
-    await fixture.whenStable();
-    expect(page.querySelector('h1')?.textContent).toContain('Choisir un nouveau mot de passe');
-    expect(page.querySelector('input[name="newPassword"]')).not.toBeNull();
-    expect(page.querySelectorAll('nav a')).toHaveLength(0);
+    await aller((requete) => requete.flush(null, { status: 401, statusText: 'Unauthorized' }));
+    const page = fixture.nativeElement as HTMLElement;
+    expect(router.url).toBe('/');
+    expect(Array.from(page.querySelectorAll('article h3'), (titre) => titre.textContent)).toEqual(
+      ['Aquabike', 'Aquagym', 'Aquapower'],
+    );
 
-    const passwordForm = page.querySelector('form')!;
-    remplir(passwordForm, {
-      newPassword: 'new-secure-password',
-      confirmNewPassword: 'new-secure-password',
-    });
-    const change = soumettre(passwordForm, '/api/auth/change-temporary-password');
-    expect(change.request.body).toEqual({ newPassword: 'new-secure-password' });
-    change.flush({
-      firstName: 'Camille',
-      role: 'Student',
-      mustChangePassword: false,
-    });
-    await fixture.whenStable();
-
-    expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('mot de passe a été modifié');
-
-    page.querySelector<HTMLButtonElement>('.deconnexion')!.click();
-    http.expectOne({ method: 'POST', url: '/api/auth/logout' })
-      .flush(null, { status: 204, statusText: 'No Content' });
-    await fixture.whenStable();
-
-    const loginForm = page.querySelector('form')!;
-    remplir(loginForm, { email: 'another@example.com', password: 'another-password' });
-    soumettre(loginForm, '/api/auth/login').flush({
-      firstName: 'Autre',
-      role: 'Student',
-      mustChangePassword: false,
-    });
-    await fixture.whenStable();
-
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Tu es connecté.');
-    expect(page.querySelector('[role="status"]')?.textContent).not.toContain('mot de passe a été modifié');
+    await router.navigateByUrl('/inscription');
+    await aller((requete) => requete.flush({ firstName: 'Camille', role: 'Client' }));
+    expect(router.url).toBe('/connexion');
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
   });
 
   it('affiche le lien vers les séances dans la navigation du client', async () => {

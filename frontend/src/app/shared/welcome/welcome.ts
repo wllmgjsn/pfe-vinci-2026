@@ -11,6 +11,11 @@ const BULLES = [
   { x: -12.5, y: 1, taille: 0.9, delai: 0.7 },
 ];
 
+const ROLES: Record<string, string> = {
+  Admin: 'Administrateur',
+  Student: 'Étudiant',
+};
+
 /** Écran d'accueil animé affiché après la connexion. */
 @Component({
   selector: 'app-welcome',
@@ -23,6 +28,8 @@ export class Welcome {
   protected readonly bulles = BULLES;
   readonly firstName = input.required<string>();
   readonly role = input.required<string>();
+
+  protected readonly roleLabel = computed(() => ROLES[this.role()] ?? this.role());
 
   /** Raccourci propre au rôle, en plus de l'horaire. */
   protected readonly shortcut = computed(() => {

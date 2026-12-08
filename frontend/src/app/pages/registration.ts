@@ -30,7 +30,7 @@ export class Registration {
     this.message.set('');
     this.accountApi.register(this.profile).subscribe({
       next: () => {
-        this.message.set('Ton compte a bien été créé.');
+        this.message.set('Votre compte a bien été créé.');
         this.isError.set(false);
         this.pending.set(false);
         this.profile.password = '';
@@ -40,7 +40,7 @@ export class Registration {
         this.message.set(error.error?.error
           ?? validationMessages[0]
           ?? error.error?.detail
-          ?? 'La création du compte a échoué. Vérifie que le backend et la base sont démarrés.');
+          ?? 'La création du compte a échoué. Vérifiez que le backend et la base sont démarrés.');
         this.isError.set(true);
         this.pending.set(false);
       },

@@ -654,7 +654,7 @@ export class Schedule implements OnInit {
         this.attendanceError.set(
           body?.code === 'attendance_not_allowed_for_future_session'
             ? 'Les présences ne peuvent être enregistrées que le jour de la séance ou après.'
-            : 'Le statut de présence n’a pas pu être enregistré. Réessaie.',
+            : 'Le statut de présence n’a pas pu être enregistré. Réessayez.',
         );
       }
     } finally {
@@ -716,7 +716,7 @@ export class Schedule implements OnInit {
         this.participantsError.set(
           error instanceof HttpErrorResponse && error.status === 404
             ? 'Cette séance est introuvable.'
-            : 'Les participants n’ont pas pu être chargés. Réessaie dans un instant.',
+            : 'Les participants n’ont pas pu être chargés. Réessayez dans un instant.',
         );
       }
     } finally {

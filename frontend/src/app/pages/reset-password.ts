@@ -63,8 +63,8 @@ export class ResetPassword implements OnInit {
         this.invalidLink.set(error.status === 400);
         this.error.set(
           error.status === 400
-            ? 'Ce lien est invalide ou a expiré. Demande-en un nouveau.'
-            : 'La réinitialisation a échoué. Réessaie dans un instant.',
+            ? 'Ce lien est invalide ou a expiré. Demandez-en un nouveau.'
+            : 'La réinitialisation a échoué. Réessayez dans un instant.',
         );
         this.pending.set(false);
       },
