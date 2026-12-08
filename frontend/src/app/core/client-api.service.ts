@@ -6,6 +6,7 @@ export interface CreateClientProfileRequest {
   firstName: string;
   lastName: string;
   email: string;
+  phoneNumber: string;
   birthDate: string | null;
   address: string;
 }

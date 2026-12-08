@@ -6,6 +6,7 @@ export interface RegisterAccountRequest {
   firstName: string;
   lastName: string;
   email: string;
+  phoneNumber: string;
   birthDate: string;
   address: string;
   password: string;

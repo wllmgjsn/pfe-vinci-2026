@@ -30,6 +30,11 @@
     </label>
 
     <label>
+      Téléphone <span class="hint">(optionnel)</span>
+      <input name="phoneNumber" type="tel" autocomplete="tel" maxlength="20" [(ngModel)]="profile.phoneNumber" />
+    </label>
+
+    <label>
       Mot de passe <span class="hint">(8 caractères minimum)</span>
       <input name="password" type="password" autocomplete="new-password" minlength="8" required [(ngModel)]="profile.password" />
     </label>
