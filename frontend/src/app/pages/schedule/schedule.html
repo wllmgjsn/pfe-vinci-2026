@@ -1,4 +1,4 @@
-<h1>Horaire {{ activity() }}</h1>
+<h1>Horaires {{ activity() }}</h1>
 
 <div class="ligne">
   @for (a of activities; track a) {
@@ -117,8 +117,8 @@
                 {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
               </button>
               @if (s.singleSessionPrice != null) {
-                <a class="bouton secondaire" [routerLink]="['/horaire', s.id, 'seance-unique']">
-                  Séance unique {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}
+                <a class="bouton secondaire" [routerLink]="['/horaires', s.id, 'seance-unique']">
+                  Réserver une séance unique pour {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}
                 </a>
               }
             }

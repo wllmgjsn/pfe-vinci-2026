@@ -51,10 +51,46 @@
   font-size: 1.05rem;
 }
 
-.reservation-section > h2 {
+.reservation-section h2 {
   margin: 0 0 0.75rem;
   color: var(--petrole-fonce);
   font-size: 1.2rem;
+}
+
+.history-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.8rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Remplace le survol foncé des boutons de .card, illisible sur ces boutons clairs. */
+.history-toggle:hover:not(:disabled),
+.cancel-reservation:hover:not(:disabled) {
+  background: #f0f6f5;
+}
+
+.history-toggle svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.history-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 
 .session-details p {
