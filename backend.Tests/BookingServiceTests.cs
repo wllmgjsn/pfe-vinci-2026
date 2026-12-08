@@ -144,6 +144,34 @@ public sealed class BookingServiceTests
         Assert.Equal(0, pack.ClosureDays);
     }
 
+    [Fact]
+    public async Task CancelledOneOffCanBeUsedForAnotherSession()
+    {
+        await using var db = CreateDatabase();
+        var oneOff = await AddPackAsync(db);
+        oneOff.Plan.SessionCount = 1;
+        oneOff.Plan.ValidityDuration = 0;
+        oneOff.Status = SubscriptionStatus.Active;
+        // Its former day is past: the unused one-off stays usable.
+        oneOff.StartDate = oneOff.EndDate = Today.AddDays(-3);
+        await db.SaveChangesAsync();
+        var session = await AddSessionAsync(db, daysAhead: 8);
+        var sessions = new SessionService(db);
+
+        var offered = Assert.Single(await sessions.GetSchedule(oneOff.ClientId));
+        var listed = Assert.Single(await new SubscriptionService(db).GetCurrentAsync(oneOff.ClientId));
+        var withoutAsking = await Book(db, oneOff, session);
+        var booked = await Book(db, oneOff, session, oneOff.Id);
+
+        Assert.Equal(oneOff.Id, offered.ReusableSingleSessionId);
+        Assert.Null(listed.StartDate);
+        Assert.Equal(BookingFailure.NoActiveSubscription, withoutAsking.Failure);
+        Assert.Null(booked.Failure);
+        Assert.Equal(Today.AddDays(8), oneOff.StartDate);
+        Assert.Equal(Today.AddDays(8), oneOff.EndDate);
+        Assert.Equal(1, oneOff.SessionsUsed);
+    }
+
     private static Task<BookingResult> Book(
         AppDbContext db, Subscription pack, Session session, int? subscriptionId = null) =>
         new BookingService(db, new SessionService(db))

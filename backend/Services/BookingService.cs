@@ -73,6 +73,7 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
             .ToList();
         var unavailable = candidates
             .Where(c => c.Subscription.Plan.ActivityType == session.ActivityType
+                && c.Subscription.Plan.ValidityDuration > 0
                 && SubscriptionPeriod.Fit(c, date, today, closures) is null)
             .OrderBy(c => c.Subscription.PurchasedAt)
             .Select(c => new UnavailableSubscription(

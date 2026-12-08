@@ -89,7 +89,10 @@
       <div
         class="carte session-card"
         [class.client-session-card]="isClient()"
-        [class.reservation-inactive]="isClient() && (s.isBooked || (!!s.bookingBlockReason && s.singleSessionPrice == null))"
+        [class.reservation-inactive]="
+          isClient() &&
+          (s.isBooked || (!!s.bookingBlockReason && s.singleSessionPrice == null && s.reusableSingleSessionId == null))
+        "
       >
         <div class="session-card-header">
           <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
@@ -116,6 +119,13 @@
                       (click)="book(s)">
                 {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
               </button>
+              @if (s.reusableSingleSessionId != null) {
+                <button type="button" class="accent"
+                        [disabled]="bookingId() !== null"
+                        (click)="bookWithSingleSession(s)">
+                  Utiliser ma séance unique
+                </button>
+              }
               @if (s.singleSessionPrice != null) {
                 <a class="bouton secondaire" [routerLink]="['/horaires', s.id, 'seance-unique']">
                   Réserver une séance unique pour {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}

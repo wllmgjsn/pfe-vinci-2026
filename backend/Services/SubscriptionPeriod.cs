@@ -18,6 +18,7 @@ public sealed record BookingChoice(
 // A pack starts on the day of its earliest booked session. Until that day is reached the period
 // follows the reservations: it only has to be long enough to hold all of them.
 // Closed days do not count in the validity.
+// A one-off whose reservation was cancelled with its credit back can be used for any other session.
 public static class SubscriptionPeriod
 {
     public static DateOnly ComputeEndDate(SubscriptionPlan plan, DateOnly startDate) =>
@@ -69,13 +70,19 @@ public static class SubscriptionPeriod
             return null;
         }
 
+        if (plan.ValidityDuration == 0)
+        {
+            return new(candidate, date, date,
+                ChangesDates: subscription.StartDate != date || subscription.EndDate != date);
+        }
+
         if (subscription.StartDate <= date && subscription.EndDate >= date)
         {
             return new(candidate, subscription.StartDate.Value, subscription.EndDate.Value, ChangesDates: false);
         }
 
-        // A one-off keeps its day, and a started pack never moves.
-        if (plan.ValidityDuration == 0 || subscription.StartDate <= today)
+        // A started pack never moves.
+        if (subscription.StartDate <= today)
         {
             return null;
         }
@@ -86,11 +93,23 @@ public static class SubscriptionPeriod
         return dates.Max() <= end ? new(candidate, start, end, ChangesDates: true) : null;
     }
 
+    // The oldest unused one-off for this activity.
+    public static BookingCandidate? ChooseOneOff(IEnumerable<BookingCandidate> candidates, ActivityType activity) =>
+        candidates
+            .Where(c => c.Subscription.Plan.ActivityType == activity && c.Subscription.Plan.ValidityDuration == 0
+                && c.Subscription.SessionsUsed < c.Subscription.Plan.SessionCount)
+            .OrderBy(c => c.Subscription.PurchasedAt)
+            .ThenBy(c => c.Subscription.Id)
+            .FirstOrDefault();
+
+    // Packs only: a one-off is used on request, see ChooseOneOff.
     public static BookingChoice Choose(
         IEnumerable<BookingCandidate> candidates, ActivityType activity, DateOnly date, DateOnly today,
         ClosureCalendar closures)
     {
-        var matching = candidates.Where(c => c.Subscription.Plan.ActivityType == activity).ToList();
+        var matching = candidates
+            .Where(c => c.Subscription.Plan.ActivityType == activity && c.Subscription.Plan.ValidityDuration > 0)
+            .ToList();
         var fits = matching.Select(c => Fit(c, date, today, closures)).OfType<SubscriptionFit>().ToList();
 
         var covering = fits.Where(f => !f.ChangesDates)
@@ -117,7 +136,7 @@ public static class SubscriptionPeriod
         return new(covering, moves, failure);
     }
 
-    // Paid and not past its end date.
+    // Paid and not past its end date, or an unused one-off whatever its former day.
     public static async Task<List<BookingCandidate>> LoadCandidatesAsync(
         AppDbContext db, int clientId, DateOnly today, CancellationToken cancellationToken)
     {
@@ -126,7 +145,8 @@ public static class SubscriptionPeriod
             .Include(s => s.Plan)
             .Where(s => s.ClientId == clientId
                 && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive)
-                && (s.EndDate == null || s.EndDate >= today))
+                && (s.EndDate == null || s.EndDate >= today
+                    || (s.Plan.ValidityDuration == 0 && s.SessionsUsed < s.Plan.SessionCount)))
             .ToListAsync(cancellationToken);
 
         var reserved = await LoadReservedDatesAsync(

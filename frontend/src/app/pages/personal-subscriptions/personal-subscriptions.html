@@ -147,6 +147,9 @@
             </dd>
           </div>
         </dl>
+        @if (session.remainingSessions > 0) {
+          <p class="discret">Vous pouvez l’utiliser pour réserver une autre séance depuis l’horaire.</p>
+        }
       </article>
     } @empty {
       <p>Aucune séance unique à venir.</p>

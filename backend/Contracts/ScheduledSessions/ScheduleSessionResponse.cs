@@ -13,5 +13,7 @@ public record ScheduleSessionResponse(
     decimal? SingleSessionPrice = null,
     // true: the client must confirm which subscription gets its period set or moved.
     bool NeedsSubscriptionChoice = false,
-    string? BookingWarning = null);
+    string? BookingWarning = null,
+    // An unused one-off (its reservation was cancelled) that can pay for this session.
+    int? ReusableSingleSessionId = null);
 

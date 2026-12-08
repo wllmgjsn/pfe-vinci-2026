@@ -22,6 +22,8 @@ export interface ScheduleSession {
   /** La réservation fixe ou déplace la période d'un abonnement : le client doit le confirmer. */
   needsSubscriptionChoice?: boolean;
   bookingWarning?: string | null;
+  /** Séance unique annulée, réutilisable pour cette séance. */
+  reusableSingleSessionId?: number | null;
 }
 
 /** Participant renvoyé par GET /api/sessions/{id}/participants. */

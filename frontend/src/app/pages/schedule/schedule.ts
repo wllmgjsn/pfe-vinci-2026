@@ -328,6 +328,13 @@ export class Schedule implements OnInit {
     }
   }
 
+  protected async bookWithSingleSession(session: ScheduleSession): Promise<void> {
+    const subscriptionId = session.reusableSingleSessionId;
+    if (this.bookingId() !== null || subscriptionId == null) return;
+
+    await this.submitBooking(session.id, subscriptionId);
+  }
+
   protected closeSubscriptionChoice(): void {
     this.subscriptionChoice.set(null);
   }
@@ -344,6 +351,8 @@ export class Schedule implements OnInit {
   private async submitBooking(sessionId: number, subscriptionId?: number): Promise<void> {
     this.bookingId.set(sessionId);
     this.bookingFeedback.set(null);
+    const usesSingleSession = subscriptionId !== undefined
+      && this.sessions().some((session) => session.reusableSingleSessionId === subscriptionId);
     try {
       const booking: BookingResponse = await firstValueFrom(
         this.scheduleApi.book(sessionId, subscriptionId),
@@ -354,9 +363,12 @@ export class Schedule implements OnInit {
           : session,
       ));
       const credits = booking.remainingCredits;
+      const confirmation = `Réservation confirmée avec « ${booking.planName} ».`;
       this.bookingFeedback.set({
         sessionId,
-        text: `Réservation confirmée avec « ${booking.planName} ». Il vous reste ${credits} séance${credits > 1 ? 's' : ''}.`,
+        text: usesSingleSession
+          ? confirmation
+          : `${confirmation} Il vous reste ${credits} séance${credits > 1 ? 's' : ''}.`,
         error: false,
       });
       await this.refreshAfterBooking();
