@@ -101,20 +101,22 @@ public sealed class AccountServiceTests
     }
 
     [Theory]
-    [InlineData(Role.Admin)]
-    [InlineData(Role.Student)]
-    public async Task CreateStaffAccountHashesTemporaryPasswordAndRequiresReplacement(Role role)
+    [InlineData(Role.Admin, "admin.kineline.be")]
+    [InlineData(Role.Student, "student.kineline.be")]
+    public async Task CreateStaffAccountHashesTemporaryPasswordAndRequiresReplacement(
+        Role role, string emailDomain)
     {
         await using var db = CreateDatabase();
         var service = CreateService(db);
 
         var result = await service.CreateStaffAccountAsync(
-            new CreateStaffAccountRequest(" Marie ", " Durand ", " MARIE@example.com ", role),
+            new CreateStaffAccountRequest(
+                " Marie ", " Durand ", $" MARIE.DURAND@{emailDomain} ", role),
             CancellationToken.None);
 
         var created = result.Account!;
         var user = await db.Users.SingleAsync();
-        Assert.Equal("marie@example.com", created.Account.Email);
+        Assert.Equal($"marie.durand@{emailDomain}", created.Account.Email);
         Assert.Equal(role, created.Account.Role);
         Assert.True(created.Account.IsActive);
         Assert.True(created.Account.MustChangePassword);
@@ -123,6 +125,35 @@ public sealed class AccountServiceTests
         Assert.NotEqual(PasswordVerificationResult.Failed,
             new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash!, created.TemporaryPassword));
         Assert.Single(await service.GetStaffAccountsAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateStaffAccountAcceptsNormalizedNameAndNumericDuplicateSuffix()
+    {
+        await using var db = CreateDatabase();
+        var result = await CreateService(db).CreateStaffAccountAsync(
+            new CreateStaffAccountRequest(
+                "Élodie", "Van Der Velde", "elodie.van-der-velde2@student.kineline.be", Role.Student),
+            CancellationToken.None);
+
+        Assert.Null(result.Errors);
+        Assert.Equal("elodie.van-der-velde2@student.kineline.be", result.Account!.Account.Email);
+    }
+
+    [Theory]
+    [InlineData(Role.Admin, "marie.durand@student.kineline.be")]
+    [InlineData(Role.Student, "marie.dupont@student.kineline.be")]
+    [InlineData(Role.Student, "marie.durand@example.com")]
+    public async Task CreateStaffAccountRejectsEmailThatDoesNotMatchTheNameAndRole(
+        Role role, string email)
+    {
+        await using var db = CreateDatabase();
+        var result = await CreateService(db).CreateStaffAccountAsync(
+            new CreateStaffAccountRequest("Marie", "Durand", email, role),
+            CancellationToken.None);
+
+        Assert.Contains("email", result.Errors!.Keys);
+        Assert.Empty(await db.Users.ToListAsync());
     }
 
     [Fact]
@@ -136,9 +167,10 @@ public sealed class AccountServiceTests
             CancellationToken.None);
         Assert.Contains("role", invalidRole.Errors!.Keys);
 
-        await SeedUser(db, Role.Client, "marie@example.com");
+        await SeedUser(db, Role.Client, "marie.durand@student.kineline.be");
         var duplicate = await service.CreateStaffAccountAsync(
-            new CreateStaffAccountRequest("Marie", "Durand", "marie@example.com", Role.Student),
+            new CreateStaffAccountRequest(
+                "Marie", "Durand", "marie.durand@student.kineline.be", Role.Student),
             CancellationToken.None);
         Assert.True(duplicate.EmailAlreadyExists);
     }
@@ -190,7 +222,8 @@ public sealed class AccountServiceTests
         await using var db = CreateDatabase();
         var service = CreateService(db);
         var created = (await service.CreateStaffAccountAsync(
-            new CreateStaffAccountRequest("Marie", "Durand", "marie@example.com", Role.Student),
+            new CreateStaffAccountRequest(
+                "Marie", "Durand", "marie.durand@student.kineline.be", Role.Student),
             CancellationToken.None)).Account!;
         var user = await db.Users.SingleAsync();
 

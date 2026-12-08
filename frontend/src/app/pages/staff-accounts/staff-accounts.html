@@ -23,62 +23,101 @@
 
 <section class="carte" aria-labelledby="create-title">
   <h2 id="create-title">Créer un compte</h2>
-  <form #accountForm="ngForm" class="formulaire" (ngSubmit)="createAccount()">
-    <div class="champs-nom">
+  <form
+    #accountForm="ngForm"
+    class="formulaire"
+    (ngSubmit)="submitAccountForm(accountForm)"
+  >
+    @if (step() === 1) {
+      <p class="discret">Étape 1 sur 2 : informations du membre</p>
+      <div class="champs-nom">
+        <label>
+          Prénom
+          <input
+            name="firstName"
+            [(ngModel)]="firstName"
+            (ngModelChange)="identityChanged()"
+            required
+            maxlength="50"
+            autocomplete="given-name"
+            [attr.aria-invalid]="fieldErrors()['firstName'] ? 'true' : null"
+          />
+          @if (fieldErrors()['firstName']) {
+            <span class="erreur-champ">{{ fieldErrors()['firstName'] }}</span>
+          }
+        </label>
+        <label>
+          Nom
+          <input
+            name="lastName"
+            [(ngModel)]="lastName"
+            (ngModelChange)="identityChanged()"
+            required
+            maxlength="50"
+            autocomplete="family-name"
+            [attr.aria-invalid]="fieldErrors()['lastName'] ? 'true' : null"
+          />
+          @if (fieldErrors()['lastName']) {
+            <span class="erreur-champ">{{ fieldErrors()['lastName'] }}</span>
+          }
+        </label>
+      </div>
       <label>
-        Prénom
-        <input
-          name="firstName"
-          [(ngModel)]="firstName"
+        Rôle
+        <select
+          name="role"
+          [(ngModel)]="role"
+          (ngModelChange)="identityChanged()"
           required
-          maxlength="50"
-          autocomplete="given-name"
-          [attr.aria-invalid]="fieldErrors()['firstName'] ? 'true' : null"
+        >
+          <option value="Student">Student</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </label>
+      <button
+        type="submit"
+        [disabled]="accountForm.invalid || saving() || !accountsLoaded()"
+      >
+        Continuer
+      </button>
+    } @else {
+      <p class="discret">Étape 2 sur 2 : vérification de l’adresse e-mail</p>
+      <p>Compte {{ role === 'Admin' ? 'Admin' : 'Student' }} pour {{ firstName }} {{ lastName }}.</p>
+      <label>
+        Adresse e-mail à confirmer
+        <input
+          #emailControl="ngModel"
+          name="email"
+          type="email"
+          [(ngModel)]="email"
+          (ngModelChange)="emailChanged()"
+          required
+          maxlength="255"
+          autocomplete="email"
+          [attr.aria-invalid]="fieldErrors()['email'] || (email && !emailMatchesFormat()) ? 'true' : null"
         />
-        @if (fieldErrors()['firstName']) {
-          <span class="erreur-champ">{{ fieldErrors()['firstName'] }}</span>
+        @if (fieldErrors()['email']) {
+          <span class="erreur-champ" role="alert">{{ fieldErrors()['email'] }}</span>
+        } @else if ((emailControl.touched || emailControl.dirty) && email && !emailMatchesFormat()) {
+          <span class="erreur-champ">{{ emailFormatMessage() }}</span>
         }
       </label>
-      <label>
-        Nom
-        <input
-          name="lastName"
-          [(ngModel)]="lastName"
-          required
-          maxlength="50"
-          autocomplete="family-name"
-          [attr.aria-invalid]="fieldErrors()['lastName'] ? 'true' : null"
-        />
-        @if (fieldErrors()['lastName']) {
-          <span class="erreur-champ">{{ fieldErrors()['lastName'] }}</span>
-        }
-      </label>
-    </div>
-    <label>
-      Adresse e-mail
-      <input
-        name="email"
-        type="email"
-        [(ngModel)]="email"
-        required
-        maxlength="255"
-        autocomplete="email"
-        [attr.aria-invalid]="fieldErrors()['email'] ? 'true' : null"
-      />
-      @if (fieldErrors()['email']) {
-        <span class="erreur-champ">{{ fieldErrors()['email'] }}</span>
-      }
-    </label>
-    <label>
-      Rôle
-      <select name="role" [(ngModel)]="role" required>
-        <option value="Student">Student</option>
-        <option value="Admin">Admin</option>
-      </select>
-    </label>
-    <button type="submit" [disabled]="accountForm.invalid || saving()">
-      {{ saving() ? 'Création en cours…' : 'Créer le compte' }}
-    </button>
+      <p class="discret">
+        L’adresse est générée à partir du prénom, du nom et du rôle. Elle peut être modifiée,
+        mais doit garder ce format. Un numéro est ajouté en cas de doublon.
+      </p>
+      <div class="actions-formulaire">
+        <button type="button" class="secondaire" [disabled]="saving()" (click)="backToDetails()">
+          Retour
+        </button>
+        <button
+          type="submit"
+          [disabled]="accountForm.invalid || !emailMatchesFormat() || saving()"
+        >
+          {{ saving() ? 'Création en cours…' : 'Confirmer et créer le compte' }}
+        </button>
+      </div>
+    }
   </form>
 </section>
 

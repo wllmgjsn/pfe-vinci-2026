@@ -67,7 +67,16 @@ describe('StaffAccounts', () => {
   it('creates a staff account and displays its one-time temporary password', async () => {
     const fixture = TestBed.createComponent(StaffAccounts);
     fixture.detectChanges();
-    http.expectOne('/api/staff-accounts').flush([]);
+    http.expectOne('/api/staff-accounts').flush([{
+      id: 9,
+      firstName: 'Camille',
+      lastName: 'Dupont',
+      email: 'camille.dupont@student.kineline.be',
+      role: 'Student',
+      isActive: true,
+      mustChangePassword: false,
+      createdAt: '2026-12-07T17:00:00Z',
+    }]);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -76,7 +85,6 @@ describe('StaffAccounts', () => {
     for (const [name, value] of Object.entries({
       firstName: 'Camille',
       lastName: 'Dupont',
-      email: 'camille@example.com',
     })) {
       const input = form.elements.namedItem(name) as HTMLInputElement;
       input.value = value;
@@ -85,13 +93,58 @@ describe('StaffAccounts', () => {
     }
     await fixture.whenStable();
     fixture.detectChanges();
+    expect(page.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    let emailInput = form.elements.namedItem('email') as HTMLInputElement;
+    expect(emailInput.value).toBe('camille.dupont2@student.kineline.be');
+    expect(http.match({ method: 'POST', url: '/api/staff-accounts' })).toHaveLength(0);
+
+    emailInput.value = 'camille@example.com';
+    emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+    emailInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+
+    emailInput = form.elements.namedItem('email') as HTMLInputElement;
+    emailInput.value = 'camille.dupont@student.kineline.be';
+    emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+    emailInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const duplicateRequest = http.expectOne({ method: 'POST', url: '/api/staff-accounts' });
+    expect(duplicateRequest.request.body.email).toBe('camille.dupont@student.kineline.be');
+    duplicateRequest.flush(
+      { error: 'Cette adresse e-mail est déjà utilisée.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.querySelector('[role="alert"]')?.textContent)
+      .toContain('Cette adresse e-mail est déjà utilisée.');
+    expect(page.querySelector('[role="alert"]')?.textContent)
+      .toContain('Veuillez en saisir une autre, conforme au format demandé');
+
+    emailInput = form.elements.namedItem('email') as HTMLInputElement;
+    emailInput.value = 'camille.dupont2@student.kineline.be';
+    emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+    emailInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
     form.dispatchEvent(new Event('submit', { cancelable: true }));
 
     const request = http.expectOne({ method: 'POST', url: '/api/staff-accounts' });
     expect(request.request.body).toEqual({
       firstName: 'Camille',
       lastName: 'Dupont',
-      email: 'camille@example.com',
+      email: 'camille.dupont2@student.kineline.be',
       role: 'Student',
     });
     request.flush({
@@ -99,7 +152,7 @@ describe('StaffAccounts', () => {
         id: 8,
         firstName: 'Camille',
         lastName: 'Dupont',
-        email: 'camille@example.com',
+        email: 'camille.dupont2@student.kineline.be',
         role: 'Student',
         isActive: true,
         mustChangePassword: true,
@@ -112,6 +165,39 @@ describe('StaffAccounts', () => {
 
     expect(page.querySelector('output')?.textContent).toContain('temporary-secret');
     expect(page.textContent).toContain('Camille Dupont');
+  });
+
+  it('generates the Admin email with an ASCII name in the second step', async () => {
+    const fixture = TestBed.createComponent(StaffAccounts);
+    fixture.detectChanges();
+    http.expectOne('/api/staff-accounts').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const form = page.querySelector('form')!;
+    const firstName = form.elements.namedItem('firstName') as HTMLInputElement;
+    firstName.value = 'Élodie';
+    firstName.dispatchEvent(new Event('input', { bubbles: true }));
+    firstName.dispatchEvent(new Event('change', { bubbles: true }));
+    const lastName = form.elements.namedItem('lastName') as HTMLInputElement;
+    lastName.value = 'Van Der Velde';
+    lastName.dispatchEvent(new Event('input', { bubbles: true }));
+    lastName.dispatchEvent(new Event('change', { bubbles: true }));
+    const role = form.elements.namedItem('role') as HTMLSelectElement;
+    role.value = 'Admin';
+    role.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.querySelector<HTMLInputElement>('input[name="email"]')?.value)
+      .toBe('elodie.van-der-velde@admin.kineline.be');
+    http.expectNone({ method: 'POST', url: '/api/staff-accounts' });
   });
 
   it('reactivates a disabled account after confirmation', async () => {

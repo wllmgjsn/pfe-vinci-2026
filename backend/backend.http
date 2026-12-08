@@ -30,7 +30,7 @@ POST {{backend_HostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
-  "email": "megane@mail.com",
+  "email": "megane.walschot@student.kineline.be",
   "password": "azertyuiop"
 }
 
