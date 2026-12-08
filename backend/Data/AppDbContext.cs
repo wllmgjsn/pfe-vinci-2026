@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<Closure> Closures => Set<Closure>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Justificatif> Justificatifs => Set<Justificatif>();
 
     // ===== Global rule: every enum is stored as text ("Client", not 1) =====
     protected override void ConfigureConventions(ModelConfigurationBuilder cb)
@@ -24,7 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         cb.Properties<SubscriptionStatus>().HaveConversion<string>().HaveMaxLength(20);
         cb.Properties<PaymentMethod>().HaveConversion<string>().HaveMaxLength(10);
         cb.Properties<SessionStatus>().HaveConversion<string>().HaveMaxLength(10);
-        cb.Properties<ReservationStatus>().HaveConversion<string>().HaveMaxLength(10);
+        cb.Properties<ReservationStatus>().HaveConversion<string>().HaveMaxLength(20);
         cb.Properties<DayOfWeek>().HaveConversion<string>().HaveMaxLength(10);
     }
 
@@ -91,6 +92,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
              .HasForeignKey(r => r.SessionId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(r => r.Subscription).WithMany()
              .HasForeignKey(r => r.SubscriptionId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Justificatifs ----------
+        mb.Entity<Justificatif>(e =>
+        {
+            e.HasKey(j => new { j.ClientId, j.SessionId });
+            e.HasOne(j => j.Reservation).WithOne()
+             .HasForeignKey<Justificatif>(j => new { j.ClientId, j.SessionId })
+             .OnDelete(DeleteBehavior.Cascade);
+            e.Property(j => j.Comment).HasMaxLength(500);
+            e.Property(j => j.ProofContentType).HasMaxLength(100);
         });
 
         // ---------- Closures ----------

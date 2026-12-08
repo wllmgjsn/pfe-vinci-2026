@@ -114,6 +114,8 @@ export class ReservationHistory implements OnInit {
         return 'Présence non renseignée';
       case 'Cancelled':
         return 'Annulée';
+      case 'LateCancelled':
+        return 'Annulée tardivement';
       case 'Present':
         return 'Présente';
       case 'Absent':
@@ -126,6 +128,8 @@ export class ReservationHistory implements OnInit {
       case 'Confirmed':
         return 'presence-inconnue';
       case 'Cancelled':
+        return 'annulee';
+      case 'LateCancelled':
         return 'annulee';
       case 'Present':
         return 'presente';

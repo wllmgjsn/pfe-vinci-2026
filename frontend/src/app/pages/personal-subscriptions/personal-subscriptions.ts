@@ -63,6 +63,7 @@ export class PersonalSubscriptions implements OnInit {
     PendingPayment: 'En attente de paiement',
     Inactive: 'Non actif',
     Expired: 'Expiré',
+    Refunded: 'Remboursé',
   };
 
   protected startTime(startsAt: string): string {

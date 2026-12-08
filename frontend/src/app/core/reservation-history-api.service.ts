@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Activity } from './schedule-api.service';
 
-export type ReservationHistoryStatus = 'Confirmed' | 'Cancelled' | 'Present' | 'Absent';
+export type ReservationHistoryStatus = 'Confirmed' | 'Cancelled' | 'LateCancelled' | 'Present' | 'Absent';
 
 export interface ReservationHistoryEntry {
   sessionId: number;
