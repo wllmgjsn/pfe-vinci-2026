@@ -12,15 +12,14 @@ export interface PurchaseSummary {
   planName: string;
   price: number;
   sessionCount: number;
-  /** Waits for the current pack: dates are the latest possible. */
-  isQueued: boolean;
-  startDate: string;
-  endDate: string;
+  /** The validity starts with the first booked session. */
+  validityDuration: number;
+  durationUnit: 'Week' | 'Month';
 }
 
 export interface PaymentResult {
   subscriptionId: number;
-  status: 'Active' | 'Upcoming';
+  status: 'Active' | 'Inactive';
   startDate: string | null;
   endDate: string | null;
 }

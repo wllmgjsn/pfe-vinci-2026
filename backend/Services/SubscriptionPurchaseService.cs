@@ -33,9 +33,9 @@ public class SubscriptionPurchaseService
         _sessionService = sessionService;
     }
 
-    // Shows the price and validity dates before buying. Saves nothing.
+    // Shows the price and validity before buying. Saves nothing.
     public async Task<PurchaseResult> PreviewAsync(
-        int clientId, PurchaseSubscriptionRequest request, CancellationToken cancellationToken = default)
+        PurchaseSubscriptionRequest request, CancellationToken cancellationToken = default)
     {
         var plan = await FindPlanAsync(request.PlanId, cancellationToken);
         if (plan is null)
@@ -43,7 +43,7 @@ public class SubscriptionPurchaseService
             return new(PurchaseStatus.PlanNotFound);
         }
 
-        return new(PurchaseStatus.Ok, await BuildSummaryAsync(clientId, plan, null, cancellationToken));
+        return new(PurchaseStatus.Ok, BuildSummary(plan, null));
     }
 
     // Creates the purchase, waiting for payment. The price always comes from the plan.
@@ -68,7 +68,7 @@ public class SubscriptionPurchaseService
         _db.Subscriptions.Add(subscription);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return new(PurchaseStatus.Ok, await BuildSummaryAsync(clientId, plan, subscription.Id, cancellationToken));
+        return new(PurchaseStatus.Ok, BuildSummary(plan, subscription.Id));
     }
 
     // Simulated online payment: always accepted.
@@ -160,7 +160,7 @@ public class SubscriptionPurchaseService
 
         var nextSession = 0;
 
-        // One at a time, so that each pack queues behind the previous one.
+        // One at a time: the order of payment is the order in which the packs are used.
         foreach (var plan in planIds.Select(planId => plans[planId]))
         {
             // A one-off session is only valid on the day of the session.
@@ -267,60 +267,13 @@ public class SubscriptionPurchaseService
                 plan.ValidityDuration > 0,
             cancellationToken);
 
-    private async Task<PurchaseSummaryResponse> BuildSummaryAsync(
-        int clientId, SubscriptionPlan plan, int? subscriptionId, CancellationToken cancellationToken)
-    {
-        var (isQueued, startDate) = await EstimateStartAsync(clientId, plan.ActivityType, cancellationToken);
-
-        return new PurchaseSummaryResponse(
+    private static PurchaseSummaryResponse BuildSummary(SubscriptionPlan plan, int? subscriptionId) =>
+        new(
             subscriptionId,
             plan.Id,
             plan.Name,
             plan.Price,
             plan.SessionCount,
-            isQueued,
-            startDate,
-            SubscriptionQueue.ComputeEndDate(plan, startDate));
-    }
-
-    // Waiting pack: starts at the latest the day after the current pack and the packs already waiting.
-    private async Task<(bool IsQueued, DateOnly StartDate)> EstimateStartAsync(
-        int clientId, ActivityType activityType, CancellationToken cancellationToken)
-    {
-        var today = SessionGenerator.TodayInBrussels();
-        await SubscriptionQueue.PromoteNextAsync(_db, clientId, activityType, today, cancellationToken);
-
-        var currentEnd = await _db.Subscriptions
-            .Where(s =>
-                s.ClientId == clientId &&
-                s.Status == SubscriptionStatus.Active &&
-                s.Plan.ActivityType == activityType &&
-                s.Plan.ValidityDuration > 0 &&
-                s.EndDate >= today &&
-                s.SessionsUsed < s.Plan.SessionCount)
-            .MaxAsync(s => s.EndDate, cancellationToken);
-
-        if (currentEnd is null)
-        {
-            return (false, today);
-        }
-
-        var waitingPlans = await _db.Subscriptions
-            .Where(s =>
-                s.ClientId == clientId &&
-                s.Status == SubscriptionStatus.Upcoming &&
-                s.Plan.ActivityType == activityType)
-            .OrderBy(s => s.PurchasedAt)
-            .ThenBy(s => s.Id)
-            .Select(s => s.Plan)
-            .ToListAsync(cancellationToken);
-
-        var start = currentEnd.Value.AddDays(1);
-        foreach (var waitingPlan in waitingPlans)
-        {
-            start = SubscriptionQueue.ComputeEndDate(waitingPlan, start).AddDays(1);
-        }
-
-        return (true, start);
-    }
+            plan.ValidityDuration,
+            plan.DurationUnit.ToString());
 }

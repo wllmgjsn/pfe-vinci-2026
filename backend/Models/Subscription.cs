@@ -12,8 +12,9 @@ public class Subscription
 
     public DateTime PurchasedAt { get; set; } = DateTime.UtcNow;
 	public decimal PricePaid { get; set; }       // price at purchase time, kept even if the plan changes later
-    public DateOnly? StartDate { get; set; }     // null until activated (prepaid subscription waiting for the current one to end)
+    public DateOnly? StartDate { get; set; }     // day of the earliest booked session; null while a pack has no reservation
     public DateOnly? EndDate { get; set; }       // computed from the plan, editable by an admin (extend subscription)
+    public int ClosureDays { get; set; }         // days added to EndDate because the centre is closed
     public int SessionsUsed { get; set; }
     public SubscriptionStatus Status { get; set; }
     public PaymentMethod PaymentMethod { get; set; }

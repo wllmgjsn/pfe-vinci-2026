@@ -22,14 +22,10 @@
 
         @if (summary(); as preview) {
           <p class="validity" role="status">
-            @if (preview.isQueued) {
-              Vous avez déjà un abonnement en cours. Cette formule démarrera dès qu’il sera terminé,
-              au plus tard le {{ preview.startDate | date: 'EEEE d MMMM y' }},
-              et sera valable jusqu’au {{ preview.endDate | date: 'EEEE d MMMM y' }} au plus tard.
-            } @else {
-              Valable du {{ preview.startDate | date: 'd MMMM y' }}
-              au {{ preview.endDate | date: 'd MMMM y' }}.
-            }
+            Valable {{ preview.validityDuration }}
+            {{ preview.durationUnit === 'Month' ? 'mois' : preview.validityDuration === 1 ? 'semaine' : 'semaines' }}
+            à partir de la date de la première séance réservée avec cette formule.
+            Les jours de fermeture du centre prolongent la validité.
           </p>
         }
 

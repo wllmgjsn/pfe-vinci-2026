@@ -61,7 +61,7 @@ export class PersonalSubscriptions implements OnInit {
   protected readonly statusLabels: Record<SubscriptionStatus, string> = {
     Active: 'Actif',
     PendingPayment: 'En attente de paiement',
-    Upcoming: 'À venir',
+    Inactive: 'Non actif',
     Expired: 'Expiré',
   };
 
