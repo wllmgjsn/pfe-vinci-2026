@@ -158,6 +158,9 @@ namespace backend.Migrations
                     b.Property<int>("ClientId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ClosureDays")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
 
@@ -301,6 +304,7 @@ namespace backend.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<string>("PasswordHash")
+                        .IsConcurrencyToken()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 

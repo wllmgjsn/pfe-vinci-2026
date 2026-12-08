@@ -138,7 +138,7 @@ public static class DbSeeder
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    // Active subscriptions starting today. Must run after users and plans are seeded.
+    // Paid subscriptions without a booking yet. Must run after users and plans are seeded.
     // A client who already has a subscription for the plan is skipped.
     public static async Task SeedSubscriptionsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
@@ -148,8 +148,6 @@ public static class DbSeeder
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
 
         var seedSubscriptions = configuration.GetSection("Seed:Subscriptions").Get<List<SeedSubscription>>() ?? [];
-        var today = SessionGenerator.TodayInBrussels();
-
         foreach (var seed in seedSubscriptions)
         {
             var email = seed.ClientEmail.Trim().ToLowerInvariant();
@@ -175,12 +173,8 @@ public static class DbSeeder
                 ClientId = client.Id,
                 PlanId = plan.Id,
                 PricePaid = plan.Price,
-                StartDate = today,
-                EndDate = plan.DurationUnit == DurationUnit.Week
-                    ? today.AddDays(7 * plan.ValidityDuration)
-                    : today.AddMonths(plan.ValidityDuration),
                 SessionsUsed = seed.SessionsUsed,
-                Status = SubscriptionStatus.Active,
+                Status = SubscriptionStatus.Inactive,
                 PaymentMethod = seed.PaymentMethod
             });
 

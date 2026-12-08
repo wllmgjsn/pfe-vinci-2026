@@ -10,5 +10,8 @@ public record ScheduleSessionResponse(
     string? CancellationReason,
     bool IsBooked = false,
     string? BookingBlockReason = null,
-    decimal? SingleSessionPrice = null);
+    decimal? SingleSessionPrice = null,
+    // true: the client must confirm which subscription gets its period set or moved.
+    bool NeedsSubscriptionChoice = false,
+    string? BookingWarning = null);
 

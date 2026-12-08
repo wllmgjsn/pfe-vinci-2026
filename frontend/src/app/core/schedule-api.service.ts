@@ -19,6 +19,9 @@ export interface ScheduleSession {
   isBooked: boolean;
   bookingBlockReason: BookingBlockReason | null;
   singleSessionPrice: number | null;
+  /** La réservation fixe ou déplace la période d'un abonnement : le client doit le confirmer. */
+  needsSubscriptionChoice?: boolean;
+  bookingWarning?: string | null;
 }
 
 /** Participant renvoyé par GET /api/sessions/{id}/participants. */
@@ -56,6 +59,23 @@ export interface BookingResponse {
   sessionId: number;
   remainingPlaces: number;
   remainingCredits: number;
+  planName: string;
+}
+
+/** Abonnement qui peut prendre la séance ; startDate et endDate : la période après réservation. */
+export interface BookingOption {
+  subscriptionId: number;
+  planName: string;
+  remainingSessions: number;
+  startDate: string;
+  endDate: string;
+  /** null : aucune séance réservée avec lui. */
+  currentStartDate: string | null;
+}
+
+export interface BookingOptions {
+  options: BookingOption[];
+  unavailable: { subscriptionId: number; planName: string; reason: string }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -101,8 +121,15 @@ export class ScheduleApi {
     return this.http.post<void>(`${this.baseUrl}/${sessionId}/cancel`, request);
   }
 
-  book(sessionId: number): Observable<BookingResponse> {
-    return this.http.post<BookingResponse>(`${this.baseUrl}/${sessionId}/reservations`, {});
+  book(sessionId: number, subscriptionId?: number): Observable<BookingResponse> {
+    return this.http.post<BookingResponse>(
+      `${this.baseUrl}/${sessionId}/reservations`,
+      subscriptionId === undefined ? {} : { subscriptionId },
+    );
+  }
+
+  getBookingOptions(sessionId: number): Observable<BookingOptions> {
+    return this.http.get<BookingOptions>(`${this.baseUrl}/${sessionId}/reservations/options`);
   }
 
   previewSingleSession(sessionId: number): Observable<SingleSessionSummary> {
