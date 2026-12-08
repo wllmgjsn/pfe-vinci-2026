@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using backend.Contracts.Account;
 using backend.Contracts.Auth;
 using backend.Contracts.Clients;
@@ -198,9 +200,28 @@ public sealed class AccountService(
         {
             errors["role"] = ["Le rôle doit être Admin ou Student."];
         }
+        if (!string.IsNullOrEmpty(firstName) && NormalizeStaffEmailPart(firstName).Length == 0)
+        {
+            errors["firstName"] = ["Le prénom doit contenir au moins une lettre ou un chiffre."];
+        }
+        if (!string.IsNullOrEmpty(lastName) && NormalizeStaffEmailPart(lastName).Length == 0)
+        {
+            errors["lastName"] = ["Le nom doit contenir au moins une lettre ou un chiffre."];
+        }
 
         if (errors.Count > 0)
         {
+            return new CreateStaffAccountResult(Errors: errors);
+        }
+
+        if (!MatchesStaffEmail(email!, firstName!, lastName!, request.Role))
+        {
+            errors["email"] =
+            [
+                $"L’adresse doit respecter le format {NormalizeStaffEmailPart(firstName!)}.{NormalizeStaffEmailPart(lastName!)}"
+                    + (request.Role == Role.Admin ? "@admin.kineline.be." : "@student.kineline.be.")
+                    + " Un numéro peut être ajouté en cas de doublon."
+            ];
             return new CreateStaffAccountResult(Errors: errors);
         }
 
@@ -559,5 +580,61 @@ public sealed class AccountService(
         {
             errors[field] = [$"{label} ne peut pas dépasser {maxLength} caractères."];
         }
+    }
+
+    private static bool MatchesStaffEmail(string email, string firstName, string lastName, Role role)
+    {
+        var domain = role == Role.Admin ? "@admin.kineline.be" : "@student.kineline.be";
+        var expectedPrefix = $"{NormalizeStaffEmailPart(firstName)}.{NormalizeStaffEmailPart(lastName)}";
+        var localPart = email[..email.LastIndexOf('@')];
+        return localPart.StartsWith(expectedPrefix, StringComparison.Ordinal)
+            && (localPart.Length == expectedPrefix.Length
+                || IsValidDuplicateSuffix(localPart.AsSpan(expectedPrefix.Length)))
+            && email.EndsWith(domain, StringComparison.Ordinal);
+    }
+
+    private static bool IsValidDuplicateSuffix(ReadOnlySpan<char> suffix)
+    {
+        if (suffix.Length == 0
+            || suffix[0] is < '1' or > '9'
+            || (suffix.Length == 1 && suffix[0] == '1'))
+        {
+            return false;
+        }
+
+        for (var index = 1; index < suffix.Length; index++)
+        {
+            if (suffix[index] is < '0' or > '9')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string NormalizeStaffEmailPart(string value)
+    {
+        var normalized = value.Normalize(NormalizationForm.FormD).ToLowerInvariant();
+        var result = new StringBuilder(normalized.Length);
+
+        foreach (var character in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (character is >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                result.Append(character);
+            }
+            else if (result.Length > 0 && result[^1] != '-')
+            {
+                result.Append('-');
+            }
+        }
+
+        return result.ToString().Trim('-');
     }
 }
