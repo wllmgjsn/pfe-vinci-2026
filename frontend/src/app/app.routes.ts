@@ -76,6 +76,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/planning-hub/planning-hub').then((page) => page.PlanningHub),
   },
   {
+    path: 'gestion/comptes',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/staff-accounts/staff-accounts').then((page) => page.StaffAccounts),
+  },
+  {
     path: 'clients/:id/paiement-cash',
     canActivate: [staffGuard],
     loadComponent: () => import('./pages/cash-payment/cash-payment').then((page) => page.CashPayment),

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using backend.Contracts.Account;
 using backend.Models;
 using backend.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace backend.Endpoints;
 
@@ -19,7 +20,77 @@ public static class AccountEndpoints
             .WithName("UpdateAccountProfile")
             .WithTags("Account");
 
+        var staffAccounts = endpoints.MapGroup("/api/staff-accounts")
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithTags("Staff accounts");
+
+        staffAccounts.MapGet("/", GetStaffAccounts)
+            .WithName("GetStaffAccounts");
+
+        staffAccounts.MapPost("/", CreateStaffAccount)
+            .WithName("CreateStaffAccount");
+
+        staffAccounts.MapPut("/{id:int}/status", UpdateStaffAccountStatus)
+            .WithName("UpdateStaffAccountStatus");
+
         return endpoints;
+    }
+
+    private static async Task<IResult> GetStaffAccounts(
+        IAccountService accountService, HttpContext context, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(await accountService.GetStaffAccountsAsync(cancellationToken));
+    }
+
+    private static async Task<IResult> CreateStaffAccount(
+        CreateStaffAccountRequest request,
+        IAccountService accountService,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var result = await accountService.CreateStaffAccountAsync(request, cancellationToken);
+        if (result.Errors is not null)
+        {
+            return Results.ValidationProblem(result.Errors);
+        }
+
+        if (result.EmailAlreadyExists)
+        {
+            return Results.Conflict(new { error = "Cette adresse e-mail est déjà utilisée." });
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Created("/api/staff-accounts", result.Account);
+    }
+
+    private static async Task<IResult> UpdateStaffAccountStatus(
+        int id,
+        UpdateStaffAccountStatusRequest request,
+        IAccountService accountService,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var requesterId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await accountService.UpdateStaffAccountStatusAsync(
+            id, requesterId, request.IsActive, cancellationToken);
+
+        return result.Status switch
+        {
+            StaffAccountStatusUpdateStatus.Updated => Results.NoContent(),
+            StaffAccountStatusUpdateStatus.NotFound => Results.NotFound(),
+            StaffAccountStatusUpdateStatus.CannotDeactivateSelf =>
+                Results.Conflict(new { error = "Vous ne pouvez pas désactiver votre propre compte." }),
+            StaffAccountStatusUpdateStatus.CannotDeactivateLastAdmin =>
+                Results.Conflict(new { error = "Le dernier compte Admin actif ne peut pas être désactivé." }),
+            StaffAccountStatusUpdateStatus.ConcurrentUpdate =>
+                Results.Conflict(new { error = "L’état des comptes a changé simultanément. Réessayez." }),
+            _ => throw new InvalidOperationException($"Résultat de mise à jour inattendu : {result.Status}.")
+        };
     }
 
     private static async Task<IResult> GetProfile(

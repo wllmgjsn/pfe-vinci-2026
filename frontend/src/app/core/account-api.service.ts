@@ -27,8 +27,10 @@ export interface ConfirmPasswordResetRequest {
 }
 
 export interface AccountSession {
+  id: number;
   firstName: string;
   role: string;
+  mustChangePassword: boolean;
 }
 
 export interface AccountProfile {
@@ -75,6 +77,11 @@ export class AccountApi {
 
   login(request: LoginRequest): Observable<AccountSession> {
     return this.http.post<AccountSession>(`${this.baseUrl}/login`, request)
+      .pipe(tap((session) => this.currentSession.set(session)));
+  }
+
+  changeTemporaryPassword(newPassword: string): Observable<AccountSession> {
+    return this.http.post<AccountSession>(`${this.baseUrl}/change-temporary-password`, { newPassword })
       .pipe(tap((session) => this.currentSession.set(session)));
   }
 

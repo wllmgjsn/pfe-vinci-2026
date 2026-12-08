@@ -1,5 +1,49 @@
 @if (session(); as account) {
-  <app-welcome [firstName]="account.firstName" [role]="account.role" />
+  @if (account.mustChangePassword) {
+    <section class="card" aria-labelledby="login-title">
+      <h1 id="login-title">Choisir un nouveau mot de passe</h1>
+      <p class="intro">
+        Pour sécuriser ton compte, remplace le mot de passe temporaire avant de continuer.
+      </p>
+      <form #passwordForm="ngForm" (ngSubmit)="changeTemporaryPassword()">
+        <label>
+          Nouveau mot de passe
+          <input
+            name="newPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            [(ngModel)]="newPassword"
+          />
+        </label>
+        <label>
+          Confirmer le nouveau mot de passe
+          <input
+            name="confirmNewPassword"
+            type="password"
+            autocomplete="new-password"
+            required
+            [(ngModel)]="confirmNewPassword"
+          />
+        </label>
+        <button type="submit" [disabled]="passwordForm.invalid || changingPassword()">
+          {{ changingPassword() ? 'Modification en cours…' : 'Enregistrer le nouveau mot de passe' }}
+        </button>
+      </form>
+      @if (passwordChangeError()) {
+        <p class="feedback error" role="alert">{{ passwordChangeError() }}</p>
+      }
+      @if (passwordChangeMessage()) {
+        <p class="feedback" role="status">{{ passwordChangeMessage() }}</p>
+      }
+    </section>
+  } @else {
+    <app-welcome [firstName]="account.firstName" [role]="account.role" />
+    <p class="feedback" role="status">
+      {{ passwordChangeMessage() || 'Tu es connecté.' }}
+    </p>
+  }
 } @else {
   <section class="card" aria-labelledby="login-title">
     <h1 id="login-title">Se connecter</h1>

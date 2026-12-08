@@ -17,10 +17,15 @@ export class Login implements OnInit {
 
   protected email = '';
   protected password = '';
+  protected newPassword = '';
+  protected confirmNewPassword = '';
   protected readonly checkingSession = signal(true);
   protected readonly pending = signal(false);
+  protected readonly changingPassword = signal(false);
   protected readonly session = this.accountApi.current;
   protected readonly error = signal('');
+  protected readonly passwordChangeError = signal('');
+  protected readonly passwordChangeMessage = signal('');
 
   async ngOnInit(): Promise<void> {
     try {
@@ -37,6 +42,7 @@ export class Login implements OnInit {
 
     this.pending.set(true);
     this.error.set('');
+    this.passwordChangeMessage.set('');
     try {
       await firstValueFrom(this.accountApi.login({
         email: this.email,
@@ -51,6 +57,37 @@ export class Login implements OnInit {
       );
     } finally {
       this.pending.set(false);
+    }
+  }
+
+  protected async changeTemporaryPassword(): Promise<void> {
+    if (this.changingPassword() || !this.session()?.mustChangePassword) return;
+
+    this.passwordChangeError.set('');
+    this.passwordChangeMessage.set('');
+    if (this.newPassword.length < 8) {
+      this.passwordChangeError.set('Le mot de passe doit contenir au moins 8 caractères.');
+      return;
+    }
+    if (this.newPassword !== this.confirmNewPassword) {
+      this.passwordChangeError.set('Les deux mots de passe ne correspondent pas.');
+      return;
+    }
+
+    this.changingPassword.set(true);
+    try {
+      await firstValueFrom(this.accountApi.changeTemporaryPassword(this.newPassword));
+      this.newPassword = '';
+      this.confirmNewPassword = '';
+      this.passwordChangeMessage.set('Ton mot de passe a été modifié. Tu peux maintenant utiliser ton compte.');
+    } catch (error) {
+      this.passwordChangeError.set(
+        error instanceof HttpErrorResponse && error.status === 400
+          ? error.error?.errors?.newPassword?.[0] ?? 'Le nouveau mot de passe est invalide.'
+          : 'Le changement de mot de passe a échoué. Réessaie dans un instant.',
+      );
+    } finally {
+      this.changingPassword.set(false);
     }
   }
 }
