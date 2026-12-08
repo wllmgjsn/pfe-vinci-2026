@@ -7,6 +7,7 @@ const emptyProfile = () => ({
   firstName: '',
   lastName: '',
   email: '',
+  phoneNumber: '',
   birthDate: '',
   address: '',
 });

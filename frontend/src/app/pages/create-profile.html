@@ -29,6 +29,11 @@
       <input name="email" type="email" autocomplete="off" maxlength="255" required [(ngModel)]="profile.email" />
     </label>
 
+    <label>
+      Téléphone <span class="hint">(optionnel)</span>
+      <input name="phoneNumber" type="tel" autocomplete="tel" maxlength="20" [(ngModel)]="profile.phoneNumber" />
+    </label>
+
     <button type="submit" [disabled]="profileForm.invalid || pending()">
       {{ pending() ? 'Création en cours…' : 'Créer le profil' }}
     </button>

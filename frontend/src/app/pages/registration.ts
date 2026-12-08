@@ -15,6 +15,7 @@ export class Registration {
     firstName: '',
     lastName: '',
     email: '',
+    phoneNumber: '',
     birthDate: '',
     address: '',
     password: '',

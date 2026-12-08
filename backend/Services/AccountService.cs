@@ -25,6 +25,7 @@ public sealed class AccountService(
         var firstName = request.FirstName?.Trim();
         var lastName = request.LastName?.Trim();
         var email = request.Email?.Trim().ToLowerInvariant();
+        var phoneNumber = request.PhoneNumber?.Trim();
         var address = request.Address?.Trim();
         var password = request.Password;
 
@@ -34,6 +35,7 @@ public sealed class AccountService(
         AddRequiredAndLengthError(errors, "address", address, 255, "L’adresse");
 
         AddEmailError(errors, email);
+        AddPhoneError(errors, phoneNumber);
 
         AddBirthDateError(errors, request.BirthDate);
 
@@ -61,6 +63,7 @@ public sealed class AccountService(
             FirstName = firstName!,
             LastName = lastName!,
             Email = email,
+            PhoneNumber = string.IsNullOrEmpty(phoneNumber) ? null : phoneNumber,
             BirthDate = request.BirthDate,
             Address = address,
             PasswordHash = ""
@@ -91,12 +94,14 @@ public sealed class AccountService(
         var firstName = request.FirstName?.Trim();
         var lastName = request.LastName?.Trim();
         var email = request.Email?.Trim().ToLowerInvariant();
+        var phoneNumber = request.PhoneNumber?.Trim();
         var address = request.Address?.Trim();
 
         var errors = new Dictionary<string, string[]>();
         AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
         AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
         AddEmailError(errors, email);
+        AddPhoneError(errors, phoneNumber);
 
         if (address?.Length > 255)
         {
@@ -126,6 +131,7 @@ public sealed class AccountService(
             FirstName = firstName!,
             LastName = lastName!,
             Email = email,
+            PhoneNumber = string.IsNullOrEmpty(phoneNumber) ? null : phoneNumber,
             BirthDate = request.BirthDate,
             Address = string.IsNullOrEmpty(address) ? null : address
         };
