@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
 import { clientGuard } from './core/client.guard';
-import { coachGuard } from './core/coach.guard';
 import { staffGuard } from './core/staff.guard';
 import { adminGuard } from './core/admin.guard';
 
@@ -39,11 +38,6 @@ export const routes: Routes = [
       import('./pages/single-session-payment/single-session-payment').then((page) => page.SingleSessionPayment),
   },
   { path: 'horaires', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
-  {
-    path: 'mon-planning',
-    canActivate: [coachGuard],
-    loadComponent: () => import('./pages/my-schedule/my-schedule').then((page) => page.MySchedule),
-  },
   {
     path: 'profil',
     canActivate: [authGuard],

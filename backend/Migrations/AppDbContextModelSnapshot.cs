@@ -119,9 +119,6 @@ namespace backend.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
-                    b.Property<int?>("CoachId")
-                        .HasColumnType("integer");
-
                     b.Property<int>("MaxParticipants")
                         .HasColumnType("integer");
 
@@ -137,8 +134,6 @@ namespace backend.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CoachId");
 
                     b.HasIndex("StartsAt");
 
@@ -258,15 +253,10 @@ namespace backend.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
-                    b.Property<int?>("DefaultCoachId")
-                        .HasColumnType("integer");
-
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time without time zone");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("DefaultCoachId");
 
                     b.ToTable("TimeSlots");
                 });
@@ -378,17 +368,10 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Session", b =>
                 {
-                    b.HasOne("backend.Models.User", "Coach")
-                        .WithMany()
-                        .HasForeignKey("CoachId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("backend.Models.TimeSlot", "TimeSlot")
                         .WithMany()
                         .HasForeignKey("TimeSlotId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Coach");
 
                     b.Navigation("TimeSlot");
                 });
@@ -410,16 +393,6 @@ namespace backend.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("Plan");
-                });
-
-            modelBuilder.Entity("backend.Models.TimeSlot", b =>
-                {
-                    b.HasOne("backend.Models.User", "DefaultCoach")
-                        .WithMany()
-                        .HasForeignKey("DefaultCoachId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("DefaultCoach");
                 });
 
             modelBuilder.Entity("backend.Models.Session", b =>

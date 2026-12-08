@@ -18,7 +18,6 @@ export interface TimeSlot {
   activityType: Activity;
   dayOfWeek: DayOfWeek;
   startTime: string;
-  defaultCoachId: number | null;
 }
 
 /** Corps de POST et PUT /api/timeslots. startTime au format "HH:mm". */

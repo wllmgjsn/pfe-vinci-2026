@@ -69,14 +69,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
              .HasForeignKey(s => s.PlanId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- TimeSlots ----------
-        mb.Entity<TimeSlot>(e =>
-        {
-            // SetNull: if the coach is deleted, the time slot stays without a default coach
-            e.HasOne(t => t.DefaultCoach).WithMany()
-             .HasForeignKey(t => t.DefaultCoachId).OnDelete(DeleteBehavior.SetNull);
-        });
-
         // ---------- Sessions ----------
         mb.Entity<Session>(e =>
         {
@@ -84,8 +76,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             e.HasOne(s => s.TimeSlot).WithMany()
              .HasForeignKey(s => s.TimeSlotId).OnDelete(DeleteBehavior.SetNull);
-            e.HasOne(s => s.Coach).WithMany()
-             .HasForeignKey(s => s.CoachId).OnDelete(DeleteBehavior.SetNull);
 
             e.HasIndex(s => s.StartsAt);   // faster schedule queries by date
         });

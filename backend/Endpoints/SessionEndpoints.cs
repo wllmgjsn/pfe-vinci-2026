@@ -13,10 +13,6 @@ public static class SessionEndpoints
     public static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/sessions", GetSchedule).AllowAnonymous();
-        endpoints.MapGet("/api/sessions/mine", GetCoachSchedule)
-            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Coach.ToString() })
-            .WithName("GetCoachSchedule")
-            .WithTags("Sessions");
         endpoints.MapGet("/api/sessions/{sessionId:int}/participants", GetParticipants)
             .RequireAuthorization(new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" })
             .WithName("GetSessionParticipants")
@@ -66,18 +62,6 @@ public static class SessionEndpoints
 
         context.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(await sessionService.GetSchedule(clientId, cancellationToken));
-    }
-
-    private static async Task<IResult> GetCoachSchedule(
-        SessionService sessionService, HttpContext context, CancellationToken cancellationToken)
-    {
-        if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var coachId))
-        {
-            return Results.Unauthorized();
-        }
-
-        context.Response.Headers.CacheControl = "private, no-store";
-        return Results.Ok(await sessionService.GetCoachScheduleAsync(coachId, cancellationToken));
     }
 
     private static Task<IResult> BookSession(

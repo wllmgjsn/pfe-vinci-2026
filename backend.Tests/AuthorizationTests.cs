@@ -88,20 +88,10 @@ public sealed class AuthorizationTests
         using var server = CreateServer();
         using var client = server.CreateClient();
 
-        Assert.Equal(
-            HttpStatusCode.Unauthorized,
-            (await SendAsRole(client, "/api/sessions/mine", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK,
-            (await SendAsRole(client, "/api/sessions/mine", Role.Coach)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await SendAsRole(client, "/api/sessions/mine", Role.Client)).StatusCode);
-
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsRole(client, "/api/clients?query=Sam", Role.Student)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsRole(client, "/api/clients?query=Sam", Role.Admin)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await SendAsRole(client, "/api/clients?query=Sam", Role.Coach)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/clients?query=Sam", Role.Client)).StatusCode);
 
@@ -119,8 +109,6 @@ public sealed class AuthorizationTests
             (await SendAsRole(client, "/api/staff-accounts", Role.Admin)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/staff-accounts", Role.Student)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await SendAsRole(client, "/api/staff-accounts", Role.Coach)).StatusCode);
 
         using var temporaryPasswordRequest = new HttpRequestMessage(HttpMethod.Get, "/api/staff-accounts");
         temporaryPasswordRequest.Headers.Add("X-Test-Role", Role.Admin.ToString());

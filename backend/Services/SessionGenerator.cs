@@ -35,9 +35,7 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
     public async Task<int> GenerateAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
         var sessions = await BuildAsync(from, to, cancellationToken);
-        var defaultCoaches = await LoadDefaultCoachesAsync(cancellationToken);
-
-        db.Sessions.AddRange(sessions.Select(s => ToSession(s, defaultCoaches)));
+        db.Sessions.AddRange(sessions.Select(ToSession));
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("{Count} séances générées du {From} au {To}.", sessions.Count, from, to);
         return sessions.Count;
@@ -77,7 +75,7 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
             .ToList();
 
         var now = DateTime.UtcNow;
-        var defaultCoaches = await LoadDefaultCoachesAsync(cancellationToken);
+        var slotIds = (await db.TimeSlots.Select(t => t.Id).ToListAsync(cancellationToken)).ToHashSet();
         var closures = await LoadClosuresAsync(
             ToBrusselsDate(planned[0].StartsAt), ToBrusselsDate(planned[^1].StartsAt), cancellationToken);
 
@@ -105,7 +103,7 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
                     Error: $"La séance {Describe(session)} est hors de la période du {from.ToString("d MMMM", French)} au {to.ToString("d MMMM yyyy", French)}.");
             }
 
-            if (session.TimeSlotId is { } slotId && !defaultCoaches.ContainsKey(slotId))
+            if (session.TimeSlotId is { } slotId && !slotIds.Contains(slotId))
             {
                 return new SavePlanningResult(Error: $"La séance {Describe(session)} renvoie à un créneau qui n’existe plus.");
             }
@@ -146,7 +144,7 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
             }
         }
 
-        db.Sessions.AddRange(planned.Select(s => ToSession(s, defaultCoaches)));
+        db.Sessions.AddRange(planned.Select(ToSession));
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("{Count} séances enregistrées depuis le planning.", planned.Count);
         return new SavePlanningResult(Created: planned.Count);
@@ -225,18 +223,12 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
     private static Closure? FindClosure(DateOnly date, List<Closure> closures) =>
         closures.FirstOrDefault(c => c.StartDate <= date && date <= c.EndDate);
 
-    private async Task<Dictionary<int, int?>> LoadDefaultCoachesAsync(CancellationToken cancellationToken) =>
-        await db.TimeSlots
-            .AsNoTracking()
-            .ToDictionaryAsync(t => t.Id, t => t.DefaultCoachId, cancellationToken);
-
-    private static Session ToSession(PlannedSession planned, Dictionary<int, int?> defaultCoaches) => new()
+    private static Session ToSession(PlannedSession planned) => new()
     {
         ActivityType = planned.ActivityType,
         StartsAt = planned.StartsAt,
         MaxParticipants = planned.MaxParticipants,
-        TimeSlotId = planned.TimeSlotId,
-        CoachId = planned.TimeSlotId is { } slotId ? defaultCoaches.GetValueOrDefault(slotId) : null
+        TimeSlotId = planned.TimeSlotId
     };
 
     private static string Describe(PlannedSession session) =>
