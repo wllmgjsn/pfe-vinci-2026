@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Activity } from './schedule-api.service';
 
-export type SubscriptionStatus = 'PendingPayment' | 'Inactive' | 'Active' | 'Expired';
+export type SubscriptionStatus = 'PendingPayment' | 'Inactive' | 'Active' | 'Expired' | 'Refunded';
 
 /** Abonnement renvoyé par le backend (SubscriptionResponse). */
 export interface Subscription {

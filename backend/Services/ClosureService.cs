@@ -43,7 +43,7 @@ public class ClosureService
     {
         var sessionIds = await SessionsToCancel(startDate, endDate).ToListAsync(cancellationToken);
         var clients = await _db.Reservations.CountAsync(
-            r => sessionIds.Contains(r.SessionId) && r.Status != ReservationStatus.Cancelled,
+            r => sessionIds.Contains(r.SessionId) && r.Status != ReservationStatus.Cancelled && r.Status != ReservationStatus.LateCancelled,
             cancellationToken);
         return new ClosureImpactResponse(sessionIds.Count, clients);
     }

@@ -40,7 +40,7 @@ public sealed class ReservationHistoryService(AppDbContext db)
             .AsNoTracking()
             .Where(reservation =>
                 reservation.ClientId == clientId &&
-                (reservation.Status == ReservationStatus.Cancelled ||
+                (reservation.Status == ReservationStatus.Cancelled || reservation.Status == ReservationStatus.LateCancelled ||
                  reservation.Session.StartsAt <= now))
             .OrderByDescending(reservation => reservation.Session.StartsAt)
             .Select(reservation => new ReservationHistoryResponse(

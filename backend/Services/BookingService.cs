@@ -249,7 +249,7 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
         }
 
         var reservation = await db.Reservations.FindAsync([clientId, session.Id], cancellationToken);
-        if (reservation is not null && reservation.Status != ReservationStatus.Cancelled)
+        if (reservation is not null && reservation.Status is not (ReservationStatus.Cancelled or ReservationStatus.LateCancelled))
         {
             return (null, 0, BookingFailure.AlreadyBooked);
         }

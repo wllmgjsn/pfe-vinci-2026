@@ -51,7 +51,7 @@ public class SessionService
             return new CancelClientReservationResult(CancelClientReservationStatus.ReservationNotFound);
         }
 
-        if (reservation.Status == ReservationStatus.Cancelled)
+        if (reservation.Status is ReservationStatus.Cancelled or ReservationStatus.LateCancelled)
         {
             return new CancelClientReservationResult(CancelClientReservationStatus.AlreadyCancelled);
         }
@@ -199,7 +199,7 @@ public class SessionService
     }
 
     internal static IQueryable<Reservation> OccupiedPlaces(IQueryable<Reservation> reservations) =>
-        reservations.Where(r => r.Status != ReservationStatus.Cancelled);
+        reservations.Where(r => r.Status != ReservationStatus.Cancelled && r.Status != ReservationStatus.LateCancelled);
 
     public async Task<List<SessionParticipantResponse>?> GetParticipantsAsync(
         int sessionId,
@@ -217,7 +217,8 @@ public class SessionService
             .AsNoTracking()
             .Where(reservation =>
                 reservation.SessionId == sessionId &&
-                reservation.Status != ReservationStatus.Cancelled)
+                reservation.Status != ReservationStatus.Cancelled &&
+                reservation.Status != ReservationStatus.LateCancelled)
             .OrderBy(reservation => reservation.Client.LastName)
             .ThenBy(reservation => reservation.Client.FirstName)
             .Select(reservation => new
@@ -282,7 +283,7 @@ public class SessionService
             item => item.ClientId == clientId && item.SessionId == sessionId,
             cancellationToken);
 
-        if (reservation is not null && reservation.Status != ReservationStatus.Cancelled)
+        if (reservation is not null && reservation.Status is not (ReservationStatus.Cancelled or ReservationStatus.LateCancelled))
         {
             return new AddClientToSessionResult(AddClientToSessionStatus.AlreadyReserved);
         }
@@ -295,7 +296,7 @@ public class SessionService
             clientId, session.ActivityType, sessionDate, today,
             requestedId: null, allowDateChange: true, cancellationToken);
         var isFull = await _db.Reservations.CountAsync(
-            item => item.SessionId == sessionId && item.Status != ReservationStatus.Cancelled,
+            item => item.SessionId == sessionId && item.Status != ReservationStatus.Cancelled && item.Status != ReservationStatus.LateCancelled,
             cancellationToken) >= session.MaxParticipants;
         var warnings = new List<string>();
 
@@ -434,7 +435,8 @@ public class SessionService
         var reservations = await _db.Reservations
             .Where(reservation =>
                 reservation.SessionId == session.Id &&
-                reservation.Status != ReservationStatus.Cancelled)
+                reservation.Status != ReservationStatus.Cancelled &&
+                reservation.Status != ReservationStatus.LateCancelled)
             .OrderBy(reservation => reservation.SubscriptionId)
             .ThenBy(reservation => reservation.ClientId)
             .ToListAsync(cancellationToken);
@@ -483,7 +485,7 @@ public class SessionService
             return new RemoveClientFromSessionResult(RemoveClientFromSessionStatus.ReservationNotFound);
         }
 
-        if (reservation.Status == ReservationStatus.Cancelled)
+        if (reservation.Status is ReservationStatus.Cancelled or ReservationStatus.LateCancelled)
         {
             return new RemoveClientFromSessionResult(
                 RemoveClientFromSessionStatus.ReservationAlreadyCancelled);
@@ -672,7 +674,8 @@ public class SessionService
                 reservation =>
                     reservation.SessionId == sessionId &&
                     reservation.ClientId == clientId &&
-                    reservation.Status != ReservationStatus.Cancelled,
+                    reservation.Status != ReservationStatus.Cancelled &&
+                    reservation.Status != ReservationStatus.LateCancelled,
                 cancellationToken);
 
         if (reservation is null)
