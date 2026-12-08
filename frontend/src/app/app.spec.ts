@@ -208,28 +208,62 @@ describe('Parcours du compte', () => {
     expect(router.url).toBe('/horaires');
   });
 
-  it('affiche les formules Aquabike sans connexion', async () => {
+  it('propose les activités sur la page des formules sans charger leurs plans', async () => {
     const fixture = TestBed.createComponent(App);
     await router.navigateByUrl('/formules');
+    fixture.detectChanges();
+
+    http.expectNone('/api/auth/session');
+    http.expectNone('/api/subscription-plans');
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
+    expect(Array.from(page.querySelectorAll<HTMLAnchorElement>('.activity-card'), (link) =>
+      link.getAttribute('href'),
+    )).toEqual(['/formules/aquabike', '/formules/aquapower', '/formules/aquagym']);
+  });
+
+  it('affiche uniquement les formules de l’activité sélectionnée', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+
+    await router.navigateByUrl('/formules/aquagym');
     fixture.detectChanges();
 
     http.expectNone('/api/auth/session');
     http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
       {
         id: 1,
-        name: '1 séance',
-        sessionCount: 1,
-        validityDuration: 0,
-        durationUnit: 'Week',
-        price: 17,
-      },
-      {
-        id: 2,
-        name: '10 séances - 5 semaines',
+        name: 'Aquabike - 10 séances',
+        activityType: 'Aquabike',
         sessionCount: 10,
         validityDuration: 5,
         durationUnit: 'Week',
         price: 110,
+      },
+      {
+        id: 2,
+        name: 'Aquagym - 10 séances',
+        activityType: 'Aquagym',
+        sessionCount: 10,
+        validityDuration: 10,
+        durationUnit: 'Week',
+        price: 100,
+      },
+      {
+        id: 3,
+        name: 'Aquapower - 10 séances',
+        activityType: 'Aquapower',
+        sessionCount: 10,
+        validityDuration: 10,
+        durationUnit: 'Week',
+        price: 120,
       },
     ]);
 
@@ -237,10 +271,55 @@ describe('Parcours du compte', () => {
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquagym');
     expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
-    expect(page.querySelectorAll('.plan-card')).toHaveLength(2);
-    expect(page.textContent).toContain('Séance unique');
-    expect(page.textContent).toContain('5 semaines');
+    expect(page.querySelector<HTMLAnchorElement>('.back-link')?.getAttribute('href')).toBe('/formules');
+    expect(page.querySelectorAll('.plan-card')).toHaveLength(1);
+    expect(page.textContent).toContain('Aquagym - 10 séances');
+    expect(page.textContent).not.toContain('Aquabike - 10 séances');
+    expect(page.textContent).not.toContain('Aquapower - 10 séances');
+    expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/2/achat');
+  });
+
+  it('ouvre le paiement d’une formule Aquagym', async () => {
+    const fixture = TestBed.createComponent(App);
+    const navigation = router.navigateByUrl('/formules/22/achat');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
+    fixture.detectChanges();
+
+    http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
+      {
+        id: 22,
+        name: 'Aquagym - 10 séances',
+        activityType: 'Aquagym',
+        sessionCount: 10,
+        validityDuration: 10,
+        durationUnit: 'Week',
+        price: 100,
+      },
+    ]);
+    await fixture.whenStable();
+
+    http.expectOne({ method: 'POST', url: '/api/subscriptions/preview' }).flush({
+      subscriptionId: null,
+      planId: 22,
+      planName: 'Aquagym - 10 séances',
+      price: 100,
+      sessionCount: 10,
+      isQueued: false,
+      startDate: '2026-12-07',
+      endDate: '2027-02-15',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquagym');
+    expect(page.querySelector('.purchase-card h2')?.textContent).toContain('Aquagym - 10 séances');
+    expect(page.querySelector<HTMLButtonElement>('.purchase-card button')?.textContent)
+      .toContain('Passer au paiement');
   });
 
   it('grise une réservation confirmée et les séances sans crédit, même en rouvrant l’horaire', async () => {
