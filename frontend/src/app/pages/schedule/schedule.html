@@ -529,7 +529,7 @@
                   <th scope="col">Formule d’abonnement</th>
                   <th scope="col">Statut de l’abonnement</th>
                   <th scope="col">Présence</th>
-                  @if (canAddClientToSession()) {
+                  @if (canRemoveClientFromSession()) {
                     <th scope="col">Action</th>
                   }
                 </tr>
@@ -607,7 +607,7 @@
                         </button>
                       </div>
                     </td>
-                    @if (canAddClientToSession()) {
+                    @if (canRemoveClientFromSession()) {
                       <td data-label="Action">
                         <button
                           type="button"

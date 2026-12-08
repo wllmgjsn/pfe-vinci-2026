@@ -145,7 +145,10 @@ export class Schedule implements OnInit {
   protected readonly canViewParticipants = computed(() =>
     STAFF_ROLES.includes(this.accountApi.current()?.role ?? ''),
   );
-  protected readonly canAddClientToSession = computed(
+  protected readonly canAddClientToSession = computed(() =>
+    STAFF_ROLES.includes(this.accountApi.current()?.role ?? ''),
+  );
+  protected readonly canRemoveClientFromSession = computed(
     () => this.accountApi.current()?.role === 'Admin',
   );
   protected readonly selectedSession = signal<ScheduleSession | null>(null);
@@ -589,7 +592,7 @@ export class Schedule implements OnInit {
     participant: SessionParticipant,
   ): boolean {
     return (
-      this.canAddClientToSession() &&
+      this.canRemoveClientFromSession() &&
       session.status === 'Scheduled' &&
       Date.parse(session.startsAt) > Date.now() &&
       participant.status === 'Confirmed'
