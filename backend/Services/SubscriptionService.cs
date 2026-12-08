@@ -98,6 +98,7 @@ public class SubscriptionService
 
     // Current subscriptions only: not past their end date, with sessions left or not started yet.
     // A one-off session stays listed once booked, until its day has passed.
+    // Unused again after a cancellation, it stays listed without a date.
     public async Task<List<SubscriptionResponse>> GetCurrentAsync(int clientId, CancellationToken cancellationToken = default)
     {
         var today = SessionGenerator.TodayInBrussels();
@@ -107,7 +108,8 @@ public class SubscriptionService
             .Include(s => s.Plan)
             .Where(s => s.ClientId == clientId
                 && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive)
-                && (s.EndDate == null || s.EndDate >= today)
+                && (s.EndDate == null || s.EndDate >= today
+                    || (s.Plan.ValidityDuration == 0 && s.SessionsUsed < s.Plan.SessionCount))
                 && (s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount
                     || s.StartDate == null || s.StartDate > today))
             .OrderBy(s => s.StartDate == null)
@@ -133,13 +135,14 @@ public class SubscriptionService
                 s.Plan.ValidityDuration > 0 && s.StartDate > today && dates.Count > 0
                     ? SubscriptionPeriod.BookableRange(s.Plan, dates, today, closures)
                     : null;
+            var unusedOneOff = s.Plan.ValidityDuration == 0 && s.SessionsUsed < s.Plan.SessionCount;
             return new SubscriptionResponse(
                 s.Id,
                 s.Plan.ActivityType,
                 s.Plan.Name,
                 SubscriptionPeriod.StatusOn(s.Status, s.Plan.ValidityDuration, s.StartDate, today),
-                s.StartDate,
-                s.EndDate,
+                unusedOneOff ? null : s.StartDate,
+                unusedOneOff ? null : s.EndDate,
                 s.Plan.SessionCount,
                 s.Plan.SessionCount - s.SessionsUsed,
                 s.Plan.ValidityDuration,

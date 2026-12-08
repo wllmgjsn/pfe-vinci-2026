@@ -89,7 +89,10 @@
       <div
         class="carte session-card"
         [class.client-session-card]="isClient()"
-        [class.reservation-inactive]="isClient() && (s.isBooked || (!!s.bookingBlockReason && s.singleSessionPrice == null))"
+        [class.reservation-inactive]="
+          isClient() &&
+          (s.isBooked || (!!s.bookingBlockReason && s.singleSessionPrice == null && s.reusableSingleSessionId == null))
+        "
       >
         <div class="session-card-header">
           <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
@@ -116,6 +119,27 @@
                       (click)="book(s)">
                 {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
               </button>
+              @if (s.reusableSingleSessionId != null) {
+                <span class="single-session-reuse">
+                  <button type="button" class="accent"
+                          [disabled]="bookingId() !== null"
+                          (click)="bookWithSingleSession(s)">
+                    Utiliser une séance unique ({{ s.reusableSingleSessionCount }})
+                  </button>
+                  <button type="button" class="info" aria-label="À propos de vos séances uniques"
+                          [attr.aria-describedby]="'single-session-info-' + s.id">
+                    i
+                  </button>
+                  <span class="info-bubble" role="tooltip" [id]="'single-session-info-' + s.id">
+                    @if (s.reusableSingleSessionCount === 1) {
+                      Vous avez annulé une séance unique : vous pouvez réserver une autre sans payer à nouveau.
+                    } @else {
+                      Vous avez annulé {{ s.reusableSingleSessionCount }} séances uniques : vous pouvez les utiliser pour
+                      réserver d'autres séances sans payer à nouveau.
+                    }
+                  </span>
+                </span>
+              }
               @if (s.singleSessionPrice != null) {
                 <a class="bouton secondaire" [routerLink]="['/horaires', s.id, 'seance-unique']">
                   Réserver une séance unique pour {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}

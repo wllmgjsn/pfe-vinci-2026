@@ -147,6 +147,8 @@ public class SessionService
             BookingFailure? reason = null;
             var needsChoice = false;
             string? warning = null;
+            int? oneOffId = null;
+            var oneOffCount = 0;
             if (canRequestBooking)
             {
                 if (s.StartsAt <= now)
@@ -160,6 +162,9 @@ public class SessionService
                     reason = choice.Failure;
                     needsChoice = choice.Covering is null && choice.Moves.Count > 0;
                     warning = RunningOutWarning(choice.Covering, today);
+                    var oneOffs = SubscriptionPeriod.UnusedOneOffs(candidates, s.ActivityType).ToList();
+                    oneOffId = oneOffs.FirstOrDefault()?.Subscription.Id;
+                    oneOffCount = oneOffs.Count;
                 }
             }
 
@@ -169,14 +174,14 @@ public class SessionService
                 : null;
             return new ScheduleSessionResponse(s.Id, s.ActivityType.ToString(), s.StartsAt,
                 s.MaxParticipants, s.RemainingPlaces, s.Status.ToString(), s.CancellationReason,
-                s.IsBooked, reason?.ToString(), price, needsChoice, warning);
+                s.IsBooked, reason?.ToString(), price, needsChoice, warning, oneOffId, oneOffCount);
         }).ToList();
     }
 
     // Tells the client that the pack about to be used is nearly finished.
     private static string? RunningOutWarning(SubscriptionFit? fit, DateOnly today)
     {
-        if (fit is null || fit.Candidate.Subscription.Plan.ValidityDuration == 0)
+        if (fit is null)
         {
             return null;
         }
@@ -285,7 +290,7 @@ public class SessionService
         var sessionDate = GetSessionDate(session.StartsAt);
 
         var today = SessionGenerator.TodayInBrussels();
-        // Staff do not pick: a covering subscription first, otherwise the oldest pack that fits.
+        // Staff do not pick: a covering pack first, then an unused one-off, then the oldest pack that fits.
         var (eligibleSubscription, fit, _) = await LockSubscriptionForBookingAsync(
             clientId, session.ActivityType, sessionDate, today,
             requestedId: null, allowDateChange: true, cancellationToken);
@@ -564,8 +569,8 @@ public class SessionService
             Message = message
         });
 
-    // Locks the subscription to debit. Without a requested one, a covering subscription is taken;
-    // one whose dates would change is only taken when allowed.
+    // Locks the subscription to debit. Without a requested one, a covering pack is taken;
+    // a one-off or a pack whose dates would change is only taken when allowed.
     internal async Task<(Subscription? Subscription, SubscriptionFit? Fit, BookingFailure? Failure)>
         LockSubscriptionForBookingAsync(
             int clientId,
@@ -584,7 +589,10 @@ public class SessionService
             var choice = SubscriptionPeriod.Choose(candidates, activity, sessionDate, today, closures);
             var id = requestedId
                 ?? choice.Covering?.Candidate.Subscription.Id
-                ?? (allowDateChange ? choice.Moves.FirstOrDefault()?.Candidate.Subscription.Id : null);
+                ?? (allowDateChange
+                    ? SubscriptionPeriod.UnusedOneOffs(candidates, activity).FirstOrDefault()?.Subscription.Id
+                        ?? choice.Moves.FirstOrDefault()?.Candidate.Subscription.Id
+                    : null);
             if (id is null)
             {
                 return (null, null,
