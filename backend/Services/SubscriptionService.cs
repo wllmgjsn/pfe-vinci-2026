@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Services;
 
-public enum PaymentConfirmationStatus { NotFound, NotPending, Activated, Queued }
+public enum PaymentConfirmationStatus { NotFound, NotPending, Activated, AwaitingBooking }
 
 public sealed record PaymentConfirmationResult(PaymentConfirmationStatus Status, Subscription? Subscription = null);
 
@@ -61,9 +61,11 @@ public class SubscriptionService
         var reason = request.Reason.Trim();
 
         var today = SessionGenerator.TodayInBrussels();
-        if (subscription.Status != SubscriptionStatus.Active
+        // Only a started pack has fixed dates that can be extended.
+        if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.Inactive)
             || subscription.Plan.ValidityDuration <= 0
             || subscription.StartDate is null
+            || subscription.StartDate > today
             || subscription.EndDate is null
             || subscription.EndDate <= subscription.StartDate
             || subscription.EndDate < today
@@ -78,6 +80,7 @@ public class SubscriptionService
         }
 
         subscription.EndDate = request.NewEndDate;
+        subscription.Status = SubscriptionStatus.Active;
         _db.Notifications.Add(new Notification
         {
             RecipientId = clientId,
@@ -85,8 +88,6 @@ public class SubscriptionService
                 $"{request.NewEndDate:dd'/'MM'/'yyyy}. Motif : {reason}"
         });
 
-        // Upcoming packs have no fixed dates: SubscriptionQueue will activate them only
-        // when this pack is no longer usable, so extending its end date preserves the queue.
         await _db.SaveChangesAsync(cancellationToken);
         if (transaction is not null)
         {
@@ -95,43 +96,58 @@ public class SubscriptionService
         return new(ExtendSubscriptionStatus.Extended, subscription);
     }
 
-    // Current subscriptions only: not expired, not past their end date, with sessions left.
+    // Current subscriptions only: not past their end date, with sessions left or not started yet.
     // A one-off session stays listed once booked, until its day has passed.
     public async Task<List<SubscriptionResponse>> GetCurrentAsync(int clientId, CancellationToken cancellationToken = default)
     {
         var today = SessionGenerator.TodayInBrussels();
 
-        // A waiting pack may have to start before being listed.
-        foreach (var activityType in Enum.GetValues<ActivityType>())
-        {
-            await SubscriptionQueue.PromoteNextAsync(_db, clientId, activityType, today, cancellationToken);
-        }
-
-        return await _db.Subscriptions
+        var subscriptions = await _db.Subscriptions
             .AsNoTracking()
+            .Include(s => s.Plan)
             .Where(s => s.ClientId == clientId
-                && s.Status != SubscriptionStatus.Expired
-                && s.Status != SubscriptionStatus.PendingPayment
+                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive)
                 && (s.EndDate == null || s.EndDate >= today)
-                && (s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount))
+                && (s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount
+                    || s.StartDate == null || s.StartDate > today))
             .OrderBy(s => s.StartDate == null)
             .ThenBy(s => s.StartDate)
             .ThenBy(s => s.PurchasedAt)
-            .Select(s => new SubscriptionResponse(
+            .ToListAsync(cancellationToken);
+
+        var ids = subscriptions.Select(s => s.Id).ToList();
+        var reservedDates = await SubscriptionPeriod.LoadReservedDatesAsync(_db, ids, cancellationToken);
+        var oneOffStarts = (await _db.Reservations
+                .AsNoTracking()
+                .Where(r => ids.Contains(r.SubscriptionId) && r.Status != ReservationStatus.Cancelled
+                    && r.Subscription.Plan.ValidityDuration == 0)
+                .Select(r => new { r.SubscriptionId, r.Session.StartsAt })
+                .ToListAsync(cancellationToken))
+            .ToLookup(r => r.SubscriptionId, r => r.StartsAt);
+
+        var closures = await ClosureCalendar.LoadAsync(_db, cancellationToken);
+        return subscriptions.Select(s =>
+        {
+            var dates = reservedDates[s.Id].ToList();
+            (DateOnly From, DateOnly Until)? bookable =
+                s.Plan.ValidityDuration > 0 && s.StartDate > today && dates.Count > 0
+                    ? SubscriptionPeriod.BookableRange(s.Plan, dates, today, closures)
+                    : null;
+            return new SubscriptionResponse(
                 s.Id,
                 s.Plan.ActivityType,
                 s.Plan.Name,
-                s.Status,
+                SubscriptionPeriod.StatusOn(s.Status, s.Plan.ValidityDuration, s.StartDate, today),
                 s.StartDate,
                 s.EndDate,
                 s.Plan.SessionCount,
                 s.Plan.SessionCount - s.SessionsUsed,
                 s.Plan.ValidityDuration,
-                s.Plan.ValidityDuration != 0 ? null : _db.Reservations
-                    .Where(r => r.SubscriptionId == s.Id && r.Status != ReservationStatus.Cancelled)
-                    .Select(r => (DateTime?)r.Session.StartsAt)
-                    .FirstOrDefault()))
-            .ToListAsync(cancellationToken);
+                oneOffStarts[s.Id].Select(start => (DateTime?)start).FirstOrDefault(),
+                bookable?.From,
+                bookable?.Until,
+                s.ClosureDays);
+        }).ToList();
     }
 
     // Called once paid (simulated payment now, Stripe webhook later). Only changes a PendingPayment.
@@ -151,10 +167,10 @@ public class SubscriptionService
             return new(PaymentConfirmationStatus.NotPending, subscription);
         }
 
-        // The purchase counts from the payment, which also sets its place in the queue.
+        // The purchase counts from the payment: the oldest pack is used first.
         subscription.PurchasedAt = DateTime.UtcNow;
 
-        // One-off session: its date is set at purchase, it never waits.
+        // One-off session: its date is set at purchase.
         if (subscription.Plan.ValidityDuration == 0)
         {
             subscription.Status = SubscriptionStatus.Active;
@@ -162,23 +178,11 @@ public class SubscriptionService
             return new(PaymentConfirmationStatus.Activated, subscription);
         }
 
-        var today = SessionGenerator.TodayInBrussels();
-        var activityType = subscription.Plan.ActivityType;
-
-        // Start an older waiting pack first so the new one does not jump the queue.
-        await SubscriptionQueue.PromoteNextAsync(_db, subscription.ClientId, activityType, today, cancellationToken);
-
-        if (await SubscriptionQueue.HasUsablePackAsync(_db, subscription.ClientId, activityType, today, cancellationToken))
-        {
-            subscription.Status = SubscriptionStatus.Upcoming;
-            subscription.StartDate = null;
-            subscription.EndDate = null;
-            await _db.SaveChangesAsync(cancellationToken);
-            return new(PaymentConfirmationStatus.Queued, subscription);
-        }
-
-        SubscriptionQueue.Activate(subscription, today);
+        // A pack has no dates until a session is booked with it.
+        subscription.Status = SubscriptionStatus.Inactive;
+        subscription.StartDate = null;
+        subscription.EndDate = null;
         await _db.SaveChangesAsync(cancellationToken);
-        return new(PaymentConfirmationStatus.Activated, subscription);
+        return new(PaymentConfirmationStatus.AwaitingBooking, subscription);
     }
 }

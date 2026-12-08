@@ -25,6 +25,7 @@ export class ReservationHistory implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly cancellingSessionId = signal<number | null>(null);
+  protected readonly historyOpen = signal(false);
 
   protected readonly activityLabels = {
     Aquabike: 'Aquabike',
@@ -74,10 +75,11 @@ export class ReservationHistory implements OnInit {
       this.upcomingReservations.update((items) =>
         items.filter((item) => item.sessionId !== reservation.sessionId),
       );
+      // L'annulation qui vient d'être faite est l'action la plus récente : elle passe en tête.
       this.reservations.update((items) => [
         { ...reservation, status: 'Cancelled' as const },
         ...items.filter((item) => item.sessionId !== reservation.sessionId),
-      ].sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt)));
+      ]);
       this.ui.afficher(result.creditRestored
         ? 'Réservation annulée. Une séance a été rendue à votre abonnement.'
         : 'Réservation annulée. La séance ne sera pas rendue à votre abonnement.');

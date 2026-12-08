@@ -108,6 +108,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         {
             var userIdValue = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
             var passwordVersion = context.Principal?.FindFirstValue(PasswordHashVersion.ClaimType);
+            var passwordChangeRequired = context.Principal?.HasClaim(
+                TemporaryPasswordChange.ClaimType, bool.TrueString) ?? false;
             if (!int.TryParse(userIdValue, out var userId)
                 || passwordVersion is null
                 || passwordVersion.Length != 64)
@@ -118,12 +120,20 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             }
 
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-            var currentPasswordHash = await db.Users
+            var account = await db.Users
                 .AsNoTracking()
                 .Where(user => user.Id == userId)
-                .Select(user => user.PasswordHash)
+                .Select(user => new
+                {
+                    user.PasswordHash,
+                    user.IsActive,
+                    user.MustChangePassword
+                })
                 .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
-            if (!PasswordHashVersion.Matches(passwordVersion, currentPasswordHash))
+            if (account is null
+                || !account.IsActive
+                || !PasswordHashVersion.Matches(passwordVersion, account.PasswordHash)
+                || account.MustChangePassword != passwordChangeRequired)
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -158,6 +168,12 @@ await DbSeeder.SeedSubscriptionPlansAsync(app.Services);
 await DbSeeder.SeedSubscriptionsAsync(app.Services);
 await DbSeeder.SeedTimeSlotsAsync(app.Services);
 await DbSeeder.SeedSessionsAsync(app.Services);
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await SubscriptionPeriod.RefreshClosureDaysAsync(db, CancellationToken.None);
+    await db.SaveChangesAsync();
+}
 if (app.Environment.IsDevelopment())
 {
     await DbSeeder.SeedAttendanceReservationAsync(app.Services);
@@ -167,6 +183,7 @@ app.UseHttpsRedirection();
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<TemporaryPasswordChangeMiddleware>();
 app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapPasswordResetEndpoints();

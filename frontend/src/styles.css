@@ -18,12 +18,28 @@
 
 body {
   margin: 0;
-  background: var(--fond);
+  background: #9dc0c2 url('/fond-bulles.jpg') center / cover fixed;
   color: var(--texte);
   font:
     400 0.95rem/1.5 Poppins,
     system-ui,
     sans-serif;
+}
+
+/* Page réduite à une seule carte (titre compris) : pas de panneau autour.
+   Ici et non dans app.css, car la carte appartient au composant de la page. */
+main:has(> * > section.card:only-child) {
+  background: transparent;
+}
+
+/* Écran d'accueil après connexion : sans panneau, directement sur le fond commun. */
+app-root main:has(.accueil) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 h1,
@@ -71,8 +87,8 @@ button,
 
 button.accent,
 .bouton.accent {
-  background: var(--lime);
-  border-color: var(--lime);
+  background: var(--fluo);
+  border-color: var(--fluo);
   color: var(--petrole-fonce);
 }
 
@@ -210,7 +226,7 @@ dialog::backdrop {
 }
 
 .badge.ok {
-  background: var(--lime);
+  background: var(--fluo);
   color: var(--petrole-fonce);
 }
 

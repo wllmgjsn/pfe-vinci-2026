@@ -6,4 +6,5 @@ public sealed record ReservationHistoryResponse(
     int SessionId,
     DateTime StartsAt,
     ActivityType ActivityType,
-    ReservationStatus Status);
+    ReservationStatus Status,
+    string PlanName);

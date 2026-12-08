@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Data;
+using System.Security.Cryptography;
 using backend.Contracts.Account;
 using backend.Contracts.Auth;
 using backend.Contracts.Clients;
@@ -167,6 +169,180 @@ public sealed class AccountService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<StaffAccountResponse>> GetStaffAccountsAsync(
+        CancellationToken cancellationToken)
+    {
+        var users = await db.Users
+            .AsNoTracking()
+            .Where(user => user.Role == Role.Admin || user.Role == Role.Student)
+            .OrderBy(user => user.LastName)
+            .ThenBy(user => user.FirstName)
+            .ToListAsync(cancellationToken);
+
+        return users.Select(ToStaffAccount).ToList();
+    }
+
+    public async Task<CreateStaffAccountResult> CreateStaffAccountAsync(
+        CreateStaffAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        var firstName = request.FirstName?.Trim();
+        var lastName = request.LastName?.Trim();
+        var email = request.Email?.Trim().ToLowerInvariant();
+
+        var errors = new Dictionary<string, string[]>();
+        AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
+        AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
+        AddEmailError(errors, email);
+        if (request.Role is not Role.Admin and not Role.Student)
+        {
+            errors["role"] = ["Le rôle doit être Admin ou Student."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new CreateStaffAccountResult(Errors: errors);
+        }
+
+        if (await db.Users.AnyAsync(
+                user => user.Email != null && user.Email.ToLower() == email,
+                cancellationToken))
+        {
+            return new CreateStaffAccountResult(EmailAlreadyExists: true);
+        }
+
+        var temporaryPassword = GenerateTemporaryPassword();
+        var user = new User
+        {
+            Role = request.Role,
+            FirstName = firstName!,
+            LastName = lastName!,
+            Email = email,
+            IsActive = true,
+            MustChangePassword = true,
+            PasswordHash = ""
+        };
+        user.PasswordHash = passwordHasher.HashPassword(user, temporaryPassword);
+        db.Users.Add(user);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation
+        })
+        {
+            db.Entry(user).State = EntityState.Detached;
+            return new CreateStaffAccountResult(EmailAlreadyExists: true);
+        }
+
+        return new CreateStaffAccountResult(
+            Account: new CreatedStaffAccountResponse(ToStaffAccount(user), temporaryPassword));
+    }
+
+    public async Task<StaffAccountStatusUpdateResult> UpdateStaffAccountStatusAsync(
+        int id,
+        int requesterId,
+        bool isActive,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
+
+        try
+        {
+            var user = await db.Users.FirstOrDefaultAsync(
+                user => user.Id == id && (user.Role == Role.Admin || user.Role == Role.Student),
+                cancellationToken);
+            if (user is null)
+            {
+                return new StaffAccountStatusUpdateResult(StaffAccountStatusUpdateStatus.NotFound);
+            }
+
+            if (user.IsActive == isActive)
+            {
+                return new StaffAccountStatusUpdateResult(StaffAccountStatusUpdateStatus.Updated);
+            }
+
+            if (!isActive && user.Id == requesterId)
+            {
+                return new StaffAccountStatusUpdateResult(StaffAccountStatusUpdateStatus.CannotDeactivateSelf);
+            }
+
+            if (!isActive && user.Role == Role.Admin
+                && await db.Users.CountAsync(
+                    account => account.Role == Role.Admin && account.IsActive,
+                    cancellationToken) <= 1)
+            {
+                return new StaffAccountStatusUpdateResult(StaffAccountStatusUpdateStatus.CannotDeactivateLastAdmin);
+            }
+
+            user.IsActive = isActive;
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return new StaffAccountStatusUpdateResult(StaffAccountStatusUpdateStatus.Updated);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.SerializationFailure
+        })
+        {
+            return new StaffAccountStatusUpdateResult(StaffAccountStatusUpdateStatus.ConcurrentUpdate);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.SerializationFailure)
+        {
+            return new StaffAccountStatusUpdateResult(StaffAccountStatusUpdateStatus.ConcurrentUpdate);
+        }
+    }
+
+    public async Task<ChangeTemporaryPasswordResult> ChangeTemporaryPasswordAsync(
+        int id,
+        string? newPassword,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(
+            account => account.Id == id && account.IsActive
+                && (account.Role == Role.Admin || account.Role == Role.Student),
+            cancellationToken);
+        if (user is null)
+        {
+            return new ChangeTemporaryPasswordResult();
+        }
+
+        if (!user.MustChangePassword || user.PasswordHash is null)
+        {
+            return new ChangeTemporaryPasswordResult(NotRequired: true);
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8)
+        {
+            errors["newPassword"] = ["Le mot de passe doit contenir au moins 8 caractères."];
+        }
+        else if (passwordHasher.VerifyHashedPassword(user, user.PasswordHash, newPassword)
+            != PasswordVerificationResult.Failed)
+        {
+            errors["newPassword"] = ["Le nouveau mot de passe doit être différent du mot de passe temporaire."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new ChangeTemporaryPasswordResult(Errors: errors);
+        }
+
+        user.PasswordHash = passwordHasher.HashPassword(user, newPassword!);
+        user.MustChangePassword = false;
+        await db.SaveChangesAsync(cancellationToken);
+        return new ChangeTemporaryPasswordResult(User: user);
+    }
+
     public async Task<User?> AuthenticateClientAsync(
         LoginRequest request, CancellationToken cancellationToken)
     {
@@ -178,7 +354,7 @@ public sealed class AccountService(
 
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(
             user => user.Email != null && user.Email.ToLower() == email
-                && user.PasswordHash != null,
+                && user.PasswordHash != null && user.IsActive,
             cancellationToken);
 
         return user is not null
@@ -191,7 +367,7 @@ public sealed class AccountService(
     public Task<User?> GetClientAsync(int id, CancellationToken cancellationToken) =>
         db.Users.AsNoTracking().FirstOrDefaultAsync(
                 user => user.Id == id && user.Email != null
-                && user.PasswordHash != null,
+                && user.PasswordHash != null && user.IsActive,
             cancellationToken);
 
     public async Task<UpdateProfileResult> UpdateProfileAsync(
@@ -327,6 +503,16 @@ public sealed class AccountService(
     private static ClientDetailsResponse ToDetails(User user) =>
         new(user.Id, user.FirstName, user.LastName, user.Email,
             user.PhoneNumber, user.BirthDate, user.Address, user.CreatedAt);
+
+    private static StaffAccountResponse ToStaffAccount(User user) =>
+        new(user.Id, user.FirstName, user.LastName, user.Email!, user.Role,
+            user.IsActive, user.MustChangePassword, user.CreatedAt);
+
+    private static string GenerateTemporaryPassword() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(18))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
 
     private static void AddPhoneError(IDictionary<string, string[]> errors, string? phoneNumber)
     {

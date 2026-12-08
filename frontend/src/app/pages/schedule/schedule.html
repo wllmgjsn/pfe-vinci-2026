@@ -1,4 +1,4 @@
-<h1>Horaire {{ activity() }}</h1>
+<h1>Horaires {{ activity() }}</h1>
 
 <div class="ligne">
   @for (a of activities; track a) {
@@ -15,22 +15,77 @@
 </div>
 <p class="discret">Séances de 45 minutes.</p>
 
-<div class="ligne entre">
-  <button type="button" class="secondaire" [disabled]="week() === 0" (click)="changeWeek(-1)">
-    ← Précédente
-  </button>
-  <strong>Semaine du {{ weekStart() | date: 'd MMMM' }}</strong>
-  <button type="button" class="secondaire" (click)="changeWeek(1)">Suivante →</button>
-</div>
-
 @if (loading()) {
   <p class="discret">Chargement…</p>
 } @else if (error()) {
   <p class="badge non">{{ error() }}</p>
 } @else {
-  @for (day of days(); track day.date.getTime()) {
-    <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
-    @for (s of day.sessions; track s.id) {
+  <div class="agenda">
+    <section class="carte calendrier" aria-label="Calendrier des séances">
+      <div class="mois">
+        <strong aria-live="polite">{{ month() | date: 'LLLL yyyy' }}</strong>
+        <button type="button" class="fleche" aria-label="Mois précédent" [disabled]="!canGoBack()" (click)="changeMonth(-1)">
+          &lt;
+        </button>
+        <button type="button" class="fleche suivant" aria-label="Mois suivant" [disabled]="!canGoForward()" (click)="changeMonth(1)">
+          &gt;
+        </button>
+      </div>
+
+      <div class="jours">
+        @for (label of weekdays; track $index) {
+          <span class="jour-semaine" aria-hidden="true">{{ label }}</span>
+        }
+        @for (day of calendar(); track $index) {
+          @if (day) {
+            <button
+              type="button"
+              class="jour"
+              [class.vide]="day.empty"
+              [class.complet]="day.full"
+              [class.choisi]="day.key === selectedDay()"
+              [disabled]="day.empty"
+              [attr.aria-pressed]="day.key === selectedDay()"
+              [attr.aria-label]="(day.date | date: 'EEEE d MMMM') + (day.empty ? ', aucune séance' : day.full ? ', complet' : '')"
+              (click)="pickDay(day)"
+            >
+              {{ day.date.getDate() }}
+            </button>
+          } @else {
+            <span></span>
+          }
+        }
+      </div>
+
+      <ul class="legende">
+        <li><span class="repere"></span>Disponible</li>
+        <li><span class="repere complet"></span>Complet</li>
+        <li><span class="repere vide"></span>Aucune séance</li>
+      </ul>
+    </section>
+
+    <div class="journee">
+      @if (selectedDay(); as selected) {
+        <h2>{{ selected | date: 'EEEE d MMMM yyyy' }}</h2>
+        <p class="discret">Sélectionne un horaire.</p>
+        <div class="creneaux">
+          @for (slot of daySessions(); track slot.id) {
+            <button
+              type="button"
+              class="creneau"
+              [class.complet]="slot.status !== 'Cancelled' && scheduleRemainingPlaces(slot) === 0"
+              [class.annule]="slot.status === 'Cancelled'"
+              [class.reserve]="isClient() && slot.isBooked"
+              [attr.title]="isClient() && slot.isBooked ? 'Déjà réservée' : null"
+              [class.choisi]="slot.id === shownSessions()[0]?.id"
+              [attr.aria-pressed]="slot.id === shownSessions()[0]?.id"
+              (click)="pickSession(slot)"
+            >
+              {{ slot.startsAt | date: 'HH:mm' }}
+            </button>
+          }
+        </div>
+        @for (s of shownSessions(); track s.id) {
       <div
         class="carte session-card"
         [class.client-session-card]="isClient()"
@@ -58,18 +113,21 @@
             } @else {
               <button type="button"
                       [disabled]="bookingId() !== null || !!s.bookingBlockReason"
-                      (click)="book(s.id)">
+                      (click)="book(s)">
                 {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
               </button>
               @if (s.singleSessionPrice != null) {
-                <a class="bouton secondaire" [routerLink]="['/horaire', s.id, 'seance-unique']">
-                  Séance unique {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}
+                <a class="bouton secondaire" [routerLink]="['/horaires', s.id, 'seance-unique']">
+                  Réserver une séance unique pour {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}
                 </a>
               }
             }
           </div>
           @if (!s.isBooked && s.bookingBlockReason; as reason) {
             <p class="discret session-card-note">{{ bookingBlockLabels[reason] }}</p>
+          }
+          @if (!s.isBooked && s.bookingWarning) {
+            <p class="badge attention session-card-note">{{ s.bookingWarning }}</p>
           }
         }
         @if (bookingFeedback(); as feedback) {
@@ -109,10 +167,12 @@
           </div>
         }
       </div>
-    }
-  } @empty {
-    <p>Aucune séance cette semaine.</p>
-  }
+        }
+      } @else {
+        <p>Aucune séance ce mois-ci.</p>
+      }
+    </div>
+  </div>
 }
 
 @if (selectedSession(); as session) {
@@ -658,6 +718,81 @@
           </div>
         </section>
       }
+    </div>
+  </dialog>
+}
+
+@if (subscriptionChoice(); as choice) {
+  <dialog
+    #choiceDialog
+    class="participants-dialog cancellation-dialog"
+    aria-labelledby="choice-title"
+    (close)="closeSubscriptionChoice()"
+  >
+    <header class="dialog-header">
+      <div>
+        <h2 id="choice-title">Réserver cette séance</h2>
+        <p class="dialog-session-meta">
+          <span>{{ choice.session.activityType }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ choice.session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+        </p>
+      </div>
+      <button type="button" class="close-button" aria-label="Fermer" (click)="closeSubscriptionChoice()">
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div class="participants-content">
+      <p>Cette réservation fixe la période de validité de votre abonnement.</p>
+
+      <fieldset class="choice-list">
+        <legend>Abonnement utilisé</legend>
+        @for (option of choice.options; track option.subscriptionId) {
+          <label class="choice-option">
+            <input
+              type="radio"
+              name="subscription"
+              [checked]="chosenSubscriptionId() === option.subscriptionId"
+              (change)="chosenSubscriptionId.set(option.subscriptionId)"
+            />
+            <span>
+              <strong>{{ option.planName }}</strong>
+              <span class="discret">{{ option.remainingSessions }} séance(s) disponible(s)</span>
+              <span>
+                @if (option.currentStartDate) {
+                  Son début passe du {{ option.currentStartDate | date: 'd MMMM' }}
+                  au {{ option.startDate | date: 'd MMMM' }}.
+                } @else {
+                  Il commencera le {{ option.startDate | date: 'd MMMM' }}.
+                }
+                Vous pourrez réserver jusqu’au {{ option.endDate | date: 'd MMMM y' }}.
+              </span>
+            </span>
+          </label>
+        }
+      </fieldset>
+
+      @if (choice.unavailable.length) {
+        <p class="discret">Non utilisables pour cette séance :</p>
+        <ul class="discret">
+          @for (item of choice.unavailable; track item.subscriptionId) {
+            <li><strong>{{ item.planName }}</strong> : {{ item.reason }}</li>
+          }
+        </ul>
+      }
+
+      <div class="client-add-actions">
+        <button type="button" class="secondaire" (click)="closeSubscriptionChoice()">Annuler</button>
+        <button
+          type="button"
+          class="accent"
+          [disabled]="chosenSubscriptionId() === null"
+          (click)="confirmSubscriptionChoice()"
+        >
+          Réserver avec cet abonnement
+        </button>
+      </div>
     </div>
   </dialog>
 }

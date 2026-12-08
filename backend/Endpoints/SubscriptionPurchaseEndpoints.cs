@@ -61,12 +61,12 @@ public static class SubscriptionPurchaseEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (!TryGetClientId(context, out var clientId))
+        if (!TryGetClientId(context, out _))
         {
             return Results.Unauthorized();
         }
 
-        var result = await purchaseService.PreviewAsync(clientId, request, cancellationToken);
+        var result = await purchaseService.PreviewAsync(request, cancellationToken);
         return ToResult(result, summary => Results.Ok(summary));
     }
 

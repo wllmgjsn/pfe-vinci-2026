@@ -7,7 +7,7 @@ import { AccountApi } from './account-api.service';
 export const adminGuard: CanActivateFn = () => {
   const login = inject(Router).parseUrl('/connexion');
   return inject(AccountApi).session().pipe(
-    map((session) => session.role === 'Admin' || login),
+    map((session) => (!session.mustChangePassword && session.role === 'Admin') || login),
     catchError(() => of(login)),
   );
 };

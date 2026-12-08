@@ -56,6 +56,33 @@ public sealed class AuthorizationTests
     }
 
     [Fact]
+    public async Task PublicSubscriptionPlansIncludeActivePlansForEveryActivity()
+    {
+        using var server = CreateServer();
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.SubscriptionPlans.AddRange(
+                CreatePlan(ActivityType.Aquabike, "Aquabike pack"),
+                CreatePlan(ActivityType.Aquagym, "Aquagym pack"),
+                CreatePlan(ActivityType.Aquapower, "Aquapower pack"),
+                CreatePlan(ActivityType.Aquagym, "Inactive pack", isActive: false));
+            await db.SaveChangesAsync();
+        }
+
+        using var client = server.CreateClient();
+        using var response = await client.GetAsync("/api/subscription-plans");
+        var plans = await response.Content.ReadFromJsonAsync<ActivityPlanResponse[]>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(plans);
+        Assert.Equal(
+            ["Aquabike", "Aquagym", "Aquapower"],
+            plans.Select(plan => plan.ActivityType));
+        Assert.DoesNotContain(plans, plan => plan.Name == "Inactive pack");
+    }
+
+    [Fact]
     public async Task RoleProtectedEndpointsReturnExpectedUnauthorizedAndForbiddenResponses()
     {
         using var server = CreateServer();
@@ -87,6 +114,43 @@ public sealed class AuthorizationTests
             (await SendAsRole(client, "/api/subscriptions/me", Role.Client)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/subscriptions/me", Role.Admin)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/staff-accounts", Role.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/staff-accounts", Role.Student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/staff-accounts", Role.Coach)).StatusCode);
+
+        using var temporaryPasswordRequest = new HttpRequestMessage(HttpMethod.Get, "/api/staff-accounts");
+        temporaryPasswordRequest.Headers.Add("X-Test-Role", Role.Admin.ToString());
+        temporaryPasswordRequest.Headers.Add("X-Test-Temporary-Password", "true");
+        using var temporaryPasswordResponse = await client.SendAsync(temporaryPasswordRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, temporaryPasswordResponse.StatusCode);
+
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.Add(new User
+            {
+                Role = Role.Admin,
+                FirstName = "Admin",
+                LastName = "Test",
+                Email = "admin@example.com",
+                PasswordHash = "test-hash",
+                MustChangePassword = true
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var temporarySessionRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/session");
+        temporarySessionRequest.Headers.Add("X-Test-Role", Role.Admin.ToString());
+        temporarySessionRequest.Headers.Add("X-Test-Temporary-Password", "true");
+        using var temporarySessionResponse = await client.SendAsync(temporarySessionRequest);
+        Assert.Equal(HttpStatusCode.OK, temporarySessionResponse.StatusCode);
+        Assert.Contains(
+            "\"id\":1,\"firstName\":\"Admin\",\"role\":\"Admin\",\"mustChangePassword\":true",
+            await temporarySessionResponse.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -195,6 +259,7 @@ public sealed class AuthorizationTests
             {
                 app.UseRouting();
                 app.UseAuthentication();
+                app.UseMiddleware<TemporaryPasswordChangeMiddleware>();
                 app.UseAuthorization();
                 app.UseEndpoints(endpoints =>
                 {
@@ -216,6 +281,21 @@ public sealed class AuthorizationTests
         return new TestApplication(host);
     }
 
+    private static SubscriptionPlan CreatePlan(
+        ActivityType activityType,
+        string name,
+        bool isActive = true) =>
+        new()
+        {
+            ActivityType = activityType,
+            Name = name,
+            Price = 100,
+            SessionCount = 10,
+            ValidityDuration = 10,
+            DurationUnit = DurationUnit.Week,
+            IsActive = isActive
+        };
+
     private sealed class TestAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
@@ -232,11 +312,18 @@ public sealed class AuthorizationTests
             }
 
             var userId = Request.Headers["X-Test-User-Id"].FirstOrDefault() ?? "1";
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, userId),
+                new(ClaimTypes.Role, role.ToString())
+            };
+            if (Request.Headers.ContainsKey("X-Test-Temporary-Password"))
+            {
+                claims.Add(new Claim(TemporaryPasswordChange.ClaimType, bool.TrueString));
+            }
+
             var identity = new ClaimsIdentity(
-                [
-                    new Claim(ClaimTypes.NameIdentifier, userId),
-                    new Claim(ClaimTypes.Role, role.ToString())
-                ],
+                claims,
                 SchemeName);
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
             return Task.FromResult(AuthenticateResult.Success(ticket));

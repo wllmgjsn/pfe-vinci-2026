@@ -13,7 +13,7 @@ public sealed class SubscriptionServiceTests
     private static readonly DateOnly Today = SessionGenerator.TodayInBrussels();
 
     [Fact]
-    public async Task FirstPackIsActivatedTodayOncePaid()
+    public async Task PaidPackStaysInactiveWithoutDates()
     {
         await using var db = CreateDatabase();
         var client = await AddClientAsync(db);
@@ -21,87 +21,12 @@ public sealed class SubscriptionServiceTests
         var pending = await AddPendingAsync(db, client, plan);
 
         var result = await new SubscriptionService(db).ConfirmPaymentAsync(pending.Id);
+        var listed = Assert.Single(await new SubscriptionService(db).GetCurrentAsync(client.Id));
 
-        Assert.Equal(PaymentConfirmationStatus.Activated, result.Status);
-        Assert.Equal(SubscriptionStatus.Active, pending.Status);
-        Assert.Equal(Today, pending.StartDate);
-        Assert.Equal(Today.AddDays(35), pending.EndDate);
-    }
-
-    [Fact]
-    public async Task PackBoughtDuringAnActiveOneIsQueued()
-    {
-        await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
-        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
-        await AddActiveAsync(db, client, plan, sessionsUsed: 3);
-        var pending = await AddPendingAsync(db, client, plan);
-
-        var result = await new SubscriptionService(db).ConfirmPaymentAsync(pending.Id);
-
-        Assert.Equal(PaymentConfirmationStatus.Queued, result.Status);
-        Assert.Equal(SubscriptionStatus.Upcoming, pending.Status);
-        Assert.Null(pending.StartDate);
-        Assert.Null(pending.EndDate);
-    }
-
-    [Fact]
-    public async Task QueuedPackStartsWhenThePreviousOneHasNoCreditsLeft()
-    {
-        await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
-        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
-        var current = await AddActiveAsync(db, client, plan, sessionsUsed: 9);
-        var pending = await AddPendingAsync(db, client, plan);
-        await new SubscriptionService(db).ConfirmPaymentAsync(pending.Id);
-
-        current.SessionsUsed = 10;
-        await db.SaveChangesAsync();
-        var promoted = await SubscriptionQueue.PromoteNextAsync(
-            db, client.Id, ActivityType.Aquabike, Today, CancellationToken.None);
-
-        Assert.Same(pending, promoted);
-        Assert.Equal(SubscriptionStatus.Active, pending.Status);
-        Assert.Equal(Today, pending.StartDate);
-    }
-
-    [Fact]
-    public async Task QueuedPackStartsWhenThePreviousOneIsPastItsEndDate()
-    {
-        await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
-        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
-        var current = await AddActiveAsync(db, client, plan, sessionsUsed: 2);
-        var queued = await AddPendingAsync(db, client, plan);
-        await new SubscriptionService(db).ConfirmPaymentAsync(queued.Id);
-
-        current.EndDate = Today.AddDays(-1);
-        await db.SaveChangesAsync();
-        var subscriptions = await new SubscriptionService(db).GetCurrentAsync(client.Id);
-
-        Assert.Equal(SubscriptionStatus.Active, queued.Status);
-        Assert.Contains(subscriptions, s => s.Id == queued.Id && s.Status == SubscriptionStatus.Active);
-    }
-
-    [Fact]
-    public async Task OlderQueuedPackIsActivatedBeforeANewerOne()
-    {
-        await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
-        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
-        var current = await AddActiveAsync(db, client, plan, sessionsUsed: 0);
-        var older = await AddPendingAsync(db, client, plan);
-        var service = new SubscriptionService(db);
-        await service.ConfirmPaymentAsync(older.Id);
-
-        current.SessionsUsed = 10;
-        await db.SaveChangesAsync();
-        var newer = await AddPendingAsync(db, client, plan);
-        var result = await service.ConfirmPaymentAsync(newer.Id);
-
-        Assert.Equal(SubscriptionStatus.Active, older.Status);
-        Assert.Equal(PaymentConfirmationStatus.Queued, result.Status);
-        Assert.Equal(SubscriptionStatus.Upcoming, newer.Status);
+        Assert.Equal(PaymentConfirmationStatus.AwaitingBooking, result.Status);
+        Assert.Equal(SubscriptionStatus.Inactive, listed.Status);
+        Assert.Null(listed.StartDate);
+        Assert.Null(listed.EndDate);
     }
 
     [Fact]
@@ -135,8 +60,8 @@ public sealed class SubscriptionServiceTests
         var second = await service.ConfirmPaymentAsync(pending.Id);
 
         Assert.Equal(PaymentConfirmationStatus.NotPending, second.Status);
-        Assert.Equal(SubscriptionStatus.Active, pending.Status);
-        Assert.Equal(Today, pending.StartDate);
+        Assert.Equal(SubscriptionStatus.Inactive, pending.Status);
+        Assert.Null(pending.StartDate);
     }
 
     [Fact]
@@ -180,7 +105,7 @@ public sealed class SubscriptionServiceTests
             Client = client,
             Plan = plan,
             PricePaid = plan.Price,
-            Status = SubscriptionStatus.Upcoming,
+            Status = SubscriptionStatus.Inactive,
             PaymentMethod = PaymentMethod.Online,
             PurchasedAt = DateTime.UtcNow
         };
@@ -193,7 +118,7 @@ public sealed class SubscriptionServiceTests
 
         Assert.Equal(ExtendSubscriptionStatus.Extended, result.Status);
         Assert.Equal(newEndDate, active.EndDate);
-        Assert.Equal(SubscriptionStatus.Upcoming, queued.Status);
+        Assert.Equal(SubscriptionStatus.Inactive, queued.Status);
         Assert.Null(queued.StartDate);
         Assert.Null(queued.EndDate);
         var notification = Assert.Single(db.Notifications);

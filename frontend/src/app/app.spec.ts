@@ -123,7 +123,7 @@ describe('Parcours du compte', () => {
     const { fixture, page, form } = await ouvrir('/');
     expect(router.url).toBe('/connexion');
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaire', '/connexion', '/inscription'],
+      ['/formules', '/horaires', '/connexion', '/inscription'],
     );
 
     remplir(form, { email, password: 'incorrect' });
@@ -141,7 +141,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaire', '/search-client', '/create-client-profile'],
+      ['/formules', '/horaires', '/search-client', '/create-client-profile', '/gestion/planning', '/gestion/comptes'],
     );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
@@ -152,6 +152,55 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/connexion');
     expect(page.querySelector('h1')?.textContent).toBe('Se connecter');
+  });
+
+  it('impose le remplacement du mot de passe temporaire avant les autres actions', async () => {
+    const { fixture, page, form } = await ouvrir('/');
+    remplir(form, { email, password });
+
+    soumettre(form, '/api/auth/login').flush({
+      firstName: 'Camille',
+      role: 'Student',
+      mustChangePassword: true,
+    });
+    await fixture.whenStable();
+    expect(page.querySelector('h1')?.textContent).toContain('Choisir un nouveau mot de passe');
+    expect(page.querySelector('input[name="newPassword"]')).not.toBeNull();
+    expect(page.querySelectorAll('nav a')).toHaveLength(0);
+
+    const passwordForm = page.querySelector('form')!;
+    remplir(passwordForm, {
+      newPassword: 'new-secure-password',
+      confirmNewPassword: 'new-secure-password',
+    });
+    const change = soumettre(passwordForm, '/api/auth/change-temporary-password');
+    expect(change.request.body).toEqual({ newPassword: 'new-secure-password' });
+    change.flush({
+      firstName: 'Camille',
+      role: 'Student',
+      mustChangePassword: false,
+    });
+    await fixture.whenStable();
+
+    expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('mot de passe a été modifié');
+
+    page.querySelector<HTMLButtonElement>('.deconnexion')!.click();
+    http.expectOne({ method: 'POST', url: '/api/auth/logout' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    const loginForm = page.querySelector('form')!;
+    remplir(loginForm, { email: 'another@example.com', password: 'another-password' });
+    soumettre(loginForm, '/api/auth/login').flush({
+      firstName: 'Autre',
+      role: 'Student',
+      mustChangePassword: false,
+    });
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Tu es connecté.');
+    expect(page.querySelector('[role="status"]')?.textContent).not.toContain('mot de passe a été modifié');
   });
 
   it('affiche le lien vers les séances dans la navigation du client', async () => {
@@ -209,31 +258,65 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(router.url).toBe('/horaire');
+    expect(router.url).toBe('/horaires');
   });
 
-  it('affiche les formules Aquabike sans connexion', async () => {
+  it('propose les activités sur la page des formules sans charger leurs plans', async () => {
     const fixture = TestBed.createComponent(App);
     await router.navigateByUrl('/formules');
+    fixture.detectChanges();
+
+    http.expectNone('/api/auth/session');
+    http.expectNone('/api/subscription-plans');
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
+    expect(Array.from(page.querySelectorAll<HTMLAnchorElement>('.activity-card'), (link) =>
+      link.getAttribute('href'),
+    )).toEqual(['/formules/aquabike', '/formules/aquapower', '/formules/aquagym']);
+  });
+
+  it('affiche uniquement les formules de l’activité sélectionnée', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+
+    await router.navigateByUrl('/formules/aquagym');
     fixture.detectChanges();
 
     http.expectNone('/api/auth/session');
     http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
       {
         id: 1,
-        name: '1 séance',
-        sessionCount: 1,
-        validityDuration: 0,
-        durationUnit: 'Week',
-        price: 17,
-      },
-      {
-        id: 2,
-        name: '10 séances - 5 semaines',
+        name: 'Aquabike - 10 séances',
+        activityType: 'Aquabike',
         sessionCount: 10,
         validityDuration: 5,
         durationUnit: 'Week',
         price: 110,
+      },
+      {
+        id: 2,
+        name: 'Aquagym - 10 séances',
+        activityType: 'Aquagym',
+        sessionCount: 10,
+        validityDuration: 10,
+        durationUnit: 'Week',
+        price: 100,
+      },
+      {
+        id: 3,
+        name: 'Aquapower - 10 séances',
+        activityType: 'Aquapower',
+        sessionCount: 10,
+        validityDuration: 10,
+        durationUnit: 'Week',
+        price: 120,
       },
     ]);
 
@@ -241,15 +324,60 @@ describe('Parcours du compte', () => {
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquagym');
     expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
-    expect(page.querySelectorAll('.plan-card')).toHaveLength(2);
-    expect(page.textContent).toContain('Séance unique');
-    expect(page.textContent).toContain('5 semaines');
+    expect(page.querySelector<HTMLAnchorElement>('.back-link')?.getAttribute('href')).toBe('/formules');
+    expect(page.querySelectorAll('.plan-card')).toHaveLength(1);
+    expect(page.textContent).toContain('Aquagym - 10 séances');
+    expect(page.textContent).not.toContain('Aquabike - 10 séances');
+    expect(page.textContent).not.toContain('Aquapower - 10 séances');
+    expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/2/achat');
+  });
+
+  it('ouvre le paiement d’une formule Aquagym', async () => {
+    const fixture = TestBed.createComponent(App);
+    const navigation = router.navigateByUrl('/formules/22/achat');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
+    fixture.detectChanges();
+
+    http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
+      {
+        id: 22,
+        name: 'Aquagym - 10 séances',
+        activityType: 'Aquagym',
+        sessionCount: 10,
+        validityDuration: 10,
+        durationUnit: 'Week',
+        price: 100,
+      },
+    ]);
+    await fixture.whenStable();
+
+    http.expectOne({ method: 'POST', url: '/api/subscriptions/preview' }).flush({
+      subscriptionId: null,
+      planId: 22,
+      planName: 'Aquagym - 10 séances',
+      price: 100,
+      sessionCount: 10,
+      isQueued: false,
+      startDate: '2026-12-07',
+      endDate: '2027-02-15',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquagym');
+    expect(page.querySelector('.purchase-card h2')?.textContent).toContain('Aquagym - 10 séances');
+    expect(page.querySelector<HTMLButtonElement>('.purchase-card button')?.textContent)
+      .toContain('Passer au paiement');
   });
 
   it('grise une réservation confirmée et les séances sans crédit, même en rouvrant l’horaire', async () => {
     const fixture = TestBed.createComponent(App);
-    await router.navigateByUrl('/horaire');
+    await router.navigateByUrl('/horaires');
     fixture.detectChanges();
 
     const startsAt = new Date();
@@ -273,38 +401,51 @@ describe('Parcours du compte', () => {
 
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const buttons = page.querySelectorAll<HTMLButtonElement>('.carte button');
-    expect(buttons).toHaveLength(2);
+    const choose = (index: number) => {
+      page.querySelectorAll<HTMLButtonElement>('.creneau')[index].click();
+      fixture.detectChanges();
+      return page.querySelector<HTMLElement>('.session-card')!;
+    };
+    expect(page.querySelectorAll('.creneau')).toHaveLength(2);
 
-    buttons[1].click();
+    choose(1).querySelector('button')!.click();
     http.expectOne({ method: 'POST', url: '/api/sessions/2/reservations' }).flush(
       { error: 'Cette séance est complète.' },
       { status: 409, statusText: 'Conflict' },
     );
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Cette séance est complète.');
+    http.expectOne('/api/sessions').flush([{ id: 1, ...session }, { id: 2, ...session }]);
+    await fixture.whenStable();
+    await Promise.resolve();
 
-    buttons[0].click();
+    const availableSession = choose(0);
+    expect(availableSession.querySelector<HTMLButtonElement>('button')?.disabled).toBe(false);
+    availableSession.querySelector<HTMLButtonElement>('button')!.click();
     http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
-      sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
+      sessionId: 1, remainingPlaces: 15, remainingCredits: 0, planName: '10 séances',
     });
     await Promise.resolve();
     http.expectOne('/api/sessions').flush(updatedSchedule);
     await fixture.whenStable();
 
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée');
+
     const expectInactiveSessions = () => {
-      const [booked, unavailable] = page.querySelectorAll<HTMLElement>('.carte.reservation-inactive');
+      const unavailable = choose(1);
+      expect(unavailable.classList).toContain('reservation-inactive');
+      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+      expect(unavailable.textContent).toContain('Plus de séance sur votre abonnement');
+      const booked = choose(0);
+      expect(booked.classList).toContain('reservation-inactive');
       expect(booked.textContent).toContain('15 / 16 places');
       expect(booked.textContent).toContain('Déjà réservée');
       expect(booked.querySelector('button')).toBeNull();
-      expect(unavailable.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
-      expect(unavailable.textContent).toContain('Plus de séance sur ton abonnement');
     };
     expectInactiveSessions();
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
 
     await router.navigateByUrl('/inscription');
-    await router.navigateByUrl('/horaire');
+    await router.navigateByUrl('/horaires');
     fixture.detectChanges();
     http.expectOne('/api/sessions').flush(updatedSchedule);
     await Promise.resolve();
@@ -314,7 +455,7 @@ describe('Parcours du compte', () => {
 
   it('affiche la séance unique à côté de l’abonnement et propose un seul paiement en ligne', async () => {
     const fixture = TestBed.createComponent(App);
-    await router.navigateByUrl('/horaire');
+    await router.navigateByUrl('/horaires');
     fixture.detectChanges();
 
     const startsAt = new Date();
@@ -340,14 +481,14 @@ describe('Parcours du compte', () => {
     const regular = actions.querySelector<HTMLButtonElement>('button')!;
     const single = actions.querySelector<HTMLAnchorElement>('a')!;
     expect(regular.disabled).toBe(true);
-    expect(single.textContent).toContain('Séance unique');
+    expect(single.textContent?.toLowerCase()).toContain('séance unique');
     expect(single.textContent).toContain('17');
 
     single.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
     await fixture.whenStable();
-    expect(router.url).toBe('/horaire/21/seance-unique');
+    expect(router.url).toBe('/horaires/21/seance-unique');
     http.expectOne({ method: 'GET', url: '/api/sessions/21/reservations/single' }).flush({
       activityType: session.activityType, startsAt: session.startsAt, price: 17,
     });

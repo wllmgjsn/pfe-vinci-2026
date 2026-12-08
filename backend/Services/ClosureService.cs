@@ -146,6 +146,8 @@ public class ClosureService
             cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
+        await SubscriptionPeriod.RefreshClosureDaysAsync(_db, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new SaveClosureResult(SaveClosureStatus.Saved, closure, cancelled, notified);
@@ -160,8 +162,15 @@ public class ClosureService
             return false;
         }
 
+        await using var transaction = await _db.Database.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted,
+            cancellationToken);
+
         _db.Closures.Remove(closure);
         await _db.SaveChangesAsync(cancellationToken);
+        await SubscriptionPeriod.RefreshClosureDaysAsync(_db, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return true;
     }
 

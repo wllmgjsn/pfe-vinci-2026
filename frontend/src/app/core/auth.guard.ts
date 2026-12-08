@@ -7,7 +7,7 @@ import { AccountApi } from './account-api.service';
 export const authGuard: CanActivateFn = () => {
   const login = inject(Router).parseUrl('/connexion');
   return inject(AccountApi).session().pipe(
-    map(() => true),
+    map((session) => session.mustChangePassword ? login : true),
     catchError(() => of(login)),
   );
 };
