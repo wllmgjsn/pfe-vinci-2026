@@ -42,24 +42,55 @@
           séance(s) restante(s) sur {{ subscription.sessionCount }}
         </p>
 
-        <dl>
-          @if (subscription.status === 'Upcoming' && subscription.startDate) {
-            <div>
-              <dt>À partir du</dt>
-              <dd>{{ subscription.startDate | date: 'EEE d MMM y' }}</dd>
+        @if (!subscription.startDate) {
+          <dl>
+            <div class="period-pending">
+              <dt>Valable jusqu’au</dt>
+              <dd>
+                À déterminer
+                <button
+                  type="button"
+                  class="info"
+                  aria-label="Comment la validité est déterminée"
+                  [attr.aria-describedby]="'period-info-' + subscription.id"
+                >
+                  i
+                </button>
+                <span class="info-bubble" role="tooltip" [id]="'period-info-' + subscription.id">
+                  La validité de cet abonnement commencera à la date de la première séance réservée en dehors des
+                  plages de validité des abonnements actifs pour cette activité.
+                </span>
+              </dd>
             </div>
+          </dl>
+        } @else {
+          <dl>
+            @if (subscription.status === 'Inactive') {
+              <div>
+                <dt>Début prévu</dt>
+                <dd>{{ subscription.startDate | date: 'EEE d MMM y' }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Valable jusqu’au</dt>
+              <dd>{{ subscription.endDate | date: 'EEE d MMM y' }}</dd>
+            </div>
+            @if (subscription.bookableFrom && subscription.bookableUntil) {
+              <div>
+                <dt>Réservable</dt>
+                <dd>
+                  du {{ subscription.bookableFrom | date: 'd MMM' }}
+                  au {{ subscription.bookableUntil | date: 'd MMM y' }}
+                </dd>
+              </div>
+            }
+          </dl>
+          @if (subscription.closureDays) {
+            <p class="closure-note">
+              Dont {{ subscription.closureDays }} jour(s) ajouté(s) pour fermeture du centre.
+            </p>
           }
-          <div>
-            <dt>Valable jusqu’au</dt>
-            <dd>
-              @if (subscription.endDate) {
-                {{ subscription.endDate | date: 'EEE d MMM y' }}
-              } @else {
-                Date connue à l’activation
-              }
-            </dd>
-          </div>
-        </dl>
+        }
         @if (canExtend(subscription)) {
           <button
             type="button"

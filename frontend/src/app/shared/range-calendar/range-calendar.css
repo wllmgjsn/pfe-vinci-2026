@@ -45,7 +45,7 @@
 }
 
 .jour.aujourdhui {
-  border-color: var(--lime);
+  border-color: var(--fluo);
 }
 
 .jour.plage {

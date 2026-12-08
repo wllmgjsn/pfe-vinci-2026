@@ -56,6 +56,33 @@ public sealed class AuthorizationTests
     }
 
     [Fact]
+    public async Task PublicSubscriptionPlansIncludeActivePlansForEveryActivity()
+    {
+        using var server = CreateServer();
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.SubscriptionPlans.AddRange(
+                CreatePlan(ActivityType.Aquabike, "Aquabike pack"),
+                CreatePlan(ActivityType.Aquagym, "Aquagym pack"),
+                CreatePlan(ActivityType.Aquapower, "Aquapower pack"),
+                CreatePlan(ActivityType.Aquagym, "Inactive pack", isActive: false));
+            await db.SaveChangesAsync();
+        }
+
+        using var client = server.CreateClient();
+        using var response = await client.GetAsync("/api/subscription-plans");
+        var plans = await response.Content.ReadFromJsonAsync<ActivityPlanResponse[]>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(plans);
+        Assert.Equal(
+            ["Aquabike", "Aquagym", "Aquapower"],
+            plans.Select(plan => plan.ActivityType));
+        Assert.DoesNotContain(plans, plan => plan.Name == "Inactive pack");
+    }
+
+    [Fact]
     public async Task RoleProtectedEndpointsReturnExpectedUnauthorizedAndForbiddenResponses()
     {
         using var server = CreateServer();
@@ -253,6 +280,21 @@ public sealed class AuthorizationTests
 
         return new TestApplication(host);
     }
+
+    private static SubscriptionPlan CreatePlan(
+        ActivityType activityType,
+        string name,
+        bool isActive = true) =>
+        new()
+        {
+            ActivityType = activityType,
+            Name = name,
+            Price = 100,
+            SessionCount = 10,
+            ValidityDuration = 10,
+            DurationUnit = DurationUnit.Week,
+            IsActive = isActive
+        };
 
     private sealed class TestAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,

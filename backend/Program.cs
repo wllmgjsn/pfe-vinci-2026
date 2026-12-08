@@ -168,6 +168,12 @@ await DbSeeder.SeedSubscriptionPlansAsync(app.Services);
 await DbSeeder.SeedSubscriptionsAsync(app.Services);
 await DbSeeder.SeedTimeSlotsAsync(app.Services);
 await DbSeeder.SeedSessionsAsync(app.Services);
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await SubscriptionPeriod.RefreshClosureDaysAsync(db, CancellationToken.None);
+    await db.SaveChangesAsync();
+}
 if (app.Environment.IsDevelopment())
 {
     await DbSeeder.SeedAttendanceReservationAsync(app.Services);

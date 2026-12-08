@@ -1,0 +1,23 @@
+<h1 id="login-title">Bienvenue, {{ firstName() }}</h1>
+
+<div class="scene">
+  <div aria-hidden="true">
+    @for (b of bulles; track $index) {
+      <span
+        class="bulle"
+        [style.--x]="b.x"
+        [style.--y]="b.y + 'rem'"
+        [style.--taille]="b.taille + 'rem'"
+        [style.--delai]="b.delai + 's'"
+      ></span>
+    }
+  </div>
+  <div class="logo">
+    <span aria-hidden="true"></span>
+  </div>
+</div>
+
+<div class="actions">
+  <a class="bouton principal" routerLink="/horaires">Voir l’horaire</a>
+  <a class="bouton contour" [routerLink]="shortcut().url">{{ shortcut().text }}</a>
+</div>

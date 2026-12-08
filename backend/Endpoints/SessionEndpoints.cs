@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Text.Json;
+using backend.Contracts.Reservations;
 using backend.Contracts.ScheduledSessions;
 using backend.Models;
 using backend.Services;
@@ -43,6 +45,9 @@ public static class SessionEndpoints
         endpoints.MapPost("/api/sessions/{sessionId:int}/reservations", BookSession)
             .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
 
+        endpoints.MapGet("/api/sessions/{sessionId:int}/reservations/options", GetBookingOptions)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
+
         endpoints.MapGet("/api/sessions/{sessionId:int}/reservations/single", PreviewSingleSession)
             .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Client) });
         endpoints.MapPost("/api/sessions/{sessionId:int}/reservations/single/simulate-payment", PayForSingleSession)
@@ -83,6 +88,19 @@ public static class SessionEndpoints
         int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken) =>
         CreateBooking(sessionId, context, bookingService, isSingleSession: true, cancellationToken);
 
+    private static async Task<IResult> GetBookingOptions(
+        int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var clientId))
+        {
+            return Results.Unauthorized();
+        }
+
+        context.Response.Headers.CacheControl = "private, no-store";
+        var (options, failure) = await bookingService.GetOptionsAsync(clientId, sessionId, cancellationToken);
+        return failure is { } reason ? BookingError(reason) : Results.Ok(options);
+    }
+
     private static async Task<IResult> PreviewSingleSession(
         int sessionId, HttpContext context, BookingService bookingService, CancellationToken cancellationToken)
     {
@@ -110,9 +128,19 @@ public static class SessionEndpoints
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
+        BookingRequest? request;
+        try
+        {
+            request = await context.Request.ReadFromJsonAsync<BookingRequest>(cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return Results.BadRequest(new { error = "Demande de réservation invalide." });
+        }
+
         var result = isSingleSession
             ? await bookingService.BookSingleSessionAsync(clientId, sessionId, cancellationToken)
-            : await bookingService.BookAsync(clientId, sessionId, cancellationToken);
+            : await bookingService.BookAsync(clientId, sessionId, request?.SubscriptionId, cancellationToken);
         return result.Failure is { } reason ? BookingError(reason) : Results.Ok(result.Booking);
     }
 
@@ -124,9 +152,11 @@ public static class SessionEndpoints
             BookingFailure.DeadlinePassed => Refuse("Le délai de réservation est dépassé."),
             BookingFailure.AlreadyBooked => Refuse("Tu es déjà inscrit à cette séance."),
             BookingFailure.SessionFull => Refuse("Cette séance est complète."),
-            BookingFailure.NoActiveSubscription => Refuse("Tu n’as pas d’abonnement actif pour cette activité."),
-            BookingFailure.OutsideValidity => Refuse("La séance est hors de la période de validité de ton abonnement."),
-            BookingFailure.NoCredits => Refuse("Il ne reste plus de séance sur ton abonnement."),
+            BookingFailure.NoActiveSubscription => Refuse("Vous n’avez pas d’abonnement pour cette activité."),
+            BookingFailure.OutsideValidity => Refuse("Cette séance ne tient pas dans la période de validité de votre abonnement."),
+            BookingFailure.NoCredits => Refuse("Il ne reste plus de séance sur votre abonnement."),
+            BookingFailure.ConfirmationRequired => Refuse("Choisissez l’abonnement à utiliser pour cette séance."),
+            BookingFailure.SubscriptionUnavailable => Refuse("Cet abonnement ne peut plus être utilisé pour cette séance."),
             BookingFailure.SingleSessionUnavailable => Refuse("L’option séance unique est indisponible pour cette séance."),
             BookingFailure.ConcurrentChange => Refuse("Les places ou les crédits ont changé. Réessaie."),
             _ => throw new InvalidOperationException("Unknown booking failure.")

@@ -13,32 +13,16 @@ public sealed class SubscriptionPurchaseServiceTests
     private static readonly DateOnly Today = SessionGenerator.TodayInBrussels();
 
     [Fact]
-    public async Task PreviewWithoutCurrentPackStartsToday()
+    public async Task PreviewGivesTheValidityWithoutDates()
     {
         await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
 
-        var result = await CreateService(db).PreviewAsync(client.Id, new(plan.Id));
+        var result = await CreateService(db).PreviewAsync(new(plan.Id));
 
         Assert.Equal(PurchaseStatus.Ok, result.Status);
-        Assert.False(result.Summary!.IsQueued);
-        Assert.Equal(Today, result.Summary.StartDate);
-        Assert.Equal(Today.AddDays(35), result.Summary.EndDate);
-    }
-
-    [Fact]
-    public async Task PreviewWithCurrentPackStartsAfterIt()
-    {
-        await using var db = CreateDatabase();
-        var client = await AddClientAsync(db);
-        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
-        var current = await AddActiveAsync(db, client, plan);
-
-        var result = await CreateService(db).PreviewAsync(client.Id, new(plan.Id));
-
-        Assert.True(result.Summary!.IsQueued);
-        Assert.Equal(current.EndDate!.Value.AddDays(1), result.Summary.StartDate);
+        Assert.Equal(5, result.Summary!.ValidityDuration);
+        Assert.Equal(nameof(DurationUnit.Week), result.Summary.DurationUnit);
     }
 
     [Fact]
@@ -83,8 +67,25 @@ public sealed class SubscriptionPurchaseServiceTests
         Assert.Equal(plan.Price, subscription.PricePaid);
     }
 
+    [Theory]
+    [InlineData(ActivityType.Aquabike)]
+    [InlineData(ActivityType.Aquapower)]
+    [InlineData(ActivityType.Aquagym)]
+    public async Task PurchaseSupportsEveryActivity(ActivityType activity)
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5, activity: activity);
+
+        var result = await CreateService(db).CreateAsync(client.Id, new(plan.Id));
+
+        Assert.Equal(PurchaseStatus.Ok, result.Status);
+        Assert.Equal(plan.Id, result.Summary!.PlanId);
+        Assert.Equal(SubscriptionStatus.PendingPayment, (await db.Subscriptions.SingleAsync()).Status);
+    }
+
     [Fact]
-    public async Task PaymentActivatesThePurchase()
+    public async Task PaymentLeavesThePackInactive()
     {
         await using var db = CreateDatabase();
         var client = await AddClientAsync(db);
@@ -95,8 +96,8 @@ public sealed class SubscriptionPurchaseServiceTests
         var result = await service.SimulatePaymentAsync(client.Id, created.Summary!.SubscriptionId!.Value);
 
         Assert.Equal(PendingPurchaseStatus.Ok, result.Status);
-        Assert.Equal(nameof(SubscriptionStatus.Active), result.Payment!.Status);
-        Assert.Equal(Today, result.Payment.StartDate);
+        Assert.Equal(nameof(SubscriptionStatus.Inactive), result.Payment!.Status);
+        Assert.Null(result.Payment.StartDate);
     }
 
     [Fact]
@@ -148,7 +149,7 @@ public sealed class SubscriptionPurchaseServiceTests
     }
 
     [Fact]
-    public async Task CashSaleSavesEveryPlanAndQueuesTheSecondPack()
+    public async Task CashSaleSavesEveryPlanAndLeavesThePacksInactive()
     {
         await using var db = CreateDatabase();
         var client = await AddClientAsync(db);
@@ -163,8 +164,9 @@ public sealed class SubscriptionPurchaseServiceTests
         var saved = await db.Subscriptions.OrderBy(s => s.Id).ToListAsync();
         Assert.Equal(3, saved.Count);
         Assert.All(saved, s => Assert.Equal(PaymentMethod.Cash, s.PaymentMethod));
-        Assert.Equal(SubscriptionStatus.Active, saved[0].Status);
-        Assert.Equal(SubscriptionStatus.Upcoming, saved[1].Status);
+        Assert.Equal(SubscriptionStatus.Inactive, saved[0].Status);
+        Assert.Equal(SubscriptionStatus.Inactive, saved[1].Status);
+        Assert.Null(saved[0].StartDate);
         Assert.Equal(SubscriptionStatus.Active, saved[2].Status);
         Assert.Equal(Today.AddDays(1), saved[2].StartDate);
         Assert.Equal(Today.AddDays(1), saved[2].EndDate);
@@ -326,11 +328,15 @@ public sealed class SubscriptionPurchaseServiceTests
     }
 
     private static async Task<SubscriptionPlan> AddPlanAsync(
-        AppDbContext db, int sessionCount, int weeks, bool isActive = true)
+        AppDbContext db,
+        int sessionCount,
+        int weeks,
+        bool isActive = true,
+        ActivityType activity = ActivityType.Aquabike)
     {
         var plan = new SubscriptionPlan
         {
-            ActivityType = ActivityType.Aquabike,
+            ActivityType = activity,
             Name = $"{sessionCount} séances - {weeks} semaines",
             Price = 10 * sessionCount,
             SessionCount = sessionCount,

@@ -25,7 +25,8 @@ public sealed class ReservationHistoryService(AppDbContext db)
                 reservation.SessionId,
                 reservation.Session.StartsAt,
                 reservation.Session.ActivityType,
-                reservation.Status))
+                reservation.Status,
+                reservation.Subscription.Plan.Name))
             .ToListAsync(cancellationToken);
     }
 
@@ -46,7 +47,8 @@ public sealed class ReservationHistoryService(AppDbContext db)
                 reservation.SessionId,
                 reservation.Session.StartsAt,
                 reservation.Session.ActivityType,
-                reservation.Status))
+                reservation.Status,
+                reservation.Subscription.Plan.Name))
             .ToListAsync(cancellationToken);
     }
 }

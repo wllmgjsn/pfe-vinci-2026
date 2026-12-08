@@ -95,7 +95,7 @@ describe('Horaire - participants', () => {
         lastName: 'Diallo',
         status: 'Confirmed',
         subscriptionPlanName: '10 séances',
-        subscriptionStatus: 'Upcoming',
+        subscriptionStatus: 'Inactive',
       },
       {
         clientId: 8,
@@ -124,7 +124,7 @@ describe('Horaire - participants', () => {
     expect(dialog.textContent).toContain('Statut de l’abonnement');
     expect(dialog.textContent).toContain('Actif');
     expect(dialog.textContent).toContain('En attente de paiement');
-    expect(dialog.textContent).toContain('À venir');
+    expect(dialog.textContent).toContain('Non actif');
     expect(dialog.textContent).toContain('Expiré');
 
     dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
@@ -210,11 +210,6 @@ describe('Horaire - participants', () => {
     tomorrow.setHours(12, 0, 0, 0);
     await renderSchedule(5, 5, tomorrow.toISOString());
     const page = fixture.nativeElement as HTMLElement;
-
-    if (tomorrow.getDay() === 1) {
-      page.querySelector<HTMLButtonElement>('.entre button:last-child')!.click();
-      fixture.detectChanges();
-    }
 
     page.querySelector<HTMLButtonElement>('.participant-button')?.click();
     http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
@@ -690,6 +685,41 @@ describe('Horaire - participants', () => {
     expect(page.querySelector('.add-client-button')).toBeNull();
     expect(page.querySelector('.cancel-session-button')).toBeNull();
     expect(page.querySelector('.remove-participant-button')).toBeNull();
+  });
+
+  it('affiche dans le calendrier le détail de l’horaire choisi', async () => {
+    const day = new Date();
+    day.setDate(day.getDate() + 1);
+    const at = (hour: number) => new Date(new Date(day).setHours(hour, 0, 0, 0)).toISOString();
+
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/sessions').flush(
+      [10, 11].map((hour) => ({
+        id: hour,
+        activityType: 'Aquabike',
+        startsAt: at(hour),
+        maxParticipants: 5,
+        remainingPlaces: hour === 10 ? 5 : 0,
+        status: 'Scheduled',
+        cancellationReason: null,
+      })),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const slots = page.querySelectorAll<HTMLButtonElement>('.creneau');
+    expect(page.querySelector('.jour.choisi')?.textContent?.trim()).toBe(String(day.getDate()));
+    expect(slots.length).toBe(2);
+    expect(page.querySelector('.session-card')?.textContent).toContain('5 / 5');
+
+    slots[1].click();
+    fixture.detectChanges();
+
+    expect(page.querySelectorAll('.session-card').length).toBe(1);
+    expect(page.querySelector('.session-card')?.textContent).toContain('Complète');
   });
 
   async function renderSchedule(

@@ -6,7 +6,7 @@
   <nav aria-label="Navigation principale">
     @if (!session()?.mustChangePassword) {
       <a routerLink="/formules" routerLinkActive="actif" ariaCurrentWhenActive="page">Formules</a>
-      <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
+      <a routerLink="/horaires" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaires</a>
     }
     @if (session()) {
       @for (lien of liens(); track lien.url) {
@@ -46,6 +46,11 @@
 <main>
   <router-outlet />
 </main>
+
+<footer>
+  <strong>Kineline <span>Aqualine</span></strong>
+  <small>© 2026 Kineline. Tous droits réservés.</small>
+</footer>
 
 @if (ui.message(); as m) {
   <div class="toast" [class.erreur]="m.erreur" role="status">{{ m.texte }}</div>

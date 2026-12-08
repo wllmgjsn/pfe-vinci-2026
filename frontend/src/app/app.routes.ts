@@ -17,7 +17,15 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/reset-password').then((page) => page.ResetPassword),
   },
   { path: 'inscription', loadComponent: () => import('./pages/registration').then((page) => page.Registration) },
-  { path: 'formules', loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans) },
+  {
+    path: 'formules',
+    loadComponent: () =>
+      import('./pages/subscription-activities').then((page) => page.SubscriptionActivities),
+  },
+  {
+    path: 'formules/:activity',
+    loadComponent: () => import('./pages/subscription-plans').then((page) => page.SubscriptionPlans),
+  },
   {
     path: 'formules/:planId/achat',
     canActivate: [clientGuard],
@@ -25,12 +33,12 @@ export const routes: Routes = [
       import('./pages/subscription-purchase/subscription-purchase').then((page) => page.SubscriptionPurchase),
   },
   {
-    path: 'horaire/:sessionId/seance-unique',
+    path: 'horaires/:sessionId/seance-unique',
     canActivate: [clientGuard],
     loadComponent: () =>
       import('./pages/single-session-payment/single-session-payment').then((page) => page.SingleSessionPayment),
   },
-  { path: 'horaire', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
+  { path: 'horaires', loadComponent: () => import('./pages/schedule/schedule').then((page) => page.Schedule) },
   {
     path: 'mon-planning',
     canActivate: [coachGuard],

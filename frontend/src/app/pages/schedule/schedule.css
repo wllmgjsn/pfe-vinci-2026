@@ -62,6 +62,10 @@ h2::first-letter {
 .session-card-note {
   flex-basis: 100%;
   margin: 0;
+  padding: 0.6rem 1rem;
+  border-radius: 0.8rem;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .participant-button {
@@ -311,6 +315,17 @@ h2::first-letter {
     text-align: right;
   }
 
+  /* L'en-tête et les boutons occupent toute la largeur de la carte. */
+  .client-session-card .session-card-header,
+  .client-booking-actions {
+    flex-basis: 100%;
+  }
+
+  .client-booking-actions {
+    align-items: stretch;
+    text-align: center;
+  }
+
   .dialog-header h2 {
     font-size: 1.2rem;
   }
@@ -348,4 +363,26 @@ h2::first-letter {
 .reservation-label {
   color: #43504b;
   font-weight: 600;
+}
+
+.choice-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.choice-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+}
+
+.choice-option > span {
+  display: grid;
+  gap: 0.2rem;
 }

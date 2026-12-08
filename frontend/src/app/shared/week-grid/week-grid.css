@@ -101,7 +101,7 @@
 }
 
 .seance.aquagym {
-  background: var(--lime);
+  background: var(--fluo);
   color: var(--petrole-fonce);
 }
 
@@ -148,7 +148,7 @@
 }
 
 .carte-seance.aquagym {
-  border-left-color: var(--lime);
+  border-left-color: var(--fluo);
 }
 
 .carte-seance.aquapower {
@@ -161,7 +161,7 @@
 }
 
 .carte-seance.aquagym .badge {
-  background: var(--lime);
+  background: var(--fluo);
   color: var(--petrole-fonce);
 }
 
