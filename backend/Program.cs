@@ -147,6 +147,7 @@ builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddScoped<SubscriptionPurchaseService>();
 builder.Services.AddScoped<TimeSlotService>();
 builder.Services.AddScoped<ClosureService>();
+builder.Services.AddHostedService<UnderbookedSessionWorker>();
 builder.Services.AddAuthorization(AuthorizationConfiguration.Configure);
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>

@@ -145,6 +145,76 @@ public sealed class BookingServiceTests
     }
 
     [Fact]
+    public async Task CancellingASessionAddsAWeekToAStartedPack()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddPackAsync(db);
+        var session = await AddSessionAsync(db, daysAhead: 8);
+        await Book(db, pack, session, pack.Id);
+        pack.StartDate = Today.AddDays(-7);
+        pack.EndDate = Today.AddDays(28);
+        await db.SaveChangesAsync();
+
+        await new SessionService(db).CancelSessionAsync(session.Id, "Coach malade", default);
+
+        Assert.Equal(Today.AddDays(35), pack.EndDate);
+        Assert.Equal(0, pack.SessionsUsed);
+        var notification = Assert.Single(db.Notifications, n => n.RecipientId == pack.ClientId);
+        Assert.Contains($"{Today.AddDays(35):dd'/'MM'/'yyyy}", notification.Message);
+    }
+
+    [Fact]
+    public async Task CancellingASessionLeavesAPackThatHasNotStarted()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddPackAsync(db);
+        var first = await AddSessionAsync(db, daysAhead: 5);
+        var second = await AddSessionAsync(db, daysAhead: 12);
+        await Book(db, pack, first, pack.Id);
+        await Book(db, pack, second);
+
+        await new SessionService(db).CancelSessionAsync(second.Id, "Coach malade", default);
+
+        Assert.Equal(Today.AddDays(5), pack.StartDate);
+        Assert.Equal(Today.AddDays(40), pack.EndDate);
+    }
+
+    [Fact]
+    public async Task ClosedDaysInTheAddedWeekPushTheEndFurther()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddPackAsync(db);
+        var session = await AddSessionAsync(db, daysAhead: 8);
+        await Book(db, pack, session, pack.Id);
+        pack.StartDate = Today.AddDays(-7);
+        pack.EndDate = Today.AddDays(28);
+        db.Closures.Add(new Closure { StartDate = Today.AddDays(30), EndDate = Today.AddDays(31) });
+        await db.SaveChangesAsync();
+
+        await new SessionService(db).CancelSessionAsync(session.Id, "Coach malade", default);
+
+        Assert.Equal(Today.AddDays(37), pack.EndDate);
+        Assert.Equal(2, pack.ClosureDays);
+    }
+
+    [Fact]
+    public async Task ClosureCancellingASessionOnlyAddsTheClosedDays()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddPackAsync(db);
+        var session = await AddSessionAsync(db, daysAhead: 8);
+        await Book(db, pack, session, pack.Id);
+        pack.StartDate = Today.AddDays(-7);
+        pack.EndDate = Today.AddDays(28);
+        await db.SaveChangesAsync();
+
+        await new ClosureService(db, new SessionService(db))
+            .SaveAsync(null, new(Today.AddDays(8), Today.AddDays(8), "Vidange"), default);
+
+        Assert.Equal(Today.AddDays(29), pack.EndDate);
+    }
+
+    [Fact]
     public async Task CancelledOneOffCanBeUsedForAnotherSession()
     {
         await using var db = CreateDatabase();

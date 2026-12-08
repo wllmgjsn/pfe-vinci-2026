@@ -249,6 +249,24 @@ public static class SubscriptionPeriod
         }
     }
 
+    // The week given back to a started pack when a session is cancelled. It is added before the
+    // closed days, so it stays when the closures change. Saves nothing.
+    public static bool ExtendByOneWeek(Subscription subscription, ClosureCalendar closures, DateOnly today)
+    {
+        if (subscription.Plan.ValidityDuration == 0
+            || subscription.StartDate is not { } startDate
+            || startDate > today
+            || subscription.EndDate is not { } endDate)
+        {
+            return false;
+        }
+
+        var baseEnd = endDate.AddDays(7 - subscription.ClosureDays);
+        subscription.EndDate = closures.Extend(startDate, baseEnd);
+        subscription.ClosureDays = subscription.EndDate.Value.DayNumber - baseEnd.DayNumber;
+        return true;
+    }
+
     private static bool IsUntouched(BookingCandidate candidate) =>
         candidate.Subscription.StartDate is null
         && candidate.Subscription.SessionsUsed == 0
