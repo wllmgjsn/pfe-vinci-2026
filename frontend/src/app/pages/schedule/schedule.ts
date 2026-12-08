@@ -19,6 +19,8 @@ import { STAFF_ROLES } from '../../core/staff.guard';
 import {
   Activity,
   BookingBlockReason,
+  BookingOptions,
+  BookingResponse,
   ClientSearchResult,
   AttendanceStatus,
   ScheduleApi,
@@ -38,7 +40,7 @@ interface CalendarDay {
 
 const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
   PendingPayment: 'En attente de paiement',
-  Upcoming: 'À venir',
+  Inactive: 'Non actif',
   Active: 'Actif',
   Expired: 'Expiré',
 };
@@ -109,6 +111,11 @@ export class Schedule implements OnInit {
     const dialog = this.participantsDialog()?.nativeElement;
     if (dialog && !dialog.open) dialog.showModal();
   });
+  private readonly choiceDialog = viewChild<ElementRef<HTMLDialogElement>>('choiceDialog');
+  private readonly openChoiceDialog = effect(() => {
+    const dialog = this.choiceDialog()?.nativeElement;
+    if (dialog && !dialog.open) dialog.showModal();
+  });
   private readonly openCancellationDialog = effect(() => {
     const dialog = this.cancellationDialog()?.nativeElement;
     if (dialog && !dialog.open) dialog.showModal();
@@ -120,11 +127,15 @@ export class Schedule implements OnInit {
   protected readonly bookingId = signal<number | null>(null);
   protected readonly bookingBlockLabels: Record<BookingBlockReason, string> = {
     DeadlinePassed: 'Délai de réservation dépassé',
-    NoActiveSubscription: 'Aucun abonnement actif pour cette activité',
+    NoActiveSubscription: 'Aucun abonnement pour cette activité',
     OutsideValidity: 'Séance hors de la période de validité',
-    NoCredits: 'Plus de séance sur ton abonnement',
+    NoCredits: 'Plus de séance sur votre abonnement',
   };
   protected readonly bookingFeedback = signal<{ sessionId: number; text: string; error: boolean } | null>(null);
+  /** Fenêtre de choix de l'abonnement, quand la réservation en fixe la période. */
+  protected readonly subscriptionChoice =
+    signal<(BookingOptions & { session: ScheduleSession }) | null>(null);
+  protected readonly chosenSubscriptionId = signal<number | null>(null);
 
   protected readonly sessions = signal<ScheduleSession[]>([]);
   protected readonly loading = signal(true);
@@ -296,13 +307,47 @@ export class Schedule implements OnInit {
     }
   }
 
-  protected async book(sessionId: number): Promise<void> {
+  protected async book(session: ScheduleSession): Promise<void> {
     if (this.bookingId() !== null) return;
 
+    if (!session.needsSubscriptionChoice) {
+      await this.submitBooking(session.id);
+      return;
+    }
+
+    this.bookingId.set(session.id);
+    this.bookingFeedback.set(null);
+    try {
+      const choice = await firstValueFrom(this.scheduleApi.getBookingOptions(session.id));
+      this.chosenSubscriptionId.set(choice.options[0]?.subscriptionId ?? null);
+      this.subscriptionChoice.set({ ...choice, session });
+    } catch (error) {
+      this.showBookingError(session.id, error);
+    } finally {
+      this.bookingId.set(null);
+    }
+  }
+
+  protected closeSubscriptionChoice(): void {
+    this.subscriptionChoice.set(null);
+  }
+
+  protected async confirmSubscriptionChoice(): Promise<void> {
+    const choice = this.subscriptionChoice();
+    const subscriptionId = this.chosenSubscriptionId();
+    if (!choice || subscriptionId === null) return;
+
+    this.closeSubscriptionChoice();
+    await this.submitBooking(choice.session.id, subscriptionId);
+  }
+
+  private async submitBooking(sessionId: number, subscriptionId?: number): Promise<void> {
     this.bookingId.set(sessionId);
     this.bookingFeedback.set(null);
     try {
-      const booking = await firstValueFrom(this.scheduleApi.book(sessionId));
+      const booking: BookingResponse = await firstValueFrom(
+        this.scheduleApi.book(sessionId, subscriptionId),
+      );
       this.sessions.update((sessions) => sessions.map((session) =>
         session.id === booking.sessionId
           ? { ...session, remainingPlaces: booking.remainingPlaces, isBooked: true }
@@ -311,23 +356,29 @@ export class Schedule implements OnInit {
       const credits = booking.remainingCredits;
       this.bookingFeedback.set({
         sessionId,
-        text: `Réservation confirmée. Il te reste ${credits} séance${credits > 1 ? 's' : ''} sur ton abonnement.`,
+        text: `Réservation confirmée avec « ${booking.planName} ». Il vous reste ${credits} séance${credits > 1 ? 's' : ''}.`,
         error: false,
       });
       await this.refreshAfterBooking();
     } catch (error) {
-      this.bookingFeedback.set({
-        sessionId,
-        text: error instanceof HttpErrorResponse && error.status === 401
-          ? 'Reconnecte-toi pour réserver une séance.'
-          : error instanceof HttpErrorResponse && typeof error.error?.error === 'string'
-            ? error.error.error
-            : 'Impossible de réserver la séance. Réessaie dans un instant.',
-        error: true,
-      });
+      this.showBookingError(sessionId, error);
+      // L'horaire a pu changer : le choix à faire n'est peut-être plus le même.
+      await this.refreshAfterBooking();
     } finally {
       this.bookingId.set(null);
     }
+  }
+
+  private showBookingError(sessionId: number, error: unknown): void {
+    this.bookingFeedback.set({
+      sessionId,
+      text: error instanceof HttpErrorResponse && error.status === 401
+        ? 'Reconnectez-vous pour réserver une séance.'
+        : error instanceof HttpErrorResponse && typeof error.error?.error === 'string'
+          ? error.error.error
+          : 'Impossible de réserver la séance. Réessayez dans un instant.',
+      error: true,
+    });
   }
 
   private async refreshAfterBooking(): Promise<void> {
@@ -336,7 +387,7 @@ export class Schedule implements OnInit {
     } catch {
       this.bookingFeedback.update((feedback) => feedback && ({
         ...feedback,
-        text: `${feedback.text} Recharge l’horaire pour actualiser les autres séances.`,
+        text: `${feedback.text} Rechargez l’horaire pour actualiser les autres séances.`,
       }));
     }
   }

@@ -113,7 +113,7 @@
             } @else {
               <button type="button"
                       [disabled]="bookingId() !== null || !!s.bookingBlockReason"
-                      (click)="book(s.id)">
+                      (click)="book(s)">
                 {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
               </button>
               @if (s.singleSessionPrice != null) {
@@ -125,6 +125,9 @@
           </div>
           @if (!s.isBooked && s.bookingBlockReason; as reason) {
             <p class="discret session-card-note">{{ bookingBlockLabels[reason] }}</p>
+          }
+          @if (!s.isBooked && s.bookingWarning) {
+            <p class="badge attention session-card-note">{{ s.bookingWarning }}</p>
           }
         }
         @if (bookingFeedback(); as feedback) {
@@ -715,6 +718,81 @@
           </div>
         </section>
       }
+    </div>
+  </dialog>
+}
+
+@if (subscriptionChoice(); as choice) {
+  <dialog
+    #choiceDialog
+    class="participants-dialog cancellation-dialog"
+    aria-labelledby="choice-title"
+    (close)="closeSubscriptionChoice()"
+  >
+    <header class="dialog-header">
+      <div>
+        <h2 id="choice-title">Réserver cette séance</h2>
+        <p class="dialog-session-meta">
+          <span>{{ choice.session.activityType }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ choice.session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+        </p>
+      </div>
+      <button type="button" class="close-button" aria-label="Fermer" (click)="closeSubscriptionChoice()">
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div class="participants-content">
+      <p>Cette réservation fixe la période de validité de votre abonnement.</p>
+
+      <fieldset class="choice-list">
+        <legend>Abonnement utilisé</legend>
+        @for (option of choice.options; track option.subscriptionId) {
+          <label class="choice-option">
+            <input
+              type="radio"
+              name="subscription"
+              [checked]="chosenSubscriptionId() === option.subscriptionId"
+              (change)="chosenSubscriptionId.set(option.subscriptionId)"
+            />
+            <span>
+              <strong>{{ option.planName }}</strong>
+              <span class="discret">{{ option.remainingSessions }} séance(s) disponible(s)</span>
+              <span>
+                @if (option.currentStartDate) {
+                  Son début passe du {{ option.currentStartDate | date: 'd MMMM' }}
+                  au {{ option.startDate | date: 'd MMMM' }}.
+                } @else {
+                  Il commencera le {{ option.startDate | date: 'd MMMM' }}.
+                }
+                Vous pourrez réserver jusqu’au {{ option.endDate | date: 'd MMMM y' }}.
+              </span>
+            </span>
+          </label>
+        }
+      </fieldset>
+
+      @if (choice.unavailable.length) {
+        <p class="discret">Non utilisables pour cette séance :</p>
+        <ul class="discret">
+          @for (item of choice.unavailable; track item.subscriptionId) {
+            <li><strong>{{ item.planName }}</strong> : {{ item.reason }}</li>
+          }
+        </ul>
+      }
+
+      <div class="client-add-actions">
+        <button type="button" class="secondaire" (click)="closeSubscriptionChoice()">Annuler</button>
+        <button
+          type="button"
+          class="accent"
+          [disabled]="chosenSubscriptionId() === null"
+          (click)="confirmSubscriptionChoice()"
+        >
+          Réserver avec cet abonnement
+        </button>
+      </div>
     </div>
   </dialog>
 }

@@ -68,12 +68,12 @@
                     type="date"
                     required
                     [min]="today"
-                    [value]="line.startDate"
+                    [value]="line.date"
                     [disabled]="saving()"
                     (input)="setOneOffDate(index, $any($event.target).value)"
                   />
                 </label>
-                @if (line.startDate < today) {
+                @if (line.date! < today) {
                   <span class="date-error" role="alert"
                     >Choisissez une date à partir d’aujourd’hui.</span
                   >
@@ -108,15 +108,8 @@
                 }
               } @else {
                 <span>
-                  @if (line.queued) {
-                    Commence dès que l’abonnement précédent est terminé (séances toutes utilisées ou
-                    validité dépassée), au plus tard le {{ line.startDate | date: 'dd/MM/y' }}.
-                    Valable {{ validityLabel(line.plan) }} à partir de son début, donc jusqu’au
-                    {{ line.endDate | date: 'dd/MM/y' }} au plus tard.
-                  } @else {
-                    Valable du {{ line.startDate | date: 'dd/MM/y' }} au
-                    {{ line.endDate | date: 'dd/MM/y' }}
-                  }
+                  Valable {{ validityLabel(line.plan) }} à partir de la date de la première séance
+                  réservée.
                 </span>
               }
             </div>

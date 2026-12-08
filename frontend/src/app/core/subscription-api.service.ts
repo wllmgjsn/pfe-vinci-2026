@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Activity } from './schedule-api.service';
 
-export type SubscriptionStatus = 'PendingPayment' | 'Upcoming' | 'Active' | 'Expired';
+export type SubscriptionStatus = 'PendingPayment' | 'Inactive' | 'Active' | 'Expired';
 
 /** Abonnement renvoyé par le backend (SubscriptionResponse). */
 export interface Subscription {
@@ -11,7 +11,7 @@ export interface Subscription {
   activityType: Activity;
   planName: string;
   status: SubscriptionStatus;
-  /** Dates 'YYYY-MM-DD', absentes tant que l'abonnement n'est pas activé. */
+  /** Dates 'YYYY-MM-DD', absentes tant qu'aucune séance n'est réservée ; prévues tant qu'il est non actif. */
   startDate: string | null;
   endDate: string | null;
   sessionCount: number;
@@ -20,6 +20,11 @@ export interface Subscription {
   validityDuration: number;
   /** Début de la séance réservée (date et heure ISO) ; null pour un abonnement ou sans réservation. */
   sessionStartsAt: string | null;
+  /** Jours encore réservables avec un abonnement qui a des réservations mais n'a pas commencé. */
+  bookableFrom?: string | null;
+  bookableUntil?: string | null;
+  /** Jours de fermeture déjà compris dans la date de fin. */
+  closureDays?: number;
 }
 
 export interface ExtendSubscriptionRequest {
