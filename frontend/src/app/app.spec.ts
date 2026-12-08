@@ -136,7 +136,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaires', '/search-client', '/create-client-profile'],
+      ['/formules', '/horaires', '/search-client', '/create-client-profile', '/gestion/planning', '/gestion/comptes'],
     );
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
@@ -384,16 +384,21 @@ describe('Parcours du compte', () => {
     );
     await fixture.whenStable();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Cette séance est complète.');
+    http.expectOne('/api/sessions').flush([{ id: 1, ...session }, { id: 2, ...session }]);
+    await fixture.whenStable();
+    await Promise.resolve();
 
-    choose(0).querySelector('button')!.click();
+    const availableSession = choose(0);
+    expect(availableSession.querySelector<HTMLButtonElement>('button')?.disabled).toBe(false);
+    availableSession.querySelector<HTMLButtonElement>('button')!.click();
     http.expectOne({ method: 'POST', url: '/api/sessions/1/reservations' }).flush({
-      sessionId: 1, remainingPlaces: 15, remainingCredits: 0,
+      sessionId: 1, remainingPlaces: 15, remainingCredits: 0, planName: '10 séances',
     });
     await Promise.resolve();
     http.expectOne('/api/sessions').flush(updatedSchedule);
     await fixture.whenStable();
 
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée.');
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Réservation confirmée');
 
     const expectInactiveSessions = () => {
       const unavailable = choose(1);
@@ -445,7 +450,7 @@ describe('Parcours du compte', () => {
     const regular = actions.querySelector<HTMLButtonElement>('button')!;
     const single = actions.querySelector<HTMLAnchorElement>('a')!;
     expect(regular.disabled).toBe(true);
-    expect(single.textContent).toContain('Séance unique');
+    expect(single.textContent?.toLowerCase()).toContain('séance unique');
     expect(single.textContent).toContain('17');
 
     single.click();

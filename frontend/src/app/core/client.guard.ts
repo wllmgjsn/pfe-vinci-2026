@@ -7,7 +7,9 @@ import { AccountApi } from './account-api.service';
 export const clientGuard: CanActivateFn = () => {
   const router = inject(Router);
   return inject(AccountApi).session().pipe(
-    map((session) => session.role === 'Client' || router.parseUrl('/formules')),
+    map((session) => session.mustChangePassword
+      ? router.parseUrl('/connexion')
+      : session.role === 'Client' || router.parseUrl('/formules')),
     catchError(() => of(router.parseUrl('/connexion'))),
   );
 };

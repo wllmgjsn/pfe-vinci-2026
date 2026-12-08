@@ -33,4 +33,21 @@ public interface IAccountService
     Task<List<ClientSearchResult>> SearchClientsAsync(
         string? query,
         CancellationToken cancellationToken);
+
+    Task<List<StaffAccountResponse>> GetStaffAccountsAsync(CancellationToken cancellationToken);
+
+    Task<CreateStaffAccountResult> CreateStaffAccountAsync(
+        CreateStaffAccountRequest request,
+        CancellationToken cancellationToken);
+
+    Task<StaffAccountStatusUpdateResult> UpdateStaffAccountStatusAsync(
+        int id,
+        int requesterId,
+        bool isActive,
+        CancellationToken cancellationToken);
+
+    Task<ChangeTemporaryPasswordResult> ChangeTemporaryPasswordAsync(
+        int id,
+        string? newPassword,
+        CancellationToken cancellationToken);
 }

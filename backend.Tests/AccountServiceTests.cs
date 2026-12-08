@@ -1,4 +1,5 @@
 using backend.Contracts.Account;
+using backend.Contracts.Auth;
 using backend.Contracts.Clients;
 using backend.Data;
 using backend.Models;
@@ -97,6 +98,114 @@ public sealed class AccountServiceTests
         Assert.Contains("address", result.Errors!.Keys);
         Assert.Contains("birthDate", result.Errors.Keys);
         Assert.Equal("Rue de la Loi 1", user.Address);
+    }
+
+    [Theory]
+    [InlineData(Role.Admin)]
+    [InlineData(Role.Student)]
+    public async Task CreateStaffAccountHashesTemporaryPasswordAndRequiresReplacement(Role role)
+    {
+        await using var db = CreateDatabase();
+        var service = CreateService(db);
+
+        var result = await service.CreateStaffAccountAsync(
+            new CreateStaffAccountRequest(" Marie ", " Durand ", " MARIE@example.com ", role),
+            CancellationToken.None);
+
+        var created = result.Account!;
+        var user = await db.Users.SingleAsync();
+        Assert.Equal("marie@example.com", created.Account.Email);
+        Assert.Equal(role, created.Account.Role);
+        Assert.True(created.Account.IsActive);
+        Assert.True(created.Account.MustChangePassword);
+        Assert.True(created.TemporaryPassword.Length >= 8);
+        Assert.NotEqual(created.TemporaryPassword, user.PasswordHash);
+        Assert.NotEqual(PasswordVerificationResult.Failed,
+            new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash!, created.TemporaryPassword));
+        Assert.Single(await service.GetStaffAccountsAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateStaffAccountRejectsClientRoleAndDuplicateEmail()
+    {
+        await using var db = CreateDatabase();
+        var service = CreateService(db);
+
+        var invalidRole = await service.CreateStaffAccountAsync(
+            new CreateStaffAccountRequest("Marie", "Durand", "marie@example.com", Role.Client),
+            CancellationToken.None);
+        Assert.Contains("role", invalidRole.Errors!.Keys);
+
+        await SeedUser(db, Role.Client, "marie@example.com");
+        var duplicate = await service.CreateStaffAccountAsync(
+            new CreateStaffAccountRequest("Marie", "Durand", "marie@example.com", Role.Student),
+            CancellationToken.None);
+        Assert.True(duplicate.EmailAlreadyExists);
+    }
+
+    [Fact]
+    public async Task StaffAccountCanBeDeactivatedAndReactivatedButSelfAndLastAdminAreProtected()
+    {
+        await using var db = CreateDatabase();
+        var requester = await SeedUser(db, Role.Admin, "admin@example.com");
+        var otherAdmin = await SeedUser(db, Role.Admin, "other-admin@example.com");
+        var student = await SeedUser(db, Role.Student, "student@example.com");
+        var service = CreateService(db);
+
+        var self = await service.UpdateStaffAccountStatusAsync(
+            requester.Id, requester.Id, false, CancellationToken.None);
+        Assert.Equal(StaffAccountStatusUpdateStatus.CannotDeactivateSelf, self.Status);
+
+        var disabledAdmin = await service.UpdateStaffAccountStatusAsync(
+            otherAdmin.Id, requester.Id, false, CancellationToken.None);
+        Assert.Equal(StaffAccountStatusUpdateStatus.Updated, disabledAdmin.Status);
+        Assert.False(otherAdmin.IsActive);
+
+        var lastAdmin = await service.UpdateStaffAccountStatusAsync(
+            requester.Id, student.Id, false, CancellationToken.None);
+        Assert.Equal(StaffAccountStatusUpdateStatus.CannotDeactivateLastAdmin, lastAdmin.Status);
+        Assert.True(requester.IsActive);
+
+        var reactivated = await service.UpdateStaffAccountStatusAsync(
+            otherAdmin.Id, requester.Id, true, CancellationToken.None);
+        Assert.Equal(StaffAccountStatusUpdateStatus.Updated, reactivated.Status);
+        Assert.True(otherAdmin.IsActive);
+
+        var hasher = new PasswordHasher<User>();
+        student.PasswordHash = hasher.HashPassword(student, "student-password");
+        await db.SaveChangesAsync();
+        Assert.NotNull(await service.AuthenticateClientAsync(
+            new LoginRequest(student.Email!, "student-password"), CancellationToken.None));
+
+        var disabledStudent = await service.UpdateStaffAccountStatusAsync(
+            student.Id, requester.Id, false, CancellationToken.None);
+        Assert.Equal(StaffAccountStatusUpdateStatus.Updated, disabledStudent.Status);
+        Assert.Null(await service.AuthenticateClientAsync(
+            new LoginRequest(student.Email!, "student-password"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TemporaryPasswordMustBeChangedBeforeNormalAuthenticationCanContinue()
+    {
+        await using var db = CreateDatabase();
+        var service = CreateService(db);
+        var created = (await service.CreateStaffAccountAsync(
+            new CreateStaffAccountRequest("Marie", "Durand", "marie@example.com", Role.Student),
+            CancellationToken.None)).Account!;
+        var user = await db.Users.SingleAsync();
+
+        var samePassword = await service.ChangeTemporaryPasswordAsync(
+            user.Id, created.TemporaryPassword, CancellationToken.None);
+        Assert.Contains("newPassword", samePassword.Errors!.Keys);
+
+        var changed = await service.ChangeTemporaryPasswordAsync(
+            user.Id, "new-secure-password", CancellationToken.None);
+        Assert.False(changed.User!.MustChangePassword);
+        Assert.Equal(PasswordVerificationResult.Failed,
+            new PasswordHasher<User>().VerifyHashedPassword(
+                user, user.PasswordHash!, created.TemporaryPassword));
+        Assert.NotNull(await service.AuthenticateClientAsync(
+            new LoginRequest(user.Email!, "new-secure-password"), CancellationToken.None));
     }
 
     private static async Task<User> SeedAccount(AppDbContext db)

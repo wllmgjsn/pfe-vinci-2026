@@ -114,6 +114,43 @@ public sealed class AuthorizationTests
             (await SendAsRole(client, "/api/subscriptions/me", Role.Client)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/subscriptions/me", Role.Admin)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/staff-accounts", Role.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/staff-accounts", Role.Student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/staff-accounts", Role.Coach)).StatusCode);
+
+        using var temporaryPasswordRequest = new HttpRequestMessage(HttpMethod.Get, "/api/staff-accounts");
+        temporaryPasswordRequest.Headers.Add("X-Test-Role", Role.Admin.ToString());
+        temporaryPasswordRequest.Headers.Add("X-Test-Temporary-Password", "true");
+        using var temporaryPasswordResponse = await client.SendAsync(temporaryPasswordRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, temporaryPasswordResponse.StatusCode);
+
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.Add(new User
+            {
+                Role = Role.Admin,
+                FirstName = "Admin",
+                LastName = "Test",
+                Email = "admin@example.com",
+                PasswordHash = "test-hash",
+                MustChangePassword = true
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var temporarySessionRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/session");
+        temporarySessionRequest.Headers.Add("X-Test-Role", Role.Admin.ToString());
+        temporarySessionRequest.Headers.Add("X-Test-Temporary-Password", "true");
+        using var temporarySessionResponse = await client.SendAsync(temporarySessionRequest);
+        Assert.Equal(HttpStatusCode.OK, temporarySessionResponse.StatusCode);
+        Assert.Contains(
+            "\"id\":1,\"firstName\":\"Admin\",\"role\":\"Admin\",\"mustChangePassword\":true",
+            await temporarySessionResponse.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -222,6 +259,7 @@ public sealed class AuthorizationTests
             {
                 app.UseRouting();
                 app.UseAuthentication();
+                app.UseMiddleware<TemporaryPasswordChangeMiddleware>();
                 app.UseAuthorization();
                 app.UseEndpoints(endpoints =>
                 {
@@ -274,11 +312,18 @@ public sealed class AuthorizationTests
             }
 
             var userId = Request.Headers["X-Test-User-Id"].FirstOrDefault() ?? "1";
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, userId),
+                new(ClaimTypes.Role, role.ToString())
+            };
+            if (Request.Headers.ContainsKey("X-Test-Temporary-Password"))
+            {
+                claims.Add(new Claim(TemporaryPasswordChange.ClaimType, bool.TrueString));
+            }
+
             var identity = new ClaimsIdentity(
-                [
-                    new Claim(ClaimTypes.NameIdentifier, userId),
-                    new Claim(ClaimTypes.Role, role.ToString())
-                ],
+                claims,
                 SchemeName);
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
             return Task.FromResult(AuthenticateResult.Success(ticket));
