@@ -143,6 +143,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<ReservationHistoryService>();
+builder.Services.AddScoped<JustificatifService>();
 builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddScoped<SubscriptionPurchaseService>();
 builder.Services.AddScoped<TimeSlotService>();
@@ -191,6 +192,7 @@ app.MapPasswordResetEndpoints();
 app.MapSubscriptionPlanEndpoints();
 app.MapSessionEndpoints();
 app.MapReservationHistoryEndpoints();
+app.MapJustificatifEndpoints();
 app.MapClientEndpoints();
 app.MapAccountEndpoints();
 app.MapSubscriptionEndpoints();

@@ -48,7 +48,14 @@ public sealed class ReservationHistoryService(AppDbContext db)
                 reservation.Session.StartsAt,
                 reservation.Session.ActivityType,
                 reservation.Status,
-                reservation.Subscription.Plan.Name))
+                reservation.Subscription.Plan.Name,
+                db.Justificatifs
+                    .Where(j => j.ClientId == reservation.ClientId && j.SessionId == reservation.SessionId)
+                    .Select(j => j.Accepted)
+                    .FirstOrDefault(),
+                db.Justificatifs.Any(j => j.ClientId == reservation.ClientId && j.SessionId == reservation.SessionId),
+                db.Justificatifs.Any(j => j.ClientId == reservation.ClientId && j.SessionId == reservation.SessionId
+                    && j.Proof != null)))
             .ToListAsync(cancellationToken);
     }
 }

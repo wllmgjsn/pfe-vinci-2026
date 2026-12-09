@@ -120,7 +120,11 @@ public class SubscriptionService
             .AsNoTracking()
             .Include(s => s.Plan)
             .Where(s => s.ClientId == clientId
-                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive)
+                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive
+                    // A one-off used up by a late cancellation stays listed, as expired.
+                    || (s.Status == SubscriptionStatus.Expired && s.Plan.ValidityDuration == 0
+                        && _db.Reservations.Any(r => r.SubscriptionId == s.Id
+                            && r.Status == ReservationStatus.LateCancelled)))
                 && (s.EndDate == null || s.EndDate >= today
                     || (s.Plan.ValidityDuration == 0 && s.SessionsUsed < s.Plan.SessionCount))
                 && (s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount

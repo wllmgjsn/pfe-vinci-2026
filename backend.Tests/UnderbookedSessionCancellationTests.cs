@@ -136,7 +136,7 @@ public sealed class UnderbookedSessionCancellationTests
 
         Assert.Equal(SessionStatus.Scheduled, session.Status);
         Assert.Equal(removedByAdmin ? 0 : 1, leaving.SessionsUsed);
-        Assert.Equal(6, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled));
+        Assert.Equal(6, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled && r.Status != ReservationStatus.LateCancelled));
 
         var booking = await new BookingService(db, service)
             .BookAsync(newcomer.ClientId, session.Id, subscriptionId: null, default);
@@ -144,7 +144,7 @@ public sealed class UnderbookedSessionCancellationTests
         Assert.Null(booking.Failure);
         Assert.Equal(1, newcomer.SessionsUsed);
         Assert.Equal(SessionStatus.Scheduled, session.Status);
-        Assert.Equal(7, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled));
+        Assert.Equal(7, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled && r.Status != ReservationStatus.LateCancelled));
     }
 
     private static async Task<(Session Session, List<Subscription> Subscriptions, User Admin)> SeedAsync(

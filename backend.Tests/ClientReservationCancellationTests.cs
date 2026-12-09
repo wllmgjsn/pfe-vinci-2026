@@ -72,7 +72,7 @@ public sealed class ClientReservationCancellationTests
         Assert.Equal(CancelClientReservationStatus.Cancelled, confirmed.Status);
         Assert.False(confirmed.CreditRestored);
         Assert.Equal(1, subscription.SessionsUsed);
-        Assert.Equal(ReservationStatus.Cancelled, (await db.Reservations.SingleAsync()).Status);
+        Assert.Equal(ReservationStatus.LateCancelled, (await db.Reservations.SingleAsync()).Status);
         var notification = Assert.Single(db.Notifications);
         Assert.Equal(admin.Id, notification.RecipientId);
         Assert.Contains("Aucun crédit", notification.Message);
