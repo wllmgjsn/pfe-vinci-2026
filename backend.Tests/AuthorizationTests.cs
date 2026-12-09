@@ -154,7 +154,7 @@ public sealed class AuthorizationTests
 
         using var update = new HttpRequestMessage(HttpMethod.Put, path)
         {
-            Content = JsonContent.Create(new { baseEndDate = "2026-12-20", reason = "Correction" })
+            Content = JsonContent.Create(new { sessionsUsed = 1, startDate = "2026-12-10", endDate = "2026-12-20", reason = "Correction" })
         };
         using var removal = new HttpRequestMessage(HttpMethod.Post, path + "/remove")
         {

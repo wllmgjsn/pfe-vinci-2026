@@ -82,8 +82,8 @@ public static class SubscriptionPeriod
             return new(candidate, subscription.StartDate.Value, subscription.EndDate.Value, ChangesDates: false);
         }
 
-        // A started pack never moves.
-        if (subscription.StartDate <= today)
+        // A started pack or an admin-defined period never moves.
+        if (subscription.HasCustomPeriod || subscription.StartDate <= today)
         {
             return null;
         }
@@ -192,7 +192,7 @@ public static class SubscriptionPeriod
         await db.Entry(subscription).Reference(s => s.Plan).LoadAsync(cancellationToken);
         var plan = subscription.Plan;
         var today = SessionGenerator.TodayInBrussels();
-        if (subscription.Status == SubscriptionStatus.Removed
+        if (subscription.Status == SubscriptionStatus.Removed || subscription.HasCustomPeriod
             || plan.ValidityDuration == 0
             || subscription.StartDate is not { } startDate
             || startDate < today
@@ -238,7 +238,7 @@ public static class SubscriptionPeriod
         foreach (var subscription in subscriptions)
         {
             // A one-off is only valid on the day of its session.
-            if (plans[subscription.PlanId].ValidityDuration == 0
+            if (subscription.HasCustomPeriod || plans[subscription.PlanId].ValidityDuration == 0
                 || subscription.StartDate is not { } startDate
                 || subscription.EndDate is not { } endDate)
             {
@@ -261,6 +261,12 @@ public static class SubscriptionPeriod
             || subscription.EndDate is not { } endDate)
         {
             return false;
+        }
+
+        if (subscription.HasCustomPeriod)
+        {
+            subscription.EndDate = endDate.AddDays(7);
+            return true;
         }
 
         var baseEnd = endDate.AddDays(7 - subscription.ClosureDays);

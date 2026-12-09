@@ -118,11 +118,9 @@
         }
         @if (isAdmin()) {
           <div class="ligne">
-            @if (canEdit(subscription)) {
-              <button type="button" class="secondaire" (click)="openManageDialog(subscription, false)">
-                Modifier la date de fin
-              </button>
-            }
+            <button type="button" class="secondaire" (click)="openManageDialog(subscription, false)">
+              Modifier
+            </button>
             <button type="button" class="secondaire" (click)="openManageDialog(subscription, true)">
               Supprimer
             </button>
@@ -264,22 +262,35 @@
   @if (management(); as action) {
     <header class="dialog-header">
       <div>
-        <h2 id="manage-title">{{ action.remove ? 'Supprimer l’abonnement' : 'Modifier la date de fin' }}</h2>
+        <h2 id="manage-title">{{ action.remove ? 'Supprimer l’abonnement' : 'Modifier l’abonnement' }}</h2>
         <p class="dialog-meta">{{ action.subscription.activityType }} · {{ action.subscription.planName }}</p>
       </div>
     </header>
-    <form class="extension-content" (submit)="saveManagement($event, reason.value, endDate.value)">
-      <label [hidden]="action.remove">
-        Nouvelle date de fin hors jours de fermeture
-        <input #endDate type="date" [required]="!action.remove" [disabled]="action.remove || managing()"
-               [min]="action.subscription.startDate ?? ''" [value]="action.baseEndDate" />
-      </label>
+    <form class="extension-content" (submit)="saveManagement($event)">
       @if (action.remove) {
         <p>Les crédits restants seront retirés. Les anciennes réservations restent dans l’historique.</p>
+      } @else {
+        <label>
+          Séances utilisées
+          <input type="number" name="sessionsUsed" min="0" [max]="action.subscription.sessionCount"
+                 [value]="action.subscription.sessionCount - action.subscription.remainingSessions"
+                 [disabled]="managing()" required />
+        </label>
+        <label>
+          Date de début
+          <input #startDate type="date" name="startDate" [value]="action.subscription.startDate ?? ''"
+                 [disabled]="managing()" />
+        </label>
+        <label>
+          Date de fin
+          <input type="date" name="endDate" [min]="startDate.value" [value]="action.subscription.endDate ?? ''"
+                 [disabled]="managing()" />
+        </label>
+        <p class="discret">Pour une période à déterminer, laissez les deux dates vides.</p>
       }
       <label>
         Motif (obligatoire)
-        <textarea #reason rows="3" maxlength="400" required [disabled]="managing()"></textarea>
+        <textarea name="reason" rows="3" maxlength="400" required [disabled]="managing()"></textarea>
       </label>
       @if (managementError()) {
         <p class="feedback feedback-error" role="alert">{{ managementError() }}</p>

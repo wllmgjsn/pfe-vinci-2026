@@ -52,7 +52,7 @@ export class PersonalSubscriptions implements OnInit {
   protected readonly isAdmin = computed(() =>
     this.clientId() !== null && this.accountApi.current()?.role === 'Admin',
   );
-  protected readonly management = signal<{ subscription: Subscription; remove: boolean; baseEndDate: string } | null>(null);
+  protected readonly management = signal<{ subscription: Subscription; remove: boolean } | null>(null);
   protected readonly managing = signal(false);
   protected readonly managementError = signal('');
   protected readonly managementNotice = signal('');
@@ -92,20 +92,9 @@ export class PersonalSubscriptions implements OnInit {
     }
   }
 
-  protected canEdit(subscription: Subscription): boolean {
-    return this.isAdmin() && subscription.validityDuration > 0
-      && (subscription.status === 'Active' || subscription.status === 'Expired')
-      && subscription.startDate !== null && subscription.endDate !== null;
-  }
-
   protected openManageDialog(subscription: Subscription, remove: boolean): void {
-    if (!this.isAdmin() || (!remove && !this.canEdit(subscription))) return;
-    let baseEndDate = '';
-    if (!remove && subscription.endDate) {
-      const end = Date.parse(`${subscription.endDate}T00:00:00Z`);
-      baseEndDate = new Date(end - (subscription.closureDays ?? 0) * 86_400_000).toISOString().slice(0, 10);
-    }
-    this.management.set({ subscription, remove, baseEndDate });
+    if (!this.isAdmin() || (!remove && subscription.validityDuration === 0)) return;
+    this.management.set({ subscription, remove });
     this.managementError.set('');
     this.managementNotice.set('');
     this.extensionNotice.set('');
@@ -120,12 +109,13 @@ export class PersonalSubscriptions implements OnInit {
     this.management.set(null);
   }
 
-  protected async saveManagement(event: Event, reason: string, baseEndDate: string): Promise<void> {
+  protected async saveManagement(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const action = this.management();
     const clientId = this.clientId();
     if (!action || clientId === null || !this.isAdmin() || this.managing()) return;
-    reason = reason.trim();
+    const fields = new FormData(event.currentTarget as HTMLFormElement);
+    const reason = String(fields.get('reason') ?? '').trim();
     if (!reason || reason.length > 400) {
       this.managementError.set('Le motif est obligatoire et ne peut pas dépasser 400 caractères.');
       return;
@@ -136,7 +126,12 @@ export class PersonalSubscriptions implements OnInit {
     try {
       await firstValueFrom(action.remove
         ? this.subscriptionApi.removeForClient(clientId, action.subscription.id, reason)
-        : this.subscriptionApi.updateForClient(clientId, action.subscription.id, baseEndDate, reason));
+        : this.subscriptionApi.updateForClient(clientId, action.subscription.id, {
+          sessionsUsed: Number(fields.get('sessionsUsed')),
+          startDate: String(fields.get('startDate') ?? '') || null,
+          endDate: String(fields.get('endDate') ?? '') || null,
+          reason,
+        }));
       this.manageDialog?.nativeElement.close();
       if (action.remove) {
         this.subscriptions.update((items) => items.filter((item) => item.id !== action.subscription.id));
@@ -146,7 +141,7 @@ export class PersonalSubscriptions implements OnInit {
         try {
           this.subscriptions.set(await firstValueFrom(this.subscriptionApi.getForClient(clientId)));
         } catch {
-          this.managementNotice.set('Abonnement modifié. Rechargez la page pour afficher la nouvelle date.');
+          this.managementNotice.set('Abonnement modifié. Rechargez la page pour afficher les nouvelles valeurs.');
         }
       }
     } catch (error) {

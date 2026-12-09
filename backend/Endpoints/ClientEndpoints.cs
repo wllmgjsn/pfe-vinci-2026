@@ -86,13 +86,13 @@ public static class ClientEndpoints
         int clientId, int subscriptionId, UpdateSubscriptionRequest request,
         SubscriptionService subscriptionService, CancellationToken cancellationToken) =>
         ManageResult(await subscriptionService.ManageAsync(
-            clientId, subscriptionId, request.Reason, false, request.BaseEndDate, cancellationToken));
+            clientId, subscriptionId, request.Reason, request, cancellationToken));
 
     private static async Task<IResult> RemoveClientSubscription(
         int clientId, int subscriptionId, RemoveSubscriptionRequest request,
         SubscriptionService subscriptionService, CancellationToken cancellationToken) =>
         ManageResult(await subscriptionService.ManageAsync(
-            clientId, subscriptionId, request.Reason, true, null, cancellationToken));
+            clientId, subscriptionId, request.Reason, null, cancellationToken));
 
     private static IResult ManageResult(ManageSubscriptionResult result) => result.Status switch
     {

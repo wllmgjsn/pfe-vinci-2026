@@ -83,7 +83,7 @@ public class SubscriptionService
     }
 
     public async Task<ManageSubscriptionResult> ManageAsync(
-        int clientId, int subscriptionId, string? reason, bool remove, DateOnly? baseEndDate,
+        int clientId, int subscriptionId, string? reason, UpdateSubscriptionRequest? update,
         CancellationToken cancellationToken)
     {
         await using var transaction = _db.Database.IsRelational()
@@ -104,7 +104,7 @@ public class SubscriptionService
         }
 
         string message;
-        if (remove)
+        if (update is null)
         {
             var now = DateTime.UtcNow;
             if (await _db.Reservations.AnyAsync(r => r.SubscriptionId == subscription.Id
@@ -119,39 +119,48 @@ public class SubscriptionService
         }
         else
         {
-            var today = SessionGenerator.TodayInBrussels();
-            if (subscription.Plan.ValidityDuration == 0 || subscription.StartDate is not { } start
-                || start > today || subscription.EndDate is null)
+            if (subscription.Plan.ValidityDuration == 0)
             {
-                return new(ManageSubscriptionStatus.Conflict, "Seul un abonnement déjà commencé peut être modifié.");
-            }
-            if (baseEndDate is not { } baseEnd || baseEnd < start)
-            {
-                return new(ManageSubscriptionStatus.Invalid,
-                    "La date de fin doit être égale ou postérieure à la date de début.");
+                return new(ManageSubscriptionStatus.Conflict, "Les séances uniques sont liées à leur date de réservation.");
             }
 
-            var closures = await ClosureCalendar.LoadAsync(_db, cancellationToken);
-            DateOnly end;
-            try
+            var start = update.StartDate;
+            var end = update.EndDate;
+            if ((start is null) != (end is null) || end < start)
             {
-                end = closures.Extend(subscription.Plan.ActivityType, start, baseEnd);
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                return new(ManageSubscriptionStatus.Invalid, "La date de fin dépasse la plage autorisée.");
+                return new(ManageSubscriptionStatus.Invalid,
+                    "Renseignez les deux dates, avec une date de fin égale ou postérieure à la date de début.");
             }
 
             var dates = await SubscriptionPeriod.LoadReservedDatesAsync(_db, [subscription.Id], cancellationToken);
-            if (dates[subscription.Id].Any(date => date > end))
+            var reserved = dates[subscription.Id];
+            if (update.SessionsUsed is not { } used || used < 0 || used > subscription.Plan.SessionCount)
+            {
+                return new(ManageSubscriptionStatus.Invalid,
+                    $"Le nombre de séances utilisées doit être compris entre 0 et {subscription.Plan.SessionCount}.");
+            }
+            if (used < reserved.Count())
             {
                 return new(ManageSubscriptionStatus.Conflict,
-                    "La date de fin doit couvrir les séances déjà réservées avec cet abonnement.");
+                    "Le nombre de séances utilisées doit couvrir les réservations déjà comptabilisées.");
+            }
+            if (reserved.Any(date => start is null || date < start || date > end))
+            {
+                return new(ManageSubscriptionStatus.Conflict,
+                    "La période doit couvrir les séances déjà réservées avec cet abonnement.");
             }
 
-            subscription.EndDate = end;
-            subscription.ClosureDays = end.DayNumber - baseEnd.DayNumber;
-            message = $"La date de fin de votre abonnement « {subscription.Plan.Name} » a été modifiée au {end:dd'/'MM'/'yyyy}.";
+            if (start != subscription.StartDate || end != subscription.EndDate)
+            {
+                subscription.StartDate = start;
+                subscription.EndDate = end;
+                subscription.HasCustomPeriod = start is not null;
+                subscription.ClosureDays = 0;
+            }
+            subscription.SessionsUsed = used;
+            subscription.Status = SubscriptionPeriod.StatusOn(SubscriptionStatus.Inactive,
+                subscription.Plan.ValidityDuration, start, SessionGenerator.TodayInBrussels());
+            message = $"Votre abonnement « {subscription.Plan.Name} » a été modifié.";
         }
 
         _db.Notifications.Add(new Notification { RecipientId = clientId, Message = $"{message} Motif : {reason.Trim()}" });
@@ -220,7 +229,7 @@ public class SubscriptionService
         {
             var dates = reservedDates[s.Id].ToList();
             (DateOnly From, DateOnly Until)? bookable =
-                s.Plan.ValidityDuration > 0 && s.StartDate > today && dates.Count > 0
+                s.Plan.ValidityDuration > 0 && !s.HasCustomPeriod && s.StartDate > today && dates.Count > 0
                     ? SubscriptionPeriod.BookableRange(s.Plan, dates, today, closures)
                     : null;
             var unusedOneOff = s.Plan.ValidityDuration == 0 && s.SessionsUsed < s.Plan.SessionCount;
