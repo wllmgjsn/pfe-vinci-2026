@@ -100,7 +100,7 @@ export class SubscriptionPlans implements OnInit {
         this.error.set(
           error instanceof HttpErrorResponse && error.status === 0
             ? 'Impossible de joindre le serveur. Vérifiez que le backend est démarré.'
-            : 'Les formules n’ont pas pu être chargées. Réessaiez plus tard.',
+            : 'Les formules n’ont pas pu être chargées. Réessayez plus tard.',
         );
       }
     } finally {

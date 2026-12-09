@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AccountApi } from '../core/account-api.service';
 
 @Component({
@@ -10,6 +11,7 @@ import { AccountApi } from '../core/account-api.service';
 })
 export class Registration {
   private readonly accountApi = inject(AccountApi);
+  private readonly router = inject(Router);
 
   protected profile = {
     firstName: '',
@@ -31,10 +33,10 @@ export class Registration {
     this.message.set('');
     this.accountApi.register(this.profile).subscribe({
       next: () => {
-        this.message.set('Votre compte a bien été créé.');
-        this.isError.set(false);
-        this.pending.set(false);
-        this.profile.password = '';
+        // The new client signs in with the email they just used.
+        void this.router.navigate(['/connexion'], {
+          state: { registeredEmail: this.profile.email.trim() },
+        });
       },
       error: (error: HttpErrorResponse) => {
         const validationMessages = Object.values(error.error?.errors ?? {}).flat();
