@@ -23,4 +23,18 @@ public static class NotificationCenter
 			Notify(db, staffId, message);
 		}
 	}
+
+	// Admins only.
+	public static async Task NotifyAdminsAsync(AppDbContext db, string message, CancellationToken cancellationToken)
+	{
+		var adminIds = await db.Users
+			.Where(user => user.Role == Role.Admin)
+			.Select(user => user.Id)
+			.ToListAsync(cancellationToken);
+
+		foreach (var adminId in adminIds)
+		{
+			Notify(db, adminId, message);
+		}
+	}
 }

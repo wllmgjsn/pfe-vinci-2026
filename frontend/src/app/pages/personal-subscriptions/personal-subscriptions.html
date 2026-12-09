@@ -136,7 +136,12 @@
   <div class="grille">
     @for (session of oneOffs(); track session.id) {
       <article class="carte">
-        <h2>{{ session.activityType }} · {{ session.planName }}</h2>
+        <div class="ligne entre entete-unique">
+          <h2>{{ session.activityType }} · {{ session.planName }}</h2>
+          @if (session.status === 'Expired') {
+            <span class="badge non">{{ statusLabels[session.status] }}</span>
+          }
+        </div>
 
         <dl>
           <div>
@@ -163,7 +168,15 @@
         @if (session.remainingSessions > 0) {
           <p class="discret">Vous pouvez l’utiliser pour réserver une autre séance depuis l’horaire.</p>
         }
-        @if (isAdmin()) {
+        @if (session.status === 'Expired') {
+          <p class="discret">
+            Cette séance unique a été utilisée : la réservation a été annulée hors délai.
+            @if (clientId() === null) {
+              Si vous avez envoyé un justificatif et qu’il est accepté, elle vous sera rendue.
+            }
+          </p>
+        }
+        @if (isAdmin() && session.status !== 'Expired') {
           <button type="button" class="secondaire" (click)="openManageDialog(session, true)">
             Supprimer
           </button>

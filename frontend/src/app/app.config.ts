@@ -22,7 +22,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() =>
       inject(AccountApi).session().pipe(timeout(5000), catchError(() => of(null))),
     ),
-    // Fondu entre les pages (voir styles.css) ; pas au premier affichage.
+    // Fade between pages (see styles.css), starting with the first navigation.
     provideRouter(routes, withViewTransitions({ skipInitialTransition: true })),
     { provide: LOCALE_ID, useValue: 'fr-BE' },
   ],

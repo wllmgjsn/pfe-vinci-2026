@@ -32,6 +32,10 @@ public class SubscriptionService
         await using var transaction = _db.Database.IsRelational()
             ? await _db.Database.BeginTransactionAsync(cancellationToken)
             : null;
+        if (await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken) is null)
+        {
+            return new(ExtendSubscriptionStatus.NotFound);
+        }
 
         var subscription = await LockForClientAsync(clientId, subscriptionId, cancellationToken);
 
@@ -89,6 +93,11 @@ public class SubscriptionService
         await using var transaction = _db.Database.IsRelational()
             ? await _db.Database.BeginTransactionAsync(cancellationToken)
             : null;
+        if (await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken) is null)
+        {
+            return new(ManageSubscriptionStatus.NotFound);
+        }
+
         var subscription = await LockForClientAsync(clientId, subscriptionId, cancellationToken);
         if (subscription is null || subscription.Status == SubscriptionStatus.Removed)
         {
@@ -203,13 +212,26 @@ public class SubscriptionService
     public async Task<List<SubscriptionResponse>> GetCurrentAsync(
         int clientId, CancellationToken cancellationToken = default, bool includePastPacks = false)
     {
+        var clientCanUseSubscriptions = await _db.Users.AnyAsync(
+            user => user.Id == clientId && user.Role == Role.Client
+                && user.IsActive && !user.IsAnonymized,
+            cancellationToken);
+        if (!clientCanUseSubscriptions)
+        {
+            return [];
+        }
+
         var today = SessionGenerator.TodayInBrussels();
 
         var subscriptions = await _db.Subscriptions
             .AsNoTracking()
             .Include(s => s.Plan)
             .Where(s => s.ClientId == clientId
-                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive)
+                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive
+                    // A one-off used up by a late cancellation stays listed, as expired.
+                    || (s.Status == SubscriptionStatus.Expired && s.Plan.ValidityDuration == 0
+                        && _db.Reservations.Any(r => r.SubscriptionId == s.Id
+                            && r.Status == ReservationStatus.LateCancelled)))
                 && ((includePastPacks && s.Plan.ValidityDuration > 0) || s.EndDate == null || s.EndDate >= today
                     || (s.Plan.ValidityDuration == 0 && s.SessionsUsed < s.Plan.SessionCount))
                 && (includePastPacks || s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount

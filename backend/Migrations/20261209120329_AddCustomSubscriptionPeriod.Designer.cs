@@ -336,6 +336,11 @@ namespace backend.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsAnonymized")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -367,7 +372,7 @@ namespace backend.Migrations
 
                     b.ToTable("Users", t =>
                         {
-                            t.HasCheckConstraint("CK_User_Contact", "\"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL");
+                            t.HasCheckConstraint("CK_User_Contact", "\"IsAnonymized\" OR \"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL");
                         });
                 });
 

@@ -5,17 +5,17 @@ import { AccountApi } from './account-api.service';
 
 export const LOGGED_OUT = 'logged-out';
 
-/** Réserve la page aux visiteurs : une session ouverte renvoie vers l'écran de bienvenue. */
+/** Restricts the page to guests. Signed-in users are redirected to the welcome screen. */
 export const guestGuard: CanActivateFn = () => {
   const router = inject(Router);
-  // Juste après la déconnexion, inutile d'interroger le serveur.
+  // Skip the server request immediately after signing out.
   if (router.currentNavigation()?.extras.info === LOGGED_OUT) return true;
 
   const welcome = router.parseUrl('/connexion');
   return inject(AccountApi).session().pipe(
     timeout(5000),
     map(() => welcome),
-    // Pas de session, ou serveur injoignable : la page publique reste accessible.
+    // The public page remains accessible when there is no session or the server is unreachable.
     catchError(() => of(true)),
   );
 };

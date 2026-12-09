@@ -37,7 +37,7 @@ export class App {
     });
   }
 
-  /** Uniquement les pages qui existent déjà. */
+  /** Includes only pages that already exist. */
   protected readonly liens = computed<Lien[]>(() => {
     const account = this.session();
     if (account?.mustChangePassword) return [];
@@ -54,6 +54,7 @@ export class App {
           ...(role === 'Admin'
             ? [
                 { url: '/gestion/planning', texte: 'Planning' },
+                { url: '/justificatifs', texte: 'Justificatifs' },
                 { url: '/gestion/comptes', texte: 'Gestion des comptes' },
               ]
             : []),
@@ -75,7 +76,7 @@ export class App {
     });
   }
 
-  /** L'en-tête et la page changent ensemble, dans le même fondu. */
+  /** The header and page change together in the same fade. */
   private quitter(): void {
     void this.router
       .navigateByUrl('/', { info: LOGGED_OUT })

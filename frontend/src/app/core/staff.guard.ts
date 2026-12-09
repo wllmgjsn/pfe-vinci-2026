@@ -5,7 +5,7 @@ import { AccountApi } from './account-api.service';
 
 export const STAFF_ROLES = ['Admin', 'Student'];
 
-/** Confort d'affichage uniquement : le backend vérifie le rôle à chaque appel. */
+/** Controls what the UI displays. The backend checks the role on every request. */
 export const staffGuard: CanActivateFn = () => {
   const login = inject(Router).parseUrl('/connexion');
   return inject(AccountApi).session().pipe(

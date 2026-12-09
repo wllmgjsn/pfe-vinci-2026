@@ -7,7 +7,8 @@
   margin-top: 2.5rem;
 }
 
-h2 + dl {
+h2 + dl,
+.entete-unique + dl {
   margin-top: 0.6rem;
 }
 
@@ -27,7 +28,7 @@ h2 {
   font-size: 0.85rem;
 }
 
-/* Le nombre de séances restantes est l'information qu'on cherche en premier. */
+/* The remaining session count is the primary information on the card. */
 .restantes {
   display: flex;
   flex-wrap: wrap;
@@ -46,7 +47,7 @@ h2 {
   font-size: 0.85rem;
 }
 
-/* La bulle prend la largeur de la ligne, pour ne pas dépasser de la carte. */
+/* The tooltip spans the row so it stays within the card. */
 .period-pending {
   position: relative;
 }
@@ -70,7 +71,7 @@ dt {
 
 dd {
   margin: 0;
-  /* Reste aligné à droite même s’il passe sous son libellé. */
+  /* Stays right-aligned even when it wraps below its label. */
   margin-left: auto;
   font-weight: 600;
 }

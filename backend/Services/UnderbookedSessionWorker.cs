@@ -1,8 +1,8 @@
 namespace backend.Services;
 
 /// <summary>
-/// UC50 : se réveille à 13 h et à 20 h (heure de Bruxelles) pour annuler les séances qui comptent
-/// trop peu d'inscrits. Une échéance manquée (application arrêtée) n'est pas rattrapée.
+/// UC50: Runs at 13:00 and 20:00 Brussels time to cancel sessions with too few participants.
+/// Deadlines missed while the application is stopped are skipped.
 /// </summary>
 public class UnderbookedSessionWorker(
     IServiceScopeFactory scopeFactory,
@@ -12,7 +12,7 @@ public class UnderbookedSessionWorker(
     private static readonly TimeZoneInfo Brussels =
         TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
 
-    /// <summary>Première échéance strictement après ce moment, en heure de Bruxelles.</summary>
+    /// <summary>First deadline strictly after this time, in Brussels time.</summary>
     public static DateTime NextCheck(DateTime localNow)
     {
         var today = localNow.Date;

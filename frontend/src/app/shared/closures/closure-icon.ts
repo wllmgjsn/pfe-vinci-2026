@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { ClosureTarget, themeOf } from './closure-theme';
 
-/** Icône Tabler d'une cible de fermeture, dans sa couleur. Décorative : le texte voisin porte l'information. */
+/** Decorative Tabler icon in the closure target's colour. The adjacent text conveys the information. */
 @Component({
   selector: 'app-closure-icon',
   template: `

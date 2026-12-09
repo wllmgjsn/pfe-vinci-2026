@@ -14,7 +14,7 @@ import {
 import { ClosureIcon } from '../../../shared/closures/closure-icon';
 import { DayMark } from '../../../shared/closures/day-mark';
 
-/** Jour touché dans la grille, avec la case pour placer un menu. */
+/** Date tapped in the grid and the cell used to anchor its menu. */
 export interface DayClick {
   key: string;
   closures: Closure[];
@@ -28,13 +28,13 @@ interface MonthDay {
   past: boolean;
   today: boolean;
   closures: Closure[];
-  /** Fermé pour tout le centre : chiffre en pastille pétrole. */
+  /** On a centre-wide closure day, the day number appears on a teal dot. */
   wholeCentre: boolean;
-  /** Activités fermées sans fermeture de tout le centre : une icône chacune. */
+  /** One icon per closed activity on a day when the centre remains open. */
   activities: Activity[];
-  /** Motifs du jour, sans doublon. */
+  /** Unique closure reasons for the day. */
   reasons: string;
-  /** Jour vide et non passé du mois : un clic ouvre la création. */
+  /** Clicking an empty day that has yet to pass opens the creation form. */
   creatable: boolean;
   tooltip: string;
   label: string;
@@ -46,8 +46,8 @@ interface MonthWeek {
 }
 
 /**
- * Grand calendrier d'un mois (lundi → dimanche). Un jour fermé pour tout le centre a son chiffre en pastille,
- * un jour fermé pour certaines activités porte leurs icônes ; le motif est écrit en dessous.
+ * Full month calendar from Monday through Sunday. A centre-wide closure places the day number on a filled dot.
+ * Activity closures show the corresponding icons, with the reason below.
  */
 @Component({
   selector: 'app-closure-month',
@@ -58,7 +58,7 @@ interface MonthWeek {
 export class ClosureMonth {
   private readonly locale = inject(LOCALE_ID);
 
-  /** Premier jour du mois affiché. */
+  /** First day of the displayed month. */
   readonly month = input.required<Date>();
   readonly closures = input<Closure[]>([]);
 

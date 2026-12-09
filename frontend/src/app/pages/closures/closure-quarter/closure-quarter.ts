@@ -3,7 +3,7 @@ import { Closure } from '../../../core/closure-api.service';
 import { ClosureSelection } from '../../../shared/closures/closure-calendar';
 import { ClosureMiniMonth } from '../closure-mini-month/closure-mini-month';
 
-/** Trois mini-calendriers côte à côte (empilés sur mobile), avec les icônes des activités fermées. */
+/** Three mini calendars side by side, stacked on mobile, with icons for closed activities. */
 @Component({
   selector: 'app-closure-quarter',
   imports: [ClosureMiniMonth],
@@ -11,7 +11,7 @@ import { ClosureMiniMonth } from '../closure-mini-month/closure-mini-month';
   styleUrl: './closure-quarter.css',
 })
 export class ClosureQuarter {
-  /** Premiers jours des trois mois du trimestre. */
+  /** First day of each of the three months in the quarter. */
   readonly months = input.required<Date[]>();
   readonly closures = input<Closure[]>([]);
 

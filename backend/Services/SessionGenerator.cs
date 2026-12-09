@@ -15,8 +15,8 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
     private static readonly TimeSpan Duration = TimeSpan.FromMinutes(Session.DurationMinutes);
 
     /// <summary>
-    /// Propose le planning des <paramref name="weeks"/> semaines qui suivent la dernière séance existante
-    /// (ou à partir d'aujourd'hui), sans rien enregistrer.
+    /// Proposes a schedule for the <paramref name="weeks"/> weeks after the last existing session
+    /// (or from today if there are no sessions) without saving it.
     /// </summary>
     public async Task<PlanningProposalResponse> ProposeAsync(int weeks, CancellationToken cancellationToken = default)
     {
@@ -42,8 +42,8 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
     }
 
     /// <summary>
-    /// Revalide puis enregistre le planning confirmé : tout dans [from, to], rien dans le passé,
-    /// rien pendant une fermeture, au moins une place, aucun chevauchement entre les séances ni avec celles déjà en base.
+    /// Validates the confirmed schedule again before saving. Every session must lie within [from, to], be in the future,
+    /// fall outside closures, offer at least one place, and avoid overlapping any proposed or existing session.
     /// </summary>
     public async Task<SavePlanningResult> SaveAsync(
         DateOnly from,
@@ -157,8 +157,8 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Brussels));
 
     /// <summary>
-    /// Premier lundi à partir du lendemain de la dernière séance existante (ou d'aujourd'hui s'il n'y en a pas) :
-    /// une proposition couvre toujours des semaines entières, du lundi au dimanche.
+    /// Finds the first Monday on or after the day following the last existing session, or on or after today if there are no sessions.
+    /// Each proposal covers full weeks from Monday to Sunday.
     /// </summary>
     private async Task<DateOnly> NextStartAsync(CancellationToken cancellationToken)
     {
