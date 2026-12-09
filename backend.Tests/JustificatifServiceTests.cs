@@ -191,6 +191,24 @@ public sealed class JustificatifServiceTests
         Assert.Equal(SubscriptionStatus.Expired, subscription.Status);
     }
 
+    [Fact]
+    public async Task OnlyAdminsAreNotifiedOfALateCancellation()
+    {
+        await using var db = CreateDatabase();
+        var (client, _, session) = await SeedAsync(db);
+        var student = new User { Role = Role.Student, FirstName = "Sam", LastName = "Étudiant" };
+        db.Users.Add(student);
+        await db.SaveChangesAsync();
+
+        await CancelLateAsync(db, client, session, withJustification: true);
+
+        var admin = await db.Users.SingleAsync(u => u.Role == Role.Admin);
+        var notification = Assert.Single(db.Notifications);
+        Assert.Equal(admin.Id, notification.RecipientId);
+        Assert.Contains("justificatif", notification.Message);
+        Assert.DoesNotContain(db.Notifications, n => n.RecipientId == student.Id);
+    }
+
     private static CancellationJustification Justification() =>
         new("Certificat médical", Pdf, "application/pdf");
 

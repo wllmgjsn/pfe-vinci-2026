@@ -9,7 +9,8 @@ public static class JustificatifEndpoints
 {
     public static IEndpointRouteBuilder MapJustificatifEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var staff = new AuthorizeAttribute { Roles = $"{Role.Admin},{Role.Student}" };
+        // Admin only: students must not see or decide on justifications.
+        var staff = new AuthorizeAttribute { Roles = nameof(Role.Admin) };
 
         endpoints.MapGet("/api/justificatifs", List)
             .RequireAuthorization(staff)

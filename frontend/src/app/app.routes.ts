@@ -82,7 +82,7 @@ export const routes: Routes = [
   },
   {
     path: 'justificatifs',
-    canActivate: [staffGuard],
+    canActivate: [adminGuard],
     loadComponent: () => import('./pages/justificatifs/justificatifs').then((page) => page.Justificatifs),
   },
   {

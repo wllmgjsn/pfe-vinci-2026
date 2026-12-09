@@ -118,9 +118,19 @@ public class SessionService
             .SingleAsync(cancellationToken);
         var message = creditRestored
             ? $"{clientName} a annulé sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Une séance lui a été restituée."
-            : $"{clientName} a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Aucun crédit n’a été restitué." +
-                (hasJustification ? " Un justificatif est en attente de validation." : "");
-        await NotificationCenter.NotifyStaffAsync(_db, message, cancellationToken);
+            : $"{clientName} a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Aucun crédit n’a été restitué.";
+        if (creditRestored)
+        {
+            await NotificationCenter.NotifyStaffAsync(_db, message, cancellationToken);
+        }
+        else
+        {
+            // A late cancellation and its justification concern admins only: students are not notified.
+            await NotificationCenter.NotifyAdminsAsync(
+                _db,
+                hasJustification ? message + " Un justificatif est en attente de validation." : message,
+                cancellationToken);
+        }
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

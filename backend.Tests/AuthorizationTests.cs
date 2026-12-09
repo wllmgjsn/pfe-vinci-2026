@@ -106,6 +106,13 @@ public sealed class AuthorizationTests
             (await SendAsRole(client, "/api/subscriptions/me", Role.Admin)).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/justificatifs", Role.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/justificatifs", Role.Student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/justificatifs", Role.Client)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
             (await SendAsRole(client, "/api/staff-accounts", Role.Admin)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/staff-accounts", Role.Student)).StatusCode);
@@ -256,6 +263,7 @@ public sealed class AuthorizationTests
                     endpoints.MapSubscriptionPlanEndpoints();
                     endpoints.MapSessionEndpoints();
                     endpoints.MapReservationHistoryEndpoints();
+                    endpoints.MapJustificatifEndpoints();
                     endpoints.MapClientEndpoints();
                     endpoints.MapAccountEndpoints();
                     endpoints.MapSubscriptionEndpoints();
