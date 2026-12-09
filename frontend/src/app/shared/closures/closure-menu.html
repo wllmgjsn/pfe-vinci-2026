@@ -1,0 +1,30 @@
+@for (closure of closures(); track closure.id) {
+  <div class="fermeture">
+    <app-closure-chip [closures]="[closure]" />
+    @for (a of actionsFor(closure); track a.id) {
+      <button
+        type="button"
+        class="action"
+        [class.danger]="a.id === 'remove'"
+        [attr.aria-label]="label(a.verb, closure)"
+        (click)="action.emit({ action: a.id, closure })"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          @for (path of a.paths; track $index) {
+            <path [attr.d]="path" />
+          }
+        </svg>
+        {{ a.verb }}
+      </button>
+    }
+  </div>
+}

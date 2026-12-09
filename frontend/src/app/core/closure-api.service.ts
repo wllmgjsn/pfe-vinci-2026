@@ -1,20 +1,34 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { Activity } from './schedule-api.service';
 
-/** Fermeture du centre renvoyée par /api/closures. Dates "yyyy-MM-dd", bornes incluses. */
+/**
+ * Fermeture renvoyée par /api/closures. Dates "yyyy-MM-dd", bornes incluses.
+ * activityType null = tout le centre.
+ */
 export interface Closure {
   id: number;
   startDate: string;
   endDate: string;
   reason: string;
+  activityType: Activity | null;
 }
 
-/** Corps de POST et PUT /api/closures. */
-export interface ClosureRequest {
+/** Corps de POST /api/closures : aucune activité ou les trois = une fermeture de tout le centre. */
+export interface CreateClosureRequest {
   startDate: string;
   endDate: string;
   reason: string;
+  activityTypes: Activity[];
+}
+
+/** Corps de PUT /api/closures/{id}. */
+export interface UpdateClosureRequest {
+  startDate: string;
+  endDate: string;
+  reason: string;
+  activityType: Activity | null;
 }
 
 /** Séances qui seraient annulées et inscrits concernés. */
@@ -23,9 +37,9 @@ export interface ClosureImpact {
   clients: number;
 }
 
-/** Réponse de POST et PUT : la fermeture et ce qui a été annulé. */
+/** Réponse de POST et PUT : les fermetures enregistrées et ce qui a été annulé. */
 export interface SaveClosureResponse {
-  closure: Closure;
+  closures: Closure[];
   cancelledSessions: number;
   notifiedClients: number;
 }
@@ -39,15 +53,18 @@ export class ClosureApi {
     return this.http.get<Closure[]>(this.baseUrl, { params: { year } });
   }
 
-  impact(startDate: string, endDate: string): Observable<ClosureImpact> {
-    return this.http.get<ClosureImpact>(`${this.baseUrl}/impact`, { params: { startDate, endDate } });
+  /** activityTypes vide = tout le centre. */
+  impact(startDate: string, endDate: string, activityTypes: Activity[]): Observable<ClosureImpact> {
+    return this.http.get<ClosureImpact>(`${this.baseUrl}/impact`, {
+      params: { startDate, endDate, activityTypes },
+    });
   }
 
-  create(request: ClosureRequest): Observable<SaveClosureResponse> {
+  create(request: CreateClosureRequest): Observable<SaveClosureResponse> {
     return this.http.post<SaveClosureResponse>(this.baseUrl, request);
   }
 
-  update(id: number, request: ClosureRequest): Observable<SaveClosureResponse> {
+  update(id: number, request: UpdateClosureRequest): Observable<SaveClosureResponse> {
     return this.http.put<SaveClosureResponse>(`${this.baseUrl}/${id}`, request);
   }
 

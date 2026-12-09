@@ -134,10 +134,10 @@ public sealed class BookingServiceTests
         await db.SaveChangesAsync();
         var closures = new ClosureService(db, new SessionService(db));
 
-        var saved = await closures.SaveAsync(
-            null, new(Today.AddDays(3), Today.AddDays(9), "Vidange"), default);
+        var saved = await closures.CreateAsync(
+            new(Today.AddDays(3), Today.AddDays(9), "Vidange"), default);
         var extendedEnd = pack.EndDate;
-        await closures.DeleteAsync(saved.Closure!.Id, default);
+        await closures.DeleteAsync(saved.Closures![0].Id, default);
 
         Assert.Equal(Today.AddDays(37), extendedEnd);
         Assert.Equal(Today.AddDays(30), pack.EndDate);
@@ -209,7 +209,7 @@ public sealed class BookingServiceTests
         await db.SaveChangesAsync();
 
         await new ClosureService(db, new SessionService(db))
-            .SaveAsync(null, new(Today.AddDays(8), Today.AddDays(8), "Vidange"), default);
+            .CreateAsync(new(Today.AddDays(8), Today.AddDays(8), "Vidange"), default);
 
         Assert.Equal(Today.AddDays(29), pack.EndDate);
     }

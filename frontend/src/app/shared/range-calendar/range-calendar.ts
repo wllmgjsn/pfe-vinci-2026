@@ -60,6 +60,8 @@ export class RangeCalendar implements OnInit {
   /** Dernier jour sélectionnable comme début (par défaut : max). */
   readonly startMax = input<string | null>(null);
   readonly blocked = input<BlockedRange[]>([]);
+  /** Jour ("yyyy-MM-dd") dont le mois s'affiche à l'ouverture quand aucune date n'est choisie (par défaut : min). */
+  readonly initialMonth = input<string | null>(null);
   readonly value = model<DateRange>({ start: null, end: null });
 
   protected readonly weekdays = ['lu', 'ma', 'me', 'je', 've', 'sa', 'di'];
@@ -117,7 +119,7 @@ export class RangeCalendar implements OnInit {
   });
 
   ngOnInit(): void {
-    this.month.set(this.firstOfMonth(parseDate(this.value().start ?? this.min())));
+    this.month.set(this.firstOfMonth(parseDate(this.value().start ?? this.initialMonth() ?? this.min())));
   }
 
   protected changeMonth(delta: number): void {

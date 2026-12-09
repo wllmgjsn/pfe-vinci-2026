@@ -1,0 +1,37 @@
+:host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  height: var(--fermeture-hauteur);
+  padding: 0 0.5rem 0 0.6rem;
+  border-radius: var(--fermeture-rayon);
+  background: var(--fermeture-fond);
+  color: var(--texte);
+  font: 500 0.72rem/1 Poppins, system-ui, sans-serif;
+}
+
+.lisere {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  border-radius: var(--fermeture-rayon) 0 0 var(--fermeture-rayon);
+}
+
+.icones {
+  display: inline-flex;
+  flex: none;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+
+.texte {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+

@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+.mois {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+@media (max-width: 900px) {
+  .mois {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 24rem;
+  }
+}

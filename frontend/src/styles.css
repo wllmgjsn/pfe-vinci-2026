@@ -8,6 +8,16 @@
   --texte: #191919;
   --gris: #5c6665;
   --danger: #a82424;
+  --aquabike: #2b6cb0;
+  --aquagym: #8a5cb8;
+  --aquapower: #b45309;
+  --tout-centre: var(--petrole);
+  --fermeture-fond: #f3f6f5;
+  --fermeture-separateur: #edf1f0;
+  --fermeture-hauteur: 1.3rem;
+  --fermeture-rayon: 0.35rem;
+  --fermeture-rayon-carte: 0.75rem;
+  --fermeture-jour-clair: #a7b0ae;
   --titres: Kanit, Poppins, system-ui, sans-serif;
   color-scheme: light;
 }
@@ -238,6 +248,30 @@ dialog::backdrop {
 .badge.non {
   background: #f6dada;
   color: var(--danger);
+}
+
+.infobulle {
+  position: absolute;
+  bottom: calc(100% + 0.3rem);
+  left: 50%;
+  z-index: 15;
+  display: none;
+  width: max-content;
+  max-width: 17rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.4rem;
+  background: var(--petrole-fonce);
+  color: #fff;
+  font: 400 0.72rem/1.35 Poppins, system-ui, sans-serif;
+  text-align: left;
+  white-space: normal;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+:hover > .infobulle,
+:focus-visible > .infobulle {
+  display: block;
 }
 
 .defilement {

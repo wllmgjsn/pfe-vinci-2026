@@ -1,0 +1,11 @@
+<div class="mois">
+  @for (m of months(); track m.getTime()) {
+    <app-closure-mini-month
+      [month]="m"
+      [closures]="closures()"
+      [large]="true"
+      (closureSelect)="closureSelect.emit($event)"
+      (monthClick)="monthClick.emit($event)"
+    />
+  }
+</div>

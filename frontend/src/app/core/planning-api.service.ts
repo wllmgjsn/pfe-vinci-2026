@@ -17,11 +17,12 @@ export interface PlannedSession {
   timeSlotId: number | null;
 }
 
-/** Fermeture du centre. Dates au format "yyyy-MM-dd", bornes incluses. */
+/** Fermeture du centre (activityType null) ou d'une activité. Dates au format "yyyy-MM-dd", bornes incluses. */
 export interface PlanningClosure {
   startDate: string;
   endDate: string;
   reason: string | null;
+  activityType: Activity | null;
 }
 
 /** Réponse de GET /api/planning/proposal. from et to au format "yyyy-MM-dd". */

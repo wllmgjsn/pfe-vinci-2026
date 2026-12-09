@@ -1,0 +1,264 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+.concerne {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.concerne legend {
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.concerne p {
+  margin: 0;
+}
+
+.entete-calendrier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.segmente {
+  display: inline-flex;
+  border: 1.5px solid var(--tout-centre);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.segmente button {
+  padding: 0.15rem 0.7rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tout-centre);
+  font-size: 0.8rem;
+}
+
+.segmente button + button {
+  border-left: 1px solid var(--tout-centre);
+}
+
+.segmente button[aria-pressed='true'] {
+  background: var(--tout-centre);
+  color: #fff;
+}
+
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.fleche {
+  display: inline-flex;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: var(--fermeture-rayon);
+  background: transparent;
+  color: var(--gris);
+}
+
+.fleche svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.fleche:hover {
+  background: var(--fermeture-fond);
+  color: var(--tout-centre);
+}
+
+.periode-affichee {
+  min-width: 10rem;
+  margin: 0;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+.periode-affichee::first-letter {
+  text-transform: uppercase;
+}
+
+button.aujourdhui {
+  margin-left: 0.5rem;
+  padding: 0.2rem 0.3rem;
+  color: var(--tout-centre);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ajouter {
+  margin-left: auto;
+}
+
+.calendrier {
+  margin-bottom: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--fermeture-separateur);
+  border-radius: var(--fermeture-rayon-carte);
+  background: #fff;
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--texte);
+}
+
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legende app-day-mark {
+  --marque-taille: 1.15rem;
+  --marque-police: 0.6rem;
+}
+
+.explication {
+  margin: 0 0 1rem;
+}
+
+.jour-choisi {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--fermeture-separateur);
+  border-radius: var(--fermeture-rayon-carte);
+  background: #fff;
+}
+
+.jour-choisi-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.jour-choisi h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.jour-choisi h3::first-letter {
+  text-transform: uppercase;
+}
+
+.jour-choisi > button.secondaire {
+  justify-self: start;
+  margin-top: 0.5rem;
+}
+
+.liste summary {
+  width: fit-content;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+  color: var(--tout-centre);
+  cursor: pointer;
+}
+
+.motif {
+  display: grid;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--fermeture-separateur);
+  border-radius: var(--fermeture-rayon-carte);
+  background: #fff;
+}
+
+.motif-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.motif-entete h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.motif.passee h3,
+.motif.passee .motif-entete span {
+  color: var(--gris);
+}
+
+.ligne-fermeture {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-radius: var(--fermeture-rayon);
+  background: transparent;
+  color: var(--texte);
+  font: 400 0.8rem Poppins, system-ui, sans-serif;
+  text-align: left;
+}
+
+.ligne-fermeture:hover,
+.ligne-fermeture:focus-visible {
+  background: var(--fermeture-fond);
+}
+
+.ligne-fermeture:focus-visible {
+  outline: 2px solid var(--tout-centre);
+  outline-offset: 1px;
+}
+
+.ligne-fermeture.passee {
+  opacity: 0.55;
+}
+
+.ligne-fermeture .dates {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ligne-fermeture app-closure-chip {
+  justify-self: start;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .calendrier {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .ligne-fermeture {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+.legende app-closure-icon {
+  font-size: 1.05rem;
+}

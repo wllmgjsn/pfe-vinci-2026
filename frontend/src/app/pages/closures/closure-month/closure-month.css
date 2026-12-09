@@ -1,0 +1,122 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.jours-semaine,
+.semaine {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.jours-semaine span {
+  padding: 0 0.4rem 0.45rem;
+  font-size: 0.7rem;
+  color: var(--fermeture-jour-clair);
+}
+
+.semaine {
+  border-top: 1px solid var(--fermeture-separateur);
+}
+
+.jour {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+  min-height: 4.6rem;
+  padding: 0.3rem 0.35rem 0.4rem;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: var(--gris);
+  font-weight: 400;
+  text-align: left;
+  cursor: default;
+}
+
+.jour + .jour {
+  box-shadow: inset 1px 0 0 var(--fermeture-separateur);
+}
+
+.jour.creable,
+.jour.ferme {
+  cursor: pointer;
+}
+
+.jour:disabled {
+  opacity: 1;
+}
+
+.jour:focus-visible {
+  outline: 2px solid var(--tout-centre);
+  outline-offset: -2px;
+}
+
+.jour.hors-mois app-day-mark,
+.jour.hors-mois .icones,
+.jour.hors-mois .motif {
+  opacity: 0.35;
+}
+
+.icones {
+  display: flex;
+  gap: 0.2rem;
+  font-size: 18px;
+}
+
+.motif {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--gris);
+  font-size: 0.68rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.passe {
+  opacity: 0.45;
+}
+
+.ajout {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.45rem;
+  color: var(--tout-centre);
+  font-size: 0.95rem;
+  line-height: 1;
+  opacity: 0;
+}
+
+.jour.creable:hover .ajout,
+.jour.creable:focus-visible .ajout {
+  opacity: 0.7;
+}
+
+@media (max-width: 600px) {
+  .jour {
+    align-items: center;
+    min-height: 3.4rem;
+    padding-inline: 0.1rem;
+  }
+
+  .jours-semaine span {
+    padding-inline: 0;
+    text-align: center;
+    font-size: 0.62rem;
+  }
+
+  .icones {
+    gap: 0.1rem;
+    font-size: 12px;
+  }
+
+  .motif,
+  .infobulle,
+  .ajout {
+    display: none !important;
+  }
+}

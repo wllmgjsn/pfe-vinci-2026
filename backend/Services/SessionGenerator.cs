@@ -24,7 +24,7 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
         var to = from.AddDays(weeks * 7 - 1);
         var closures = (await LoadClosuresAsync(from, to, cancellationToken))
             .OrderBy(c => c.StartDate)
-            .Select(c => new PlanningClosure(c.StartDate, c.EndDate, c.Reason))
+            .Select(c => new PlanningClosure(c.StartDate, c.EndDate, c.Reason, c.ActivityType))
             .ToList();
 
         return new PlanningProposalResponse(from, to, closures, await BuildAsync(from, to, cancellationToken));
@@ -108,10 +108,11 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
                 return new SavePlanningResult(Error: $"La séance {Describe(session)} renvoie à un créneau qui n’existe plus.");
             }
 
-            if (FindClosure(date, closures) is { } closure)
+            if (FindClosure(date, session.ActivityType, closures) is { } closure)
             {
                 var reason = closure.Reason is null ? "" : $" ({closure.Reason})";
-                return new SavePlanningResult(Error: $"La séance {Describe(session)} tombe pendant une fermeture{reason}.");
+                var scope = closure.ActivityType is { } closedActivity ? $" {closedActivity}" : "";
+                return new SavePlanningResult(Error: $"La séance {Describe(session)} tombe pendant une fermeture{scope}{reason}.");
             }
         }
 
@@ -193,13 +194,13 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
 
         for (var date = from; date <= to; date = date.AddDays(1))
         {
-            if (FindClosure(date, closures) is not null)
-            {
-                continue;
-            }
-
             foreach (var slot in slots.Where(s => s.DayOfWeek == date.DayOfWeek).OrderBy(s => s.StartTime))
             {
+                if (FindClosure(date, slot.ActivityType, closures) is not null)
+                {
+                    continue;
+                }
+
                 var startsAt = ToUtc(date, slot.StartTime);
 
                 if (startsAt <= now || existing.Contains((slot.Id, startsAt)))
@@ -220,8 +221,9 @@ public sealed class SessionGenerator(AppDbContext db, ILogger<SessionGenerator> 
             .Where(c => c.StartDate <= to && c.EndDate >= from)
             .ToListAsync(cancellationToken);
 
-    private static Closure? FindClosure(DateOnly date, List<Closure> closures) =>
-        closures.FirstOrDefault(c => c.StartDate <= date && date <= c.EndDate);
+    private static Closure? FindClosure(DateOnly date, ActivityType activity, List<Closure> closures) =>
+        closures.FirstOrDefault(c => c.StartDate <= date && date <= c.EndDate
+            && (c.ActivityType is null || c.ActivityType == activity));
 
     private static Session ToSession(PlannedSession planned) => new()
     {
