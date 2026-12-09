@@ -1,145 +1,248 @@
 :host {
   display: block;
-  width: min(100%, 1100px);
 }
 
-section {
-  width: 100%;
+/* Cover the space the shared main flex item leaves below short pages. */
+:host::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #fff;
+  content: '';
+}
+
+.catalogue {
+  background: #fff;
+  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 5vw, 4.5rem) clamp(1.75rem, 4vw, 3rem);
+}
+
+.shell {
+  max-width: 76rem;
+  margin-inline: auto;
 }
 
 .back-link {
-  display: inline-block;
-  margin-bottom: 1rem;
-  color: #137f86;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--petrole);
   font-weight: 600;
-  text-decoration: none;
-}
-
-.back-link:hover {
-  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .eyebrow {
-  margin: 0 0 0.35rem;
-  color: #137f86;
-  font-size: clamp(2.1rem, 6vw, 3rem);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  color: var(--petrole);
 }
 
 h1 {
   margin: 0;
-  color: #173a45;
-  font-size: clamp(1.65rem, 4.5vw, 2.25rem);
-}
-
-.intro {
-  margin: 0.65rem 0 1.75rem;
-  color: #59727a;
-  line-height: 1.55;
-}
-
-.plans-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 1rem;
-}
-
-.plan-card {
-  display: flex;
-  flex-direction: column;
-  padding: clamp(1.15rem, 3vw, 1.6rem);
-  border: 1px solid #d6e8e8;
-  border-top: 4px solid var(--fluo);
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 10px 28px rgb(23 58 69 / 7%);
-}
-
-.plan-card h2 {
-  margin: 0;
-  color: #173a45;
-  font-size: 1.15rem;
-}
-
-.price {
-  margin: 0.6rem 0 1rem;
-  color: #005057;
-  font-size: 1.75rem;
-  font-weight: 700;
-}
-
-dl {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-}
-
-dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid #e3eded;
-}
-
-dt {
-  color: #59727a;
-}
-
-dd {
-  margin: 0;
-  color: #173a45;
+  color: var(--petrole-fonce);
+  font-size: clamp(2.1rem, 4.5vw, 3.65rem);
   font-weight: 600;
-  text-align: right;
+  letter-spacing: -0.035em;
 }
 
-.message {
-  padding: 1rem 1.2rem;
-  border: 1px solid #d6e8e8;
-  border-radius: 12px;
-  background: #fff;
-  color: #254a54;
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 0.85rem 0 clamp(1rem, 2.5vw, 1.5rem);
+  padding-block: 0.55rem;
+  border-block: 1px solid var(--bord);
 }
 
-.message.error {
-  border-color: #e2b9b5;
-  color: #8d3028;
-}
-
-.message p {
-  margin: 0 0 0.8rem;
-}
-
-.message button {
-  min-height: 40px;
-  padding: 0.5rem 1rem;
-  border: 0;
-  border-radius: 8px;
-  background: #137f86;
-  color: #fff;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-}
-
-.plan-card dl {
-  margin-bottom: 1.1rem;
-}
-
+.categories a,
 .choose {
-  display: block;
-  margin-top: auto;
-  padding: 0.6rem 1rem;
-  border-radius: 8px;
-  background: #137f86;
-  color: #fff;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--petrole-fonce);
+  font: inherit;
   font-weight: 600;
   text-align: center;
   text-decoration: none;
 }
 
+.categories a:hover {
+  border-color: var(--petrole);
+}
+
+.categories .current {
+  border-color: var(--petrole-fonce);
+  background: var(--petrole-fonce);
+  color: #fff;
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.plan-card,
+.message {
+  min-width: 0;
+  padding: clamp(0.9rem, 2vw, 1.35rem);
+  border: 1px solid var(--bord);
+  border-radius: 1.4rem;
+  background: #fff;
+  color: var(--petrole-fonce);
+}
+
+.plan-card {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  gap: 0.65rem;
+  box-shadow: 0 0.25rem 0.85rem rgb(4 58 63 / 4%);
+}
+
+.plan-card.mixed {
+  border-color: #9abfbc;
+}
+
+.plan-card.annual {
+  border-inline-start: 4px solid var(--petrole);
+  background: #f5f9f8;
+}
+
+@media (min-width: 720px) {
+  .plan-card.annual {
+    grid-column: 1 / -1;
+    grid-row: span 1;
+    grid-template-columns: minmax(0, 1.25fr) auto minmax(9rem, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: center;
+    gap: clamp(0.75rem, 2vw, 1.5rem);
+  }
+
+  .annual .choose {
+    align-self: center;
+  }
+}
+
+h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(1.35rem, 2vw, 1.6rem);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pricing {
+  padding-block: 0.2rem;
+}
+
+.price {
+  margin: 0;
+  color: var(--petrole-fonce);
+  font-family: var(--titres);
+  font-size: clamp(1.85rem, 2.7vw, 2.35rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.unit-price {
+  margin: 0.25rem 0 0;
+  color: var(--gris);
+}
+
+.facts {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+  padding-block: 0.35rem;
+  border-bottom: 1px solid var(--bord);
+}
+
+dt {
+  color: var(--gris);
+}
+
+dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.facts .allocation {
+  display: grid;
+  align-content: start;
+}
+
+.split {
+  display: flex;
+  height: 0.5rem;
+  gap: 2px;
+  margin: 0.35rem 0 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--petrole);
+}
+
+.split span:first-child {
+  flex: 1;
+}
+
+.split span:last-child {
+  background: var(--fluo);
+}
+
+.choose {
+  align-self: end;
+  border-color: var(--fluo);
+  background: var(--fluo);
+  cursor: pointer;
+}
+
 .choose:hover {
-  background: #0e6970;
+  background: var(--lime);
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--petrole);
+  outline-offset: 3px;
+}
+
+.message {
+  margin: 0;
+  background: #f2f7f6;
+}
+
+.message.error {
+  border-color: #dab6b6;
+  background: #fff8f8;
+}
+
+.message p {
+  margin: 0 0 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .categories a {
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .plans-grid {
+    animation: enter 160ms ease-out both;
+  }
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(0.4rem); }
+  to { opacity: 1; transform: translateY(0); }
 }
