@@ -118,7 +118,14 @@ public class SessionService
         int? clientId = null, CancellationToken cancellationToken = default)
     {
         var occupied = OccupiedPlaces(_db.Reservations);
-        var sessions = await _db.Sessions
+        var visible = _db.Sessions.AsQueryable();
+        if (clientId is not null)
+        {
+            var horizonEnd = BookingService.BookingHorizonEndUtc();
+            visible = visible.Where(s => s.StartsAt < horizonEnd);
+        }
+
+        var sessions = await visible
             .OrderBy(s => s.StartsAt)
             .Select(s => new
             {

@@ -722,6 +722,34 @@ describe('Horaire - participants', () => {
     expect(page.querySelector('.session-card')?.textContent).toContain('Complète');
   });
 
+  it('montre un jour aux séances annulées comme indisponible, et non comme complet', async () => {
+    const now = new Date();
+    const dateOf = (offset: number) => new Date(now.getFullYear(), now.getMonth() + 1, 1 + offset, 10);
+    const dayAt = (offset: number) => dateOf(offset).toISOString();
+
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/sessions').flush([
+      { id: 1, activityType: 'Aquabike', startsAt: dayAt(1), maxParticipants: 5, remainingPlaces: 5, status: 'Cancelled', cancellationReason: 'Vidange' },
+      { id: 2, activityType: 'Aquabike', startsAt: dayAt(2), maxParticipants: 5, remainingPlaces: 0, status: 'Scheduled', cancellationReason: null },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const day = (offset: number) =>
+      Array.from(page.querySelectorAll<HTMLElement>('.jour')).find(
+        (d) => d.textContent?.trim() === String(dateOf(offset).getDate()),
+      );
+
+    expect(day(1)?.classList).toContain('indisponible');
+    expect(day(1)?.classList).not.toContain('complet');
+    expect(day(1)?.getAttribute('aria-label')).toContain('indisponible');
+    expect(day(2)?.classList).toContain('complet');
+    expect(page.querySelector('.legende')?.textContent).toContain('Indisponible');
+  });
+
   async function renderSchedule(
     remainingPlaces = 5,
     maxParticipants = 5,

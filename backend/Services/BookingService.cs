@@ -12,6 +12,7 @@ public enum BookingFailure
     SessionNotFound,
     SessionCancelled,
     DeadlinePassed,
+    TooFarAhead,
     AlreadyBooked,
     SessionFull,
     NoActiveSubscription,
@@ -28,6 +29,23 @@ public sealed record BookingResult(BookingResponse? Booking = null, BookingFailu
 public sealed class BookingService(AppDbContext db, SessionService sessionService)
 {
     private const int MaxAttempts = 3;
+
+    /// <summary>UC45 : un client réserve au plus ce nombre de mois à l'avance (date de la séance, heure de Bruxelles).</summary>
+    public const int MaxMonthsAhead = 3;
+
+    /// <summary>
+    /// Premier instant (UTC) hors de portée des clients : minuit à Bruxelles le lendemain de
+    /// aujourd'hui + <see cref="MaxMonthsAhead"/> mois.
+    /// </summary>
+    public static DateTime BookingHorizonEndUtc() =>
+        SessionGenerator.ToUtc(
+            SessionGenerator.TodayInBrussels().AddMonths(MaxMonthsAhead).AddDays(1), TimeOnly.MinValue);
+
+    /// <summary>
+    /// Vrai si la séance tombe après aujourd'hui + <see cref="MaxMonthsAhead"/> mois (heure de Bruxelles).
+    /// Ne concerne que les clients, pas le personnel.
+    /// </summary>
+    public static bool IsTooFarAhead(DateTime startsAtUtc) => startsAtUtc >= BookingHorizonEndUtc();
 
     // subscriptionId: the one the client confirmed, when booking sets or moves its period.
     public Task<BookingResult> BookAsync(
@@ -246,6 +264,11 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
         if (session.StartsAt <= DateTime.UtcNow)
         {
             return (null, 0, BookingFailure.DeadlinePassed);
+        }
+
+        if (IsTooFarAhead(session.StartsAt))
+        {
+            return (null, 0, BookingFailure.TooFarAhead);
         }
 
         var reservation = await db.Reservations.FindAsync([clientId, session.Id], cancellationToken);

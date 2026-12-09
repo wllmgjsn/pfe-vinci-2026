@@ -75,6 +75,13 @@
   color: #fff;
 }
 
+.jour.indisponible,
+.repere.indisponible {
+  border-color: #c3cbc9;
+  background: repeating-linear-gradient(135deg, #e3e8e6 0 4px, #f6f8f7 4px 8px);
+  color: var(--gris);
+}
+
 .jour.vide,
 .repere.vide {
   border-color: #eceeed;

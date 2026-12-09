@@ -34,8 +34,10 @@ interface CalendarDay {
   date: Date;
   /** Aucune séance (ou semaine passée) : non cliquable. */
   empty: boolean;
-  /** Toutes les séances du jour sont complètes ou annulées. */
+  /** Toutes les séances du jour sont complètes, aucune n'est annulée. */
   full: boolean;
+  /** Aucune séance réservable et au moins une annulée. */
+  unavailable: boolean;
 }
 
 const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -273,11 +275,14 @@ export class Schedule implements OnInit {
     const days = Array.from({ length }, (_, i) => {
       const date = addDays(first, i);
       const sessions = this.sessionsByDay().get(date.getTime()) ?? [];
+      const closed = sessions.length > 0 && sessions.every(isUnavailable);
+      const cancelled = sessions.some((s) => s.status === 'Cancelled');
       return {
         key: date.getTime(),
         date,
         empty: sessions.length === 0,
-        full: sessions.length > 0 && sessions.every(isUnavailable),
+        full: closed && !cancelled,
+        unavailable: closed && cancelled,
       };
     });
     return [...Array<null>((first.getDay() + 6) % 7).fill(null), ...days];
