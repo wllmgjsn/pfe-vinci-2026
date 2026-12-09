@@ -264,6 +264,8 @@ public class SubscriptionPurchaseService
             _db.Reservations.Add(reservation);
         }
 
+        await JustificatifService.RemoveForReservationAsync(
+            _db, subscription.ClientId, session.Id, cancellationToken);
         reservation.SubscriptionId = subscription.Id;
         reservation.Status = ReservationStatus.Confirmed;
         reservation.ReservedAt = DateTime.UtcNow;

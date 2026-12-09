@@ -1,0 +1,60 @@
+<h1>Justificatifs d’annulation</h1>
+<p class="discret">
+  Annulations hors délai accompagnées d’un justificatif. Si vous acceptez, la séance est restituée au client.
+  Le fichier est supprimé dès que vous avez décidé.
+</p>
+
+@if (loading()) {
+  <p role="status">Chargement des justificatifs…</p>
+} @else if (error()) {
+  <p class="alerte" role="alert">{{ error() }}</p>
+} @else if (items().length === 0) {
+  <p class="discret" role="status">Aucun justificatif en attente.</p>
+} @else {
+  <ul class="liste">
+    @for (item of items(); track key(item)) {
+      <li class="carte">
+        <div class="details">
+          <h2>{{ item.clientName }}</h2>
+          <p>
+            {{ item.activityType }} ·
+            <time [attr.datetime]="item.sessionStartsAt">
+              {{ item.sessionStartsAt | date: 'EEEE d MMMM y, HH:mm' : 'Europe/Brussels' }}
+            </time>
+          </p>
+          <p class="discret">
+            Envoyé le {{ item.submittedAt | date: 'd MMMM y, HH:mm' : 'Europe/Brussels' }}
+          </p>
+          @if (item.comment) {
+            <blockquote>{{ item.comment }}</blockquote>
+          } @else {
+            <p class="discret">Aucun commentaire.</p>
+          }
+          @if (item.hasProof) {
+            <button type="button" class="secondaire" (click)="openProof(item)">Voir le fichier</button>
+          } @else {
+            <p class="discret">Aucun fichier joint.</p>
+          }
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            class="accent"
+            [disabled]="busyKey() !== null"
+            (click)="decide(item, true)"
+          >
+            Accepter
+          </button>
+          <button
+            type="button"
+            class="danger"
+            [disabled]="busyKey() !== null"
+            (click)="decide(item, false)"
+          >
+            Refuser
+          </button>
+        </div>
+      </li>
+    }
+  </ul>
+}

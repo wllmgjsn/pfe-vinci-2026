@@ -235,6 +235,7 @@ public sealed class AuthorizationTests
                 services.AddScoped<SessionService>();
                 services.AddScoped<BookingService>();
                 services.AddScoped<ReservationHistoryService>();
+                services.AddScoped<JustificatifService>();
                 services.AddScoped<SubscriptionService>();
                 services.AddScoped<SubscriptionPurchaseService>();
                 services.AddScoped<TimeSlotService>();

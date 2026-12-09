@@ -51,6 +51,7 @@ export class App {
       ? [
           { url: '/search-client', texte: 'Rechercher un client' },
           { url: '/create-client-profile', texte: 'Nouveau client' },
+          { url: '/justificatifs', texte: 'Justificatifs' },
           ...(role === 'Admin'
             ? [
                 { url: '/gestion/planning', texte: 'Planning' },
