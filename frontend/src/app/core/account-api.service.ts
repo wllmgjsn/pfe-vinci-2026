@@ -7,7 +7,7 @@ export interface RegisterAccountRequest {
   lastName: string;
   email: string;
   phoneNumber: string;
-  birthDate: string;
+  birthDate: string | null;
   address: string;
   password: string;
 }
