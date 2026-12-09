@@ -34,7 +34,8 @@ public class SessionService
         int clientId,
         int sessionId,
         bool confirmAfterDeadline,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationJustification? justification = null)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(
             IsolationLevel.ReadCommitted,
@@ -76,7 +77,33 @@ public class SessionService
             return new CancelClientReservationResult(CancelClientReservationStatus.ConfirmationRequired);
         }
 
-        reservation.Status = ReservationStatus.Cancelled;
+        // A late cancellation keeps the credit until the staff decides on the justification.
+        reservation.Status = creditRestored ? ReservationStatus.Cancelled : ReservationStatus.LateCancelled;
+        var hasJustification = !creditRestored && justification is not null;
+        if (!creditRestored)
+        {
+            // The one-off was used up by a late cancellation: it cannot be booked again.
+            var used = await LockSubscriptionAsync(reservation.SubscriptionId, cancellationToken);
+            await _db.Entry(used).Reference(s => s.Plan).LoadAsync(cancellationToken);
+            if (used.Plan.ValidityDuration == 0)
+            {
+                used.Status = SubscriptionStatus.Expired;
+            }
+        }
+
+        if (hasJustification)
+        {
+            _db.Justificatifs.Add(new Justificatif
+            {
+                ClientId = clientId,
+                SessionId = sessionId,
+                Comment = justification!.Comment,
+                Proof = justification.Proof,
+                ProofContentType = justification.ProofContentType,
+                SubmittedAt = now
+            });
+        }
+
         if (creditRestored)
         {
             var subscription = await LockSubscriptionAsync(reservation.SubscriptionId, cancellationToken);
@@ -92,7 +119,18 @@ public class SessionService
         var message = creditRestored
             ? $"{clientName} a annulé sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Une séance lui a été restituée."
             : $"{clientName} a annulé hors délai sa réservation pour la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}. Aucun crédit n’a été restitué.";
-        await NotificationCenter.NotifyStaffAsync(_db, message, cancellationToken);
+        if (creditRestored)
+        {
+            await NotificationCenter.NotifyStaffAsync(_db, message, cancellationToken);
+        }
+        else
+        {
+            // A late cancellation and its justification concern admins only: students are not notified.
+            await NotificationCenter.NotifyAdminsAsync(
+                _db,
+                hasJustification ? message + " Un justificatif est en attente de validation." : message,
+                cancellationToken);
+        }
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -346,6 +384,7 @@ public class SessionService
         }
         else
         {
+            await JustificatifService.RemoveForReservationAsync(_db, clientId, sessionId, cancellationToken);
             reservation.SubscriptionId = eligibleSubscription.Id;
             reservation.Status = ReservationStatus.Confirmed;
             reservation.ReservedAt = DateTime.UtcNow;

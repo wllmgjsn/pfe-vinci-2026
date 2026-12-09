@@ -80,9 +80,19 @@
                     </p>
                     <p>{{ reservation.planName }}</p>
                   </div>
-                  <span class="badge" [class]="statusClass(reservation.status)">
-                    {{ statusLabel(reservation.status) }}
-                  </span>
+                  <div class="status-block">
+                    <span class="badge" [class]="statusClass(reservation.status)">
+                      {{ statusLabel(reservation.status) }}
+                    </span>
+                    @if (justificationStatus(reservation); as justification) {
+                      <small>{{ justification }}</small>
+                    }
+                    @if (reservation.hasProof && reservation.justificationAccepted == null) {
+                      <button type="button" class="link-button" (click)="deleteProof(reservation)">
+                        Supprimer mon fichier
+                      </button>
+                    }
+                  </div>
                 </li>
               }
             </ol>
@@ -92,3 +102,33 @@
     </section>
   }
 </section>
+
+<dialog
+  #justificationDialog
+  class="carte justification-dialog"
+  aria-labelledby="justification-question"
+  (cancel)="$event.preventDefault(); dismissJustification()"
+>
+  <form (ngSubmit)="submitJustification()">
+    <p id="justification-question">{{ justificationQuestion() }}</p>
+    <p class="hint">
+      Si vous avez un justificatif (certificat médical, par exemple), joignez-le : le centre l’examinera et
+      pourra vous rendre la séance. C’est facultatif.
+    </p>
+    <label>
+      Commentaire
+      <textarea name="comment" rows="3" maxlength="500" [(ngModel)]="justificationComment"></textarea>
+    </label>
+    <label>
+      Fichier (PDF, JPEG ou PNG, 5 Mo maximum)
+      <input type="file" name="proof" accept="application/pdf,image/jpeg,image/png" (change)="proofSelected($event)" />
+    </label>
+    @if (justificationError()) {
+      <p class="feedback error" role="alert">{{ justificationError() }}</p>
+    }
+    <div class="ligne entre">
+      <button type="button" class="secondaire" (click)="dismissJustification()">Retour</button>
+      <button type="submit" class="danger">Confirmer l’annulation</button>
+    </div>
+  </form>
+</dialog>
