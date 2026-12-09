@@ -40,6 +40,9 @@
 } @else {
   <section class="card" aria-labelledby="login-title">
     <h1 id="login-title">Se connecter</h1>
+    @if (registered()) {
+      <p class="feedback" role="status">Votre compte a bien été créé. Vous pouvez maintenant vous connecter.</p>
+    }
     <form #loginForm="ngForm" (ngSubmit)="login()">
       <label>
         Adresse e-mail

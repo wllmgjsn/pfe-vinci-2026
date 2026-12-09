@@ -114,8 +114,8 @@ public sealed class JustificatifService(AppDbContext db, SessionService sessionS
         if (accepted)
         {
             var subscription = await sessionService.LockSubscriptionAsync(reservation.SubscriptionId, cancellationToken);
-            subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - 1);
             await db.Entry(subscription).Reference(s => s.Plan).LoadAsync(cancellationToken);
+            subscription.RestoreSession(reservation.Session.ActivityType);
             if (subscription.Plan.ValidityDuration == 0 && subscription.Status == SubscriptionStatus.Expired)
             {
                 // The credit is back: the one-off can be used again.

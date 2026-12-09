@@ -5,6 +5,12 @@ import { Activity } from './schedule-api.service';
 
 export type SubscriptionStatus = 'PendingPayment' | 'Inactive' | 'Active' | 'Expired' | 'Refunded';
 
+export interface SubscriptionActivityBalance {
+  activityType: Activity;
+  sessionCount: number;
+  remainingSessions: number;
+}
+
 /** Subscription returned by the backend (SubscriptionResponse). */
 export interface Subscription {
   id: number;
@@ -16,6 +22,7 @@ export interface Subscription {
   endDate: string | null;
   sessionCount: number;
   remainingSessions: number;
+  activityBalances?: SubscriptionActivityBalance[];
   /** Plan validity duration. Zero means a one-off session. */
   validityDuration: number;
   /** Start of the booked session as an ISO date and time. Null for packs and unbooked sessions. */
@@ -64,7 +71,13 @@ export class SubscriptionApi {
   updateForClient(
     clientId: number,
     subscriptionId: number,
-    request: { sessionsUsed: number; startDate: string | null; endDate: string | null; reason: string },
+    request: {
+      sessionsUsed: number;
+      secondarySessionsUsed?: number | null;
+      startDate: string | null;
+      endDate: string | null;
+      reason: string;
+    },
   ): Observable<void> {
     return this.http.put<void>(`/api/clients/${clientId}/subscriptions/${subscriptionId}`, request);
   }

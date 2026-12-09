@@ -229,7 +229,12 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('h1')?.textContent).toContain('Nos formules');
     expect(Array.from(page.querySelectorAll<HTMLAnchorElement>('.activity-card'), (link) =>
       link.getAttribute('href'),
-    )).toEqual(['/formules/aquabike', '/formules/aquapower', '/formules/aquagym']);
+    )).toEqual([
+      '/formules/aquabike',
+      '/formules/aquapower',
+      '/formules/aquagym',
+      '/formules/mixtes',
+    ]);
   });
 
   it('affiche uniquement les formules de l’activité sélectionnée', async () => {
@@ -284,6 +289,47 @@ describe('Parcours du compte', () => {
     expect(page.textContent).toContain('Aquagym - 10 séances');
     expect(page.textContent).not.toContain('Aquabike - 10 séances');
     expect(page.textContent).not.toContain('Aquapower - 10 séances');
+    expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/2/achat');
+  });
+
+  it('affiche les packs mixtes dans leur rubrique dédiée avec leur répartition', async () => {
+    const fixture = TestBed.createComponent(App);
+    const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
+    http.expectOne({ method: 'POST', url: '/api/auth/login' })
+      .flush({ firstName: 'Camille', role: 'Client' });
+    await login;
+
+    await router.navigateByUrl('/formules/mixtes');
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/subscription-plans' }).flush([
+      {
+        id: 1,
+        name: 'Aquabike - 10 séances',
+        activityType: 'Aquabike',
+        sessionCount: 10,
+        validityDuration: 15,
+        durationUnit: 'Week',
+        price: 140,
+      },
+      {
+        id: 2,
+        name: '5 Aquabike + 5 Aquapower - 15 semaines',
+        activityType: 'Aquabike',
+        secondaryActivityType: 'Aquapower',
+        secondarySessionCount: 5,
+        sessionCount: 10,
+        validityDuration: 15,
+        durationUnit: 'Week',
+        price: 130,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.eyebrow')?.textContent).toContain('Packs mixtes');
+    expect(page.querySelectorAll('.plan-card')).toHaveLength(1);
+    expect(page.textContent).toContain('5 Aquabike + 5 Aquapower');
     expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/2/achat');
   });
 

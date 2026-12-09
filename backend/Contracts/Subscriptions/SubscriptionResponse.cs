@@ -18,4 +18,10 @@ public record SubscriptionResponse(
     DateOnly? BookableFrom = null,
     DateOnly? BookableUntil = null,
     // Days of closure already included in EndDate.
-    int ClosureDays = 0);
+    int ClosureDays = 0,
+    IReadOnlyList<SubscriptionActivityBalance>? ActivityBalances = null);
+
+public sealed record SubscriptionActivityBalance(
+    ActivityType ActivityType,
+    int SessionCount,
+    int RemainingSessions);

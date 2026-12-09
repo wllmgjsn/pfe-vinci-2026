@@ -17,7 +17,12 @@ export class Login implements OnInit {
   private readonly router = inject(Router);
   private readonly ui = inject(Ui);
 
-  protected email = '';
+  // Set when the client comes straight from the registration page.
+  private readonly registeredEmail: unknown =
+    inject(Router).currentNavigation()?.extras.state?.['registeredEmail'];
+
+  protected email = typeof this.registeredEmail === 'string' ? this.registeredEmail : '';
+  protected readonly registered = signal(typeof this.registeredEmail === 'string');
   protected password = '';
   protected newPassword = '';
   protected confirmNewPassword = '';
@@ -46,6 +51,7 @@ export class Login implements OnInit {
 
     this.pending.set(true);
     this.error.set('');
+    this.registered.set(false);
     try {
       const session = await firstValueFrom(this.accountApi.login({
         email: this.email,

@@ -30,7 +30,7 @@
     @for (subscription of packs(); track subscription.id) {
       <article class="carte">
         <div class="ligne entre">
-          <h2>{{ subscription.activityType }} · {{ subscription.planName }}</h2>
+          <h2>{{ activityLabel(subscription) }} · {{ subscription.planName }}</h2>
           <span
             class="badge"
             [class.ok]="subscription.status === 'Active'"
@@ -40,10 +40,21 @@
           </span>
         </div>
 
-        <p class="restantes">
-          <strong class="prix">{{ subscription.remainingSessions }}</strong>
-          séance(s) restante(s) sur {{ subscription.sessionCount }}
-        </p>
+        @if (isMixed(subscription)) {
+          <div class="activity-balances" aria-label="Séances restantes par activité">
+            @for (balance of activityBalances(subscription); track balance.activityType) {
+              <p class="activity-balance">
+                <strong>{{ balance.remainingSessions }}/{{ balance.sessionCount }}</strong>
+                séances {{ balance.activityType }}
+              </p>
+            }
+          </div>
+        } @else {
+          <p class="restantes">
+            <strong class="prix">{{ subscription.remainingSessions }}</strong>
+            séance(s) restante(s) sur {{ subscription.sessionCount }}
+          </p>
+        }
 
         @if (!subscription.startDate) {
           <dl>
@@ -60,8 +71,12 @@
                   i
                 </button>
                 <span class="info-bubble" role="tooltip" [id]="'period-info-' + subscription.id">
-                  La validité de cet abonnement commencera à la date de la première séance réservée en dehors des
-                  plages de validité des abonnements actifs pour cette activité.
+                  @if (isMixed(subscription)) {
+                    La validité de cette formule commencera à la date de la première séance réservée avec cet abonnement.
+                  } @else {
+                    La validité de cet abonnement commencera à la date de la première séance réservée en dehors des
+                    plages de validité des abonnements actifs pour cette activité.
+                  }
                 </span>
               </dd>
             </div>
@@ -137,7 +152,7 @@
     @for (session of oneOffs(); track session.id) {
       <article class="carte">
         <div class="ligne entre entete-unique">
-          <h2>{{ session.activityType }} · {{ session.planName }}</h2>
+          <h2>{{ activityLabel(session) }} · {{ session.planName }}</h2>
           @if (session.status === 'Expired') {
             <span class="badge non">{{ statusLabels[session.status] }}</span>
           }
@@ -199,7 +214,7 @@
     <header class="dialog-header">
       <div>
         <h2 id="extension-title">Prolonger l’abonnement</h2>
-        <p class="dialog-meta">{{ subscription.activityType }} · {{ subscription.planName }}</p>
+        <p class="dialog-meta">{{ activityLabel(subscription) }} · {{ subscription.planName }}</p>
       </div>
       <button
         type="button"
@@ -276,19 +291,36 @@
     <header class="dialog-header">
       <div>
         <h2 id="manage-title">{{ action.remove ? 'Supprimer l’abonnement' : 'Modifier l’abonnement' }}</h2>
-        <p class="dialog-meta">{{ action.subscription.activityType }} · {{ action.subscription.planName }}</p>
+        <p class="dialog-meta">{{ activityLabel(action.subscription) }} · {{ action.subscription.planName }}</p>
       </div>
     </header>
     <form class="extension-content" (submit)="saveManagement($event)">
       @if (action.remove) {
         <p>Les crédits restants seront retirés. Les anciennes réservations restent dans l’historique.</p>
       } @else {
-        <label>
-          Séances utilisées
-          <input type="number" name="sessionsUsed" min="0" [max]="action.subscription.sessionCount"
-                 [value]="action.subscription.sessionCount - action.subscription.remainingSessions"
-                 [disabled]="managing()" required />
-        </label>
+        @if (isMixed(action.subscription)) {
+          @for (balance of activityBalances(action.subscription); track balance.activityType) {
+            <label>
+              Séances {{ balance.activityType }} utilisées
+              <input
+                type="number"
+                [name]="'sessionsUsed-' + balance.activityType"
+                min="0"
+                [max]="balance.sessionCount"
+                [value]="usedSessions(balance)"
+                [disabled]="managing()"
+                required
+              />
+            </label>
+          }
+        } @else {
+          <label>
+            Séances utilisées
+            <input type="number" name="sessionsUsed" min="0" [max]="action.subscription.sessionCount"
+                   [value]="action.subscription.sessionCount - action.subscription.remainingSessions"
+                   [disabled]="managing()" required />
+          </label>
+        }
         <label>
           Date de début
           <input #startDate type="date" name="startDate" [value]="action.subscription.startDate ?? ''"

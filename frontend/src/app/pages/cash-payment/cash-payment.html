@@ -20,6 +20,12 @@
                 <dt>Séances incluses</dt>
                 <dd>{{ plan.sessionCount }}</dd>
               </div>
+              @if (allocationLabel(plan); as allocation) {
+                <div>
+                  <dt>Répartition</dt>
+                  <dd>{{ allocation }}</dd>
+                </div>
+              }
               <div>
                 <dt>Validité</dt>
                 <dd>{{ validityLabel(plan) }}</dd>
@@ -60,7 +66,7 @@
         @for (line of lines(); track $index; let index = $index) {
           <li>
             <div>
-              <strong>{{ line.plan.activityType }} : {{ line.plan.name }}</strong>
+              <strong>{{ activityLabel(line.plan) }} : {{ line.plan.name }}</strong>
               @if (line.plan.validityDuration === 0) {
                 <label class="session-date">
                   Séance unique, date de la séance

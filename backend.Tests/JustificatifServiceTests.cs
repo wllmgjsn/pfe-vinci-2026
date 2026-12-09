@@ -69,6 +69,26 @@ public sealed class JustificatifServiceTests
     }
 
     [Fact]
+    public async Task AcceptingMixedAquapowerJustificationRestoresTheSecondaryCredit()
+    {
+        await using var db = CreateDatabase();
+        var (client, subscription, session) = await SeedAsync(db);
+        subscription.Plan.SecondaryActivityType = ActivityType.Aquapower;
+        subscription.Plan.SecondarySessionCount = 5;
+        subscription.SecondarySessionsUsed = 1;
+        session.ActivityType = ActivityType.Aquapower;
+        await db.SaveChangesAsync();
+        await CancelLateAsync(db, client, session, withJustification: true);
+
+        var status = await ServiceFor(db).DecideAsync(
+            client.Id, session.Id, accepted: true, CancellationToken.None);
+
+        Assert.Equal(JustificatifDecisionStatus.Decided, status);
+        Assert.Equal(0, subscription.SessionsUsed);
+        Assert.Equal(0, subscription.SecondarySessionsUsed);
+    }
+
+    [Fact]
     public async Task RefusingKeepsTheCreditConsumedAndDeletesTheFile()
     {
         await using var db = CreateDatabase();
