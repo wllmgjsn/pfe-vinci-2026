@@ -44,6 +44,7 @@ const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
   Active: 'Actif',
   Expired: 'Expiré',
   Refunded: 'Remboursé',
+  Removed: 'Supprimé',
 };
 
 const ATTENDANCE_STATUS_LABELS: Readonly<Record<string, string>> = {
