@@ -9,7 +9,7 @@ import { Welcome } from '../shared/welcome/welcome';
 @Component({
   imports: [FormsModule, RouterLink, Welcome],
   templateUrl: './login.html',
-  // Une fois connecté, l'écran d'accueil occupe toute la largeur.
+  // The welcome screen spans the full width after sign-in.
   host: { '[class.account-card]': '!session()' },
 })
 export class Login implements OnInit {
@@ -31,7 +31,7 @@ export class Login implements OnInit {
     try {
       await firstValueFrom(this.accountApi.session().pipe(timeout(5000)));
     } catch {
-      // Pas de session : le formulaire reste affiché.
+      // The form stays visible when there is no session.
     } finally {
       this.checkingSession.set(false);
     }

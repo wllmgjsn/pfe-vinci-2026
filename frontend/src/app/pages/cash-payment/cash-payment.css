@@ -172,7 +172,7 @@ dd {
   width: 3rem;
   height: 1.6rem;
   margin: 0;
-  /* Sans la bordure globale des champs, qui décale le bouton rond. */
+  /* Omits the global field border, which would shift the round button. */
   padding: 0;
   border: 0;
   border-radius: 999px;

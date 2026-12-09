@@ -23,7 +23,7 @@ import { Activity } from '../../core/schedule-api.service';
 import { Ui } from '../../core/ui.service';
 import { WeekGrid, WeekGridClosure } from '../../shared/week-grid/week-grid';
 
-/** Séance du brouillon, identifiée localement par key. */
+/** Draft session identified locally by key. */
 interface DraftSession extends PlannedSession {
   key: number;
 }
@@ -67,7 +67,7 @@ function minutesOfDay(date: Date): number {
   return date.getHours() * 60 + date.getMinutes();
 }
 
-/** UC13 : générer le planning à partir de la semaine type. Rien n'est enregistré avant la confirmation. */
+/** UC13: generates the schedule from the typical week. Saving happens after confirmation. */
 @Component({
   selector: 'app-planning',
   imports: [DatePipe, FormsModule, WeekGrid],
@@ -113,7 +113,7 @@ export class Planning {
     return starts;
   });
 
-  /** Fermetures de la période, plus les jours hors période affichés comme fermés. */
+  /** Closures within the period, plus out-of-period days displayed as closed. */
   protected readonly gridClosures = computed<WeekGridClosure[]>(() => {
     const period = this.period();
     if (!period) return [];
@@ -151,7 +151,7 @@ export class Planning {
     }
   }
 
-  /** Retour à l'étape 1, nombre de semaines conservé. Demande confirmation s'il y a un brouillon. */
+  /** Returns to step 1 and preserves the week count. Prompts for confirmation if a draft exists. */
   protected async restart(): Promise<void> {
     if (
       this.draft().length > 0 &&

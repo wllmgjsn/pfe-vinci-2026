@@ -1,13 +1,13 @@
 import { formatDate } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, model, OnInit, signal } from '@angular/core';
 
-/** Période choisie, dates "yyyy-MM-dd". end null tant que la fin n'est pas choisie. */
+/** Selected range with dates in "yyyy-MM-dd". end stays null until an end date is selected. */
 export interface DateRange {
   start: string | null;
   end: string | null;
 }
 
-/** Période déjà prise, affichée hachurée et non cliquable. Dates "yyyy-MM-dd", bornes incluses. */
+/** Unavailable range shown with hatching and disabled selection. Dates use the inclusive "yyyy-MM-dd" format. */
 export interface BlockedRange {
   startDate: string;
   endDate: string;
@@ -42,8 +42,8 @@ function addDays(key: string, days: number): string {
 }
 
 /**
- * Calendrier d'un mois (lundi → dimanche) pour choisir une période :
- * 1er clic = début, 2e clic = fin (avant le début, il devient le nouveau début), deux clics sur le même jour = un seul jour.
+ * A month calendar from Monday through Sunday for selecting a date range.
+ * The first click selects the start. The second selects the end or resets the start if earlier. Clicking the same day twice selects one day.
  */
 @Component({
   selector: 'app-range-calendar',
@@ -53,14 +53,14 @@ function addDays(key: string, days: number): string {
 export class RangeCalendar implements OnInit {
   private readonly locale = inject(LOCALE_ID);
 
-  /** Premier jour sélectionnable. */
+  /** First selectable day. */
   readonly min = input.required<string>();
-  /** Dernier jour sélectionnable comme fin. */
+  /** Last selectable end date. */
   readonly max = input.required<string>();
-  /** Dernier jour sélectionnable comme début (par défaut : max). */
+  /** Last selectable start date, defaulting to max. */
   readonly startMax = input<string | null>(null);
   readonly blocked = input<BlockedRange[]>([]);
-  /** Jour ("yyyy-MM-dd") dont le mois s'affiche à l'ouverture quand aucune date n'est choisie (par défaut : min). */
+  /** Day in "yyyy-MM-dd" whose month opens if no date has been selected, defaulting to min. */
   readonly initialMonth = input<string | null>(null);
   readonly value = model<DateRange>({ start: null, end: null });
 
@@ -72,7 +72,7 @@ export class RangeCalendar implements OnInit {
   protected readonly canGoBack = computed(() => this.monthKey(this.month()) > this.min().slice(0, 7));
   protected readonly canGoForward = computed(() => this.monthKey(this.month()) < this.max().slice(0, 7));
 
-  /** Fin la plus tardive possible : avant la prochaine période bloquée après le début, et au plus max. */
+  /** Latest possible end date, before the next blocked period after the start and at most max. */
   private readonly endLimit = computed(() => {
     const start = this.value().start;
     const nextBlocked = this.blocked()

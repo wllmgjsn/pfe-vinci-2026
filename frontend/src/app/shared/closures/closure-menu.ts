@@ -5,7 +5,7 @@ import { ClosureChip } from './closure-chip';
 
 export type ClosureAction = 'edit' | 'duplicate' | 'remove';
 
-/** Action choisie dans le menu, pour une fermeture. */
+/** Action selected in the menu for a closure. */
 export interface ClosureActionEvent {
   action: ClosureAction;
   closure: Closure;
@@ -29,8 +29,8 @@ const ACTIONS: { id: ClosureAction; verb: string; paths: string[] }[] = [
 ];
 
 /**
- * Menu Modifier / Dupliquer / Supprimer des fermetures choisies, identique dans toutes les vues.
- * Modifier et Supprimer sont masqués pour une fermeture passée. Le focus va sur la première action.
+ * Edit, Duplicate, and Delete menu for the selected closures, shared across views.
+ * Edit and Delete are hidden for past closures. Focus moves to the first action.
  */
 @Component({
   selector: 'app-closure-menu',

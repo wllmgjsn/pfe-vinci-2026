@@ -14,11 +14,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AccountApi, AccountProfile } from '../../core/account-api.service';
 import { ClientApi } from '../../core/client-api.service';
+import { Ui } from '../../core/ui.service';
 import { PersonalSubscriptions } from '../personal-subscriptions/personal-subscriptions';
 
 type EditableField = 'firstName' | 'lastName' | 'birthDate' | 'phoneNumber' | 'address';
 type Draft = Record<EditableField, string> & Record<string, string>;
-/** Son propre profil, ou la fiche d'un client dont l'e-mail peut manquer. */
+/** The user's own profile or a client profile whose email may be absent. */
 type Profile = Omit<AccountProfile, 'email'> & { email: string | null };
 
 interface Field {
@@ -31,7 +32,7 @@ interface Field {
   maxLength?: number;
 }
 
-/** Les champs sans inputType ne sont pas modifiables. */
+/** Fields without an inputType are read-only. */
 const FIELDS: Field[] = [
   { key: 'firstName', label: 'Prénom', empty: 'Non communiqué', inputType: 'text', maxLength: 50 },
   { key: 'lastName', label: 'Nom', empty: 'Non communiqué', inputType: 'text', maxLength: 50 },
@@ -43,9 +44,9 @@ const FIELDS: Field[] = [
 ];
 
 /**
- * UC35 : consultation et modification du profil de l'utilisateur connecté.
- * Sur /clients/:id, la même page montre le profil d'un client : modifiable par un admin,
- * en lecture seule pour un étudiant.
+ * UC35: view and edit the signed-in user's profile.
+ * On /clients/:id, the same page shows a client profile and lets admins edit it.
+ * Students have read-only access.
  */
 @Component({
   imports: [DatePipe, FormsModule, PersonalSubscriptions, RouterLink],
@@ -56,6 +57,7 @@ const FIELDS: Field[] = [
 export class ProfilePage implements OnInit {
   private readonly accountApi = inject(AccountApi);
   private readonly clientApi = inject(ClientApi);
+  private readonly ui = inject(Ui);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -63,7 +65,7 @@ export class ProfilePage implements OnInit {
 
   protected readonly session = this.accountApi.current;
   protected readonly fields = FIELDS;
-  /** null : son propre profil. */
+  /** Null means the signed-in user's own profile. */
   protected readonly clientId = this.route.snapshot.paramMap.has('id')
     ? Number(this.route.snapshot.paramMap.get('id'))
     : null;
@@ -71,6 +73,8 @@ export class ProfilePage implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly saving = signal(false);
+  protected readonly deleting = signal(false);
+  protected readonly anonymizationErrors = signal<string[]>([]);
   protected readonly saved = signal(false);
   protected readonly saveErrors = signal<string[]>([]);
   protected readonly editing = signal<ReadonlySet<string>>(new Set());
@@ -101,19 +105,68 @@ export class ProfilePage implements OnInit {
     });
   }
 
-  /** Le backend refuse de toute façon la modification d'un client par un non-admin. */
+  /** The backend restricts client profile updates to admins. */
   protected canEdit(): boolean {
     return this.clientId === null || this.session()?.role === 'Admin';
   }
 
-  /** Valeur affichée : le brouillon pour les champs modifiables, sinon la valeur du profil. */
+  protected canAnonymize(): boolean {
+    return this.clientId !== null
+      && this.session()?.role === 'Admin'
+      && this.profile() !== null;
+  }
+
+  protected async anonymizeClient(): Promise<void> {
+    const clientId = this.clientId;
+    if (clientId === null || !this.canAnonymize() || this.deleting()) return;
+
+    const confirmed = await this.ui.confirmer(
+      'Supprimer ce client et anonymiser ses données personnelles ? Cette action est irréversible.',
+      true,
+    );
+    if (!confirmed) return;
+
+    this.deleting.set(true);
+    this.anonymizationErrors.set([]);
+    this.clientApi.anonymize(clientId).subscribe({
+      next: () => {
+        this.ui.afficher('Le client a été désactivé et ses données personnelles anonymisées.');
+        void this.router.navigateByUrl('/search-client');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.deleting.set(false);
+        if (error.status === 401) {
+          void this.router.navigateByUrl('/connexion');
+          return;
+        }
+
+        const body = error.error as {
+          blockers?: { code: string; count: number }[];
+        } | null;
+        const blockers = body?.blockers ?? [];
+        if (error.status === 409 && blockers.length > 0) {
+          this.anonymizationErrors.set(blockers.map(({ code, count }) =>
+            this.anonymizationBlockerMessage(code, count)));
+          return;
+        }
+
+        this.anonymizationErrors.set([
+          error.status === 409
+            ? 'Ce client a déjà été anonymisé.'
+            : 'La suppression a échoué. Réessayez dans un instant.'
+        ]);
+      },
+    });
+  }
+
+  /** Shows the draft value for editable fields and the profile value otherwise. */
   protected value(profile: Profile, field: Field): string {
     return field.inputType
       ? this.draft[field.key as EditableField]
       : (profile[field.key as 'email' | 'createdAt'] ?? '');
   }
 
-  /** Ouvre ou referme un champ ; à l'ouverture, le curseur est placé dedans. */
+  /** Toggles a field and moves the cursor into it when opened. */
   protected toggle(key: string): void {
     const opening = !this.editing().has(key);
     this.editing.update((current) => {
@@ -122,7 +175,7 @@ export class ProfilePage implements OnInit {
       return next;
     });
     if (opening) {
-      // La saisie n'existe dans la page qu'après le prochain rendu.
+      // The input is added to the DOM on the next render.
       afterNextRender(
         () => this.host.nativeElement.querySelector<HTMLInputElement>(`input[aria-labelledby="label-${key}"]`)?.focus(),
         { injector: this.injector },
@@ -130,7 +183,7 @@ export class ProfilePage implements OnInit {
     }
   }
 
-  /** Vrai dès qu'un champ diffère de ce que le backend a renvoyé. */
+  /** True once any field differs from the value returned by the backend. */
   protected hasChanges(): boolean {
     const original = this.toDraft(this.profile());
     return (Object.keys(original) as EditableField[]).some(
@@ -149,7 +202,7 @@ export class ProfilePage implements OnInit {
     const changes = {
       firstName,
       lastName,
-      // Le backend attend null, et non une chaîne vide, pour une date absente.
+      // The backend expects null for a missing date rather than an empty string.
       birthDate: birthDate || null,
       phoneNumber,
       address,
@@ -190,5 +243,19 @@ export class ProfilePage implements OnInit {
       phoneNumber: profile?.phoneNumber ?? '',
       address: profile?.address ?? '',
     };
+  }
+
+  private anonymizationBlockerMessage(code: string, count: number): string {
+    const quantity = count === 1 ? '1 élément' : `${count} éléments`;
+    switch (code) {
+      case 'future_reservations':
+        return `${quantity} : réservation(s) future(s) à traiter avant l’anonymisation.`;
+      case 'justificatifs':
+        return `${quantity} : justificatif(s) à traiter avant l’anonymisation.`;
+      case 'identifying_notifications':
+        return `${quantity} : notification(s) identifiante(s) à traiter avant l’anonymisation.`;
+      default:
+        return `${quantity} à traiter avant l’anonymisation.`;
+    }
   }
 }

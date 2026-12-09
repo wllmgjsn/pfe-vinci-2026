@@ -100,10 +100,22 @@ public sealed class AuthorizationTests
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/timeslots?activity=Aquabike", Role.Student)).StatusCode);
 
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/clients/1", Role.Student, method: HttpMethod.Delete)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await SendAsRole(client, "/api/clients/1", Role.Admin, method: HttpMethod.Delete)).StatusCode);
+
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsRole(client, "/api/subscriptions/me", Role.Client)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/subscriptions/me", Role.Admin)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/justificatifs", Role.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/justificatifs", Role.Student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/justificatifs", Role.Client)).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsRole(client, "/api/staff-accounts", Role.Admin)).StatusCode);
@@ -206,9 +218,10 @@ public sealed class AuthorizationTests
         HttpClient client,
         string path,
         Role? role,
-        int userId = 1)
+        int userId = 1,
+        HttpMethod? method = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Get, path);
         if (role is not null)
         {
             request.Headers.Add("X-Test-Role", role.Value.ToString());
@@ -235,6 +248,7 @@ public sealed class AuthorizationTests
                 services.AddScoped<SessionService>();
                 services.AddScoped<BookingService>();
                 services.AddScoped<ReservationHistoryService>();
+                services.AddScoped<JustificatifService>();
                 services.AddScoped<SubscriptionService>();
                 services.AddScoped<SubscriptionPurchaseService>();
                 services.AddScoped<TimeSlotService>();
@@ -255,6 +269,7 @@ public sealed class AuthorizationTests
                     endpoints.MapSubscriptionPlanEndpoints();
                     endpoints.MapSessionEndpoints();
                     endpoints.MapReservationHistoryEndpoints();
+                    endpoints.MapJustificatifEndpoints();
                     endpoints.MapClientEndpoints();
                     endpoints.MapAccountEndpoints();
                     endpoints.MapSubscriptionEndpoints();

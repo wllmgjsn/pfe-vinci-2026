@@ -328,7 +328,7 @@ h2::first-letter {
     text-align: right;
   }
 
-  /* L'en-tête et les boutons occupent toute la largeur de la carte. */
+  /* The header and buttons span the full width of the card. */
   .client-session-card .session-card-header,
   .client-booking-actions {
     flex-basis: 100%;

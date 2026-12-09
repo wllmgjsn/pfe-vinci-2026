@@ -91,12 +91,31 @@
         <p class="feedback success" role="status">{{ clientId === null ? 'Vos informations ont été sauvegardées.' : 'Les informations ont été sauvegardées.' }}</p>
       }
 
+      @if (anonymizationErrors().length) {
+        <div class="feedback error" role="alert">
+          @for (message of anonymizationErrors(); track message) {
+            <div>{{ message }}</div>
+          }
+        </div>
+      }
+
       @if (canEdit()) {
-        <button type="submit" class="save" [disabled]="saving() || !hasChanges()">
+        <button type="submit" class="save" [disabled]="saving() || deleting() || !hasChanges()">
           {{ saving() ? 'Sauvegarde…' : clientId === null ? 'Sauvegarder mes informations' : 'Sauvegarder les informations' }}
         </button>
       }
     </form>
+
+    @if (canAnonymize()) {
+      <button
+        type="button"
+        class="danger anonymize"
+        [disabled]="deleting()"
+        (click)="anonymizeClient()"
+      >
+        {{ deleting() ? 'Suppression…' : 'Supprimer le client' }}
+      </button>
+    }
   } @else if (error()) {
     <p class="feedback error" role="alert">{{ error() }}</p>
   }

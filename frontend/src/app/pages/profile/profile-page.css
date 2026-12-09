@@ -1,4 +1,4 @@
-/* Carte plus large que les autres pages (.account-card fait 560px). */
+/* Wider card than on other pages, where .account-card is 560px wide. */
 :host {
   width: min(100%, 960px);
   margin: 0 auto;
@@ -18,7 +18,7 @@
   gap: 0.5rem;
 }
 
-/* Version plus compacte en hauteur pour que la page tienne sans défiler. */
+/* Reduces the vertical height so the page fits without scrolling. */
 .card {
   padding: clamp(20px, 3vw, 32px) clamp(20px, 4vw, 40px);
 }
@@ -31,7 +31,7 @@
   margin: 6px 0 20px;
 }
 
-/* 3 colonnes : Prénom | Nom | Naissance, E-mail (×2) | Téléphone, Adresse (×2) | Membre depuis. */
+/* Three columns: first name, last name, date of birth. Email spans two columns beside phone, and address spans two beside membership date. */
 .profile {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -49,7 +49,7 @@
   margin-bottom: 0.3rem;
 }
 
-/* Chaque information est dans une boîte, le crayon au bout à droite. */
+/* Each field has its own box with an edit icon at the right edge. */
 .profile dd.box {
   display: flex;
   align-items: center;
@@ -81,7 +81,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Le champ de saisie se fond dans la boîte : c'est la boîte qui porte la bordure. */
+/* The input blends into its containing box, which supplies the border. */
 .card .box input {
   flex: 1;
   min-width: 0;
@@ -102,7 +102,7 @@
   font-style: italic;
 }
 
-/* Remet à zéro le style des boutons de .card pour le petit crayon. */
+/* Resets the .card button styling for the small edit icon. */
 .card .pencil {
   flex: none;
   display: inline-flex;
@@ -131,7 +131,12 @@
   margin-top: 1.25rem;
 }
 
-/* Le bouton ne prend pas toute la largeur de la carte, aligné à droite. */
+.anonymize {
+  display: block;
+  margin: 1rem 0 0 auto;
+}
+
+/* The button is right-aligned and narrower than the card. */
 .save {
   display: block;
   margin-left: auto;
@@ -152,7 +157,7 @@
   }
 }
 
-/* Grisé tant qu'aucune information n'a été modifiée. */
+/* Greyed out until a field is edited. */
 .card .save:disabled {
   background: #c8d2d4;
   color: #6b7c80;

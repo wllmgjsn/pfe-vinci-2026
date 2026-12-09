@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Services;
 
-/// <summary>UC15, UC29, UC30, UC42 : périodes de fermeture du centre ou d'une activité.</summary>
+/// <summary>UC15, UC29, UC30, UC42: periods when the centre or an activity is closed.</summary>
 public class ClosureService
 {
     public const int ReasonMaxLength = 255;
@@ -24,7 +24,7 @@ public class ClosureService
         _sessionService = sessionService;
     }
 
-    /// <summary>Fermetures qui touchent l'année, triées par date de début.</summary>
+    /// <summary>Closures that overlap the year, sorted by start date.</summary>
     public Task<List<Closure>> GetByYearAsync(int year, CancellationToken cancellationToken)
     {
         var first = new DateOnly(year, 1, 1);
@@ -38,8 +38,8 @@ public class ClosureService
     }
 
     /// <summary>
-    /// Séances programmées et pas encore commencées de la période, et leurs inscrits.
-    /// Activités vides ou toutes : tout le centre.
+    /// Scheduled sessions in the period that have yet to start, and their participants.
+    /// An empty activity list or a list of all activities covers the entire centre.
     /// </summary>
     public async Task<ClosureImpactResponse> GetImpactAsync(
         DateOnly startDate,
@@ -56,8 +56,8 @@ public class ClosureService
     }
 
     /// <summary>
-    /// Crée une fermeture de tout le centre (aucune activité ou toutes) ou une fermeture par activité,
-    /// dans la même transaction.
+    /// Creates a centre-wide closure if no activities or all activities are selected, or one closure per activity,
+    /// in the same transaction.
     /// </summary>
     public Task<SaveClosureResult> CreateAsync(CreateClosuresRequest request, CancellationToken cancellationToken)
     {
@@ -70,7 +70,7 @@ public class ClosureService
             null, request.StartDate, request.EndDate, request.Reason, Targets(request.ActivityTypes), cancellationToken);
     }
 
-    /// <summary>Modifie une seule fermeture, y compris son activité (null = tout le centre).</summary>
+    /// <summary>Updates one closure, including its activity. A null activity means the entire centre.</summary>
     public Task<SaveClosureResult> UpdateAsync(int id, ClosureRequest request, CancellationToken cancellationToken)
     {
         if (request.ActivityType is { } activity && !Enum.IsDefined(activity))
@@ -83,8 +83,8 @@ public class ClosureService
     }
 
     /// <summary>
-    /// Enregistre une fermeture par cible, puis annule dans la même transaction les séances programmées et
-    /// pas encore commencées de la période, pour les activités concernées. Les séances déjà annulées le restent.
+    /// Saves one closure per target and cancels scheduled sessions within the same transaction
+    /// for the affected activities and dates, provided the sessions have yet to start. Existing cancellations are preserved.
     /// </summary>
     private async Task<SaveClosureResult> SaveAsync(
         int? id,
@@ -197,7 +197,7 @@ public class ClosureService
         return new SaveClosureResult(SaveClosureStatus.Saved, closures, cancelled, notified);
     }
 
-    /// <summary>Supprime la fermeture. Les séances qu'elle avait annulées le restent.</summary>
+    /// <summary>Deletes the closure. Sessions it cancelled remain cancelled.</summary>
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken)
     {
         var closure = await _db.Closures.FindAsync([id], cancellationToken);
@@ -218,7 +218,7 @@ public class ClosureService
         return true;
     }
 
-    /// <summary>Une cible null (tout le centre) si aucune ou toutes les activités sont demandées, sinon une par activité.</summary>
+    /// <summary>Returns a single null target for the entire centre if no activities or all activities are requested, otherwise one target per activity.</summary>
     private static IReadOnlyList<ActivityType?> Targets(IReadOnlyList<ActivityType>? activities)
     {
         var distinct = (activities ?? []).Distinct().Order().ToList();
@@ -227,7 +227,7 @@ public class ClosureService
             : distinct.Select(a => (ActivityType?)a).ToList();
     }
 
-    /// <summary>Activités dont les séances sont annulées ; null = toutes.</summary>
+    /// <summary>Activities whose sessions are cancelled. A null value means all activities.</summary>
     private static IReadOnlyList<ActivityType>? Scope(IReadOnlyList<ActivityType?> targets) =>
         targets.Any(t => t is null) ? null : targets.Select(t => t!.Value).ToList();
 

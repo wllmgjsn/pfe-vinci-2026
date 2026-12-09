@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, tap } from 'rxjs';
 import { ClientApi, ClientSearchResult } from '../../core/client-api.service';
 
-/** UC31 : recherche d'un client par les admins et les étudiants. */
+/** UC31: client search for admins and students. */
 @Component({
   imports: [RouterLink],
   templateUrl: './search-client.html',
@@ -40,7 +40,7 @@ export class SearchClient {
           this.error.set('');
           this.pending.set(query !== '');
         }),
-        // switchMap abandonne la réponse d'une saisie dépassée.
+        // switchMap discards the response for an outdated search query.
         switchMap((query) =>
           query
             ? this.clientApi.search(query).pipe(

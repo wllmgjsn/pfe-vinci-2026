@@ -36,13 +36,13 @@ body {
     sans-serif;
 }
 
-/* Page réduite à une seule carte (titre compris) : pas de panneau autour.
-   Ici et non dans app.css, car la carte appartient au composant de la page. */
+/* A page with a single card containing its title has no surrounding panel.
+   This rule lives here because the card belongs to the page component. */
 main:has(> * > section.card:only-child) {
   background: transparent;
 }
 
-/* Écran d'accueil après connexion : sans panneau, directement sur le fond commun. */
+/* The signed-in welcome screen appears directly on the shared background. */
 app-root main:has(.accueil) {
   width: 100%;
   max-width: none;
@@ -433,7 +433,7 @@ th {
   }
 }
 
-/* Fondu entre les pages. Sans effet sur les navigateurs qui ne le gèrent pas. */
+/* Fades between pages in browsers that support the transition. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.25s;
@@ -446,7 +446,7 @@ th {
   }
 }
 
-/* Symbole « i » et sa bulle ; le parent positionné donne sa largeur à la bulle. */
+/* The positioned parent determines the width of the information icon's tooltip. */
 .info {
   display: inline-grid;
   width: 1.15rem;

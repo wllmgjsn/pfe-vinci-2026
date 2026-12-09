@@ -2,13 +2,13 @@ namespace backend.Models;
 
 public class Session
 {
-    /// <summary>Durée d'une séance, en minutes. Un seul bassin : deux séances ne peuvent pas se chevaucher.</summary>
+    /// <summary>Session duration in minutes. The centre has one pool, so sessions cannot overlap.</summary>
     public const int DurationMinutes = 45;
 
-    /// <summary>Nombre de places proposé par défaut pour une nouvelle séance.</summary>
+    /// <summary>Default number of places for a new session.</summary>
     public const int DefaultMaxParticipants = 16;
 
-    /// <summary>Une séance avec ce nombre d'inscrits ou moins est annulée automatiquement (UC50).</summary>
+    /// <summary>Sessions with this many participants or fewer are cancelled automatically (UC50).</summary>
     public const int MaxParticipantsForAutoCancellation = 6;
 
     public int Id { get; set; }

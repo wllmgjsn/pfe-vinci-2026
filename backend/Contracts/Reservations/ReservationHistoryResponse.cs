@@ -7,4 +7,8 @@ public sealed record ReservationHistoryResponse(
     DateTime StartsAt,
     ActivityType ActivityType,
     ReservationStatus Status,
-    string PlanName);
+    string PlanName,
+    // null = no justification; false/true once the staff has decided.
+    bool? JustificationAccepted = null,
+    bool HasJustification = false,
+    bool HasProof = false);
