@@ -84,6 +84,12 @@ export class SubscriptionPlans implements OnInit {
     return plan.validityDuration === 0 ? '/horaires' : ['/formules', plan.id, 'achat'];
   }
 
+  /** A one-off plan opens the schedule on its own activity. */
+  protected choiceQuery(plan: SubscriptionPlan): Record<string, string> | null {
+    const activity = this.activityType();
+    return this.accountApi.current() && plan.validityDuration === 0 && activity ? { activite: activity } : null;
+  }
+
   protected retry(): void {
     const activity = this.activityType();
     if (activity) {
@@ -108,7 +114,7 @@ export class SubscriptionPlans implements OnInit {
         this.error.set(
           error instanceof HttpErrorResponse && error.status === 0
             ? 'Impossible de joindre le serveur. Vérifiez que le backend est démarré.'
-            : 'Les formules n’ont pas pu être chargées. Réessaiez plus tard.',
+            : 'Les formules n’ont pas pu être chargées. Réessayez plus tard.',
         );
       }
     } finally {
