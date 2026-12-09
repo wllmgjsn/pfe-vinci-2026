@@ -2,12 +2,12 @@ import { afterNextRender, Component, computed, ElementRef, inject, input, viewCh
 
 /** Each bubble's offset from the centre in rem, its diameter, and its starting position. */
 const BULLES = [
-  { x: -10, y: -4, taille: 3, delai: 0.4 },
-  { x: 8, y: -6, taille: 1.6, delai: 0.55 },
-  { x: 11, y: 0.5, taille: 3.6, delai: 0.45 },
-  { x: 7, y: 5.5, taille: 1.2, delai: 0.65 },
-  { x: -8, y: 4.5, taille: 2.2, delai: 0.5 },
-  { x: -12.5, y: 1, taille: 0.9, delai: 0.7 },
+  { x: -10, y: -4, taille: 3, delai: 0.39 },
+  { x: 8, y: -6, taille: 1.6, delai: 0.54 },
+  { x: 11, y: 0.5, taille: 3.6, delai: 0.44 },
+  { x: 7, y: 5.5, taille: 1.2, delai: 0.64 },
+  { x: -8, y: 4.5, taille: 2.2, delai: 0.49 },
+  { x: -12.5, y: 1, taille: 0.9, delai: 0.69 },
 ];
 
 const ROLES: Record<string, string> = {

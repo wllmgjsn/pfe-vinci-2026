@@ -12,7 +12,7 @@ ul {
 }
 
 li {
-  padding: 1rem 1.2rem;
+  padding: var(--padding-ligne);
   border: 1px solid #d6e8e8;
   border-radius: 12px;
   background: #fff;

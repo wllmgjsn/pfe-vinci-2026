@@ -54,7 +54,7 @@ article img {
 }
 
 article div {
-  padding: 1rem 1.25rem;
+  padding: var(--padding-carte);
 }
 
 .accroche {

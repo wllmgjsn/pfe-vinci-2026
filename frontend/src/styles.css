@@ -25,6 +25,10 @@
   --verre-fond-page: rgb(255 255 255 / 0.72);
   --verre-bord: 1px solid rgb(255 255 255 / 0.8);
   --verre-ombre: 0 10px 30px rgb(0 80 87 / 0.08);
+  /* Shared inner spacing: page panels, white cards, then list rows. The dashboard keeps its own. */
+  --padding-panneau: clamp(1.25rem, 3vw, 2rem);
+  --padding-carte: clamp(1rem, 2.5vw, 1.5rem);
+  --padding-ligne: 0.9rem 1.1rem;
   color-scheme: light;
 }
 
@@ -184,7 +188,7 @@ input[type='radio'] {
   background: #fff;
   border: 1px solid var(--bord);
   border-radius: 1rem;
-  padding: 1rem 1.25rem;
+  padding: var(--padding-carte);
   margin-bottom: 0.75rem;
 }
 
@@ -336,7 +340,7 @@ th {
 
 .card {
   box-sizing: border-box;
-  padding: clamp(24px, 5vw, 44px);
+  padding: var(--padding-panneau);
   border: 1px solid #d6e8e8;
   border-radius: 20px;
   background: #fff;

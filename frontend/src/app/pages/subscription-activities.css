@@ -31,7 +31,7 @@ h1 {
   flex-direction: column;
   justify-content: space-between;
   gap: 1.5rem;
-  padding: clamp(1.25rem, 3vw, 1.75rem);
+  padding: var(--padding-carte);
   border: 1px solid #d6e8e8;
   border-top: 4px solid #a8ea08;
   border-radius: 16px;

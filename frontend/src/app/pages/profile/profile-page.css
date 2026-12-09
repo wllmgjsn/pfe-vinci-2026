@@ -18,9 +18,9 @@
   gap: 0.5rem;
 }
 
-/* Reduces the vertical height so the page fits without scrolling. */
+/* Inside the page panel, so it uses the card spacing rather than the panel one. */
 .card {
-  padding: clamp(20px, 3vw, 32px) clamp(20px, 4vw, 40px);
+  padding: var(--padding-carte);
 }
 
 .card h1 {

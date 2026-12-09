@@ -20,7 +20,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem 1rem;
+  padding: var(--padding-ligne);
   border: 1px solid var(--bord);
   border-radius: 0.8rem;
   background: #fff;
