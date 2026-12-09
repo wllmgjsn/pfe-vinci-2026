@@ -75,7 +75,7 @@ export class ReservationHistory implements OnInit {
       this.upcomingReservations.update((items) =>
         items.filter((item) => item.sessionId !== reservation.sessionId),
       );
-      // L'annulation qui vient d'être faite est l'action la plus récente : elle passe en tête.
+      // Moves the newly cancelled reservation to the top as the most recent action.
       this.reservations.update((items) => [
         { ...reservation, status: 'Cancelled' as const },
         ...items.filter((item) => item.sessionId !== reservation.sessionId),

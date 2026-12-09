@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: center;
   gap: 2rem;
-  /* Même cadre que le panneau des pages Formules et Horaire. */
+  /* Uses the same panel frame as the Plans and Schedule pages. */
   width: min(35rem, calc(100% - 2rem));
   min-height: 34rem;
   margin: 2rem auto;
@@ -37,12 +37,12 @@ h1 {
 }
 
 .logo {
-  position: relative; /* devant les bulles : elles sortent de derrière */
+  position: relative; /* In front of the bubbles so they emerge from behind. */
   z-index: 1;
   animation: se-ranger 0.45s 1.5s ease-in-out both;
 }
 
-/* Le fichier du logo est blanc : il sert de pochoir pour le teinter en pétrole. */
+/* The white logo file acts as a mask for the teal tint. */
 .logo span {
   display: block;
   width: min(7.5rem, 26vw);
@@ -52,7 +52,7 @@ h1 {
   animation: grandir 0.45s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 
-/* Bulle graphique : un simple anneau pétrole, visible sur le cadre clair. */
+/* Decorative bubble drawn as a teal ring visible against the light frame. */
 .bulle {
   position: absolute;
   top: calc(50% + 0.75rem - var(--taille) / 2);
@@ -62,7 +62,7 @@ h1 {
   border: 2px solid rgb(0 80 87 / 0.5);
   border-radius: 50%;
   pointer-events: none;
-  /* Trois mouvements superposés pour une trajectoire courbe et continue. */
+  /* Combines three motions to produce a smooth curved path. */
   animation:
     ecarter 1.7s var(--delai) cubic-bezier(0.22, 1, 0.36, 1) both,
     flotter 1.9s var(--delai) ease-in-out both,
@@ -102,21 +102,21 @@ h1 {
   }
 }
 
-/* Le logo est d'abord grand et bas, puis remonte pour laisser place aux boutons. */
+/* The logo starts large and low, then moves up to make room for the buttons. */
 @keyframes se-ranger {
   from {
     transform: translateY(0.75rem) scale(1.3);
   }
 }
 
-/* Part du centre, derrière le logo, et reste autour de lui. */
+/* Starts at the centre behind the logo and stays around it. */
 @keyframes ecarter {
   from {
     translate: 0 0;
     scale: 0.3;
   }
   to {
-    /* Se resserre sur les petits écrans. */
+    /* Uses a tighter layout on small screens. */
     translate: calc(var(--x) * min(1rem, 3vw)) var(--y);
     scale: 1;
   }
@@ -146,7 +146,7 @@ h1 {
   }
 }
 
-/* Sans animation : contenu affiché directement, sans bulles. */
+/* Reduced motion shows the content immediately and hides the bubbles. */
 @media (prefers-reduced-motion: reduce) {
   header,
   .logo,

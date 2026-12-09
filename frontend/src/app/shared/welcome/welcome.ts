@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-/** Écart par rapport au centre (en rem), diamètre et départ de chaque bulle. */
+/** Each bubble's offset from the centre in rem, its diameter, and its starting position. */
 const BULLES = [
   { x: -10, y: -4, taille: 3, delai: 0.4 },
   { x: 8, y: -6, taille: 1.6, delai: 0.55 },
@@ -16,7 +16,7 @@ const ROLES: Record<string, string> = {
   Student: 'Étudiant',
 };
 
-/** Écran d'accueil animé affiché après la connexion. */
+/** Animated welcome screen displayed after sign-in. */
 @Component({
   selector: 'app-welcome',
   imports: [RouterLink],
@@ -31,7 +31,7 @@ export class Welcome {
 
   protected readonly roleLabel = computed(() => ROLES[this.role()] ?? this.role());
 
-  /** Raccourci propre au rôle, en plus de l'horaire. */
+  /** Role-specific shortcut alongside the schedule. */
   protected readonly shortcut = computed(() => {
     switch (this.role()) {
       case 'Client':

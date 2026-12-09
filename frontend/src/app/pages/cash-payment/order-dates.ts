@@ -2,14 +2,14 @@ import { ActivityPlan } from '../../core/subscription-plan-api.service';
 
 export interface OrderLine {
   plan: ActivityPlan;
-  /** Jour de la séance unique, 'YYYY-MM-DD' ; null pour une formule, sans date avant réservation. */
+  /** Day of the one-off session in 'YYYY-MM-DD'. Null for a pack, which has no date before booking. */
   date: string | null;
 }
 
 export function orderLines(
   selected: ActivityPlan[],
   today: string,
-  /** Jour choisi par position dans la commande, pour les séances uniques ; aujourd'hui par défaut. */
+  /** Selected day for each one-off by order position, defaulting to today. */
   oneOffDates: (string | undefined)[] = [],
 ): OrderLine[] {
   return selected.map((plan, index) => ({

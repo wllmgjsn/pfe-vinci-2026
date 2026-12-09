@@ -6,7 +6,7 @@ import { Activity } from '../../core/schedule-api.service';
 import { DayOfWeek, TimeSlot, TimeSlotApi } from '../../core/time-slot-api.service';
 import { Ui } from '../../core/ui.service';
 
-/** UC13 : gérer les créneaux de la semaine type. */
+/** UC13: manage time slots in the typical week. */
 @Component({
   selector: 'app-time-slots',
   imports: [FormsModule],
