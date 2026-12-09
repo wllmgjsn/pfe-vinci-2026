@@ -85,7 +85,7 @@ export class SubscriptionPlans implements OnInit {
   }
 
   /** A one-off plan opens the schedule on its own activity. */
-  protected choiceQuery(plan: SubscriptionPlan): Record<string, string> | null {
+  protected choiceQuery(plan: ActivityPlan): Record<string, string> | null {
     const activity = this.activityType();
     return this.accountApi.current() && plan.validityDuration === 0 && activity ? { activite: activity } : null;
   }
