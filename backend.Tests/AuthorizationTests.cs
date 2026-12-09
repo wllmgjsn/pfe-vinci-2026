@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json.Serialization;
 using backend.Data;
 using backend.Endpoints;
 using backend.Models;
@@ -80,6 +81,50 @@ public sealed class AuthorizationTests
             ["Aquabike", "Aquagym", "Aquapower"],
             plans.Select(plan => plan.ActivityType));
         Assert.DoesNotContain(plans, plan => plan.Name == "Inactive pack");
+    }
+
+    [Fact]
+    public async Task AdminCanCreateAndDeactivateMixedSubscriptionPlans()
+    {
+        using var server = CreateServer();
+        using var client = server.CreateClient();
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/admin/subscription-plans")
+        {
+            Content = JsonContent.Create(new
+            {
+                activityType = "Aquabike",
+                name = "5 Aquabike + 5 Aquapower - 15 semaines",
+                price = 130m,
+                sessionCount = 10,
+                validityDuration = 15,
+                durationUnit = "Week",
+                secondaryActivityType = "Aquapower",
+                secondarySessionCount = 5
+            })
+        };
+        create.Headers.Add("X-Test-Role", Role.Admin.ToString());
+        using var created = await client.SendAsync(create);
+        var plan = await created.Content.ReadFromJsonAsync<ActivityPlanResponse>();
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.NotNull(plan);
+        Assert.Equal("Aquapower", plan.SecondaryActivityType);
+        Assert.Equal(5, plan.SecondarySessionCount);
+
+        using var deactivate = new HttpRequestMessage(
+            HttpMethod.Delete, $"/api/admin/subscription-plans/{plan.Id}");
+        deactivate.Headers.Add("X-Test-Role", Role.Admin.ToString());
+        using var deactivated = await client.SendAsync(deactivate);
+        Assert.Equal(HttpStatusCode.NoContent, deactivated.StatusCode);
+
+        using var managed = await SendAsRole(client, "/api/admin/subscription-plans", Role.Admin);
+        var managedPlans = await managed.Content.ReadFromJsonAsync<ActivityPlanResponse[]>();
+        Assert.Equal(HttpStatusCode.OK, managed.StatusCode);
+        Assert.Contains(managedPlans!, item => item.Id == plan.Id && !item.IsActive);
+
+        using var publicPlans = await client.GetAsync("/api/subscription-plans");
+        var availablePlans = await publicPlans.Content.ReadFromJsonAsync<ActivityPlanResponse[]>();
+        Assert.DoesNotContain(availablePlans!, item => item.Id == plan.Id);
     }
 
     [Fact]
@@ -248,6 +293,8 @@ public sealed class AuthorizationTests
                     .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
                         TestAuthenticationHandler.SchemeName, _ => { });
                 services.AddAuthorization(AuthorizationConfiguration.Configure);
+                services.ConfigureHttpJsonOptions(options =>
+                    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
             })
             .Configure(app =>
             {

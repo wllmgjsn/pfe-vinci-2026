@@ -88,7 +88,7 @@ public class SubscriptionService
         _db.Notifications.Add(new Notification
         {
             RecipientId = clientId,
-            Message = $"Votre abonnement {subscription.Plan.ActivityType} a été prolongé jusqu’au " +
+            Message = $"Votre abonnement {subscription.Plan.Name} a été prolongé jusqu’au " +
                 $"{request.NewEndDate:dd'/'MM'/'yyyy}. Motif : {reason}"
         });
 
@@ -162,8 +162,30 @@ public class SubscriptionService
                 oneOffStarts[s.Id].Select(start => (DateTime?)start).FirstOrDefault(),
                 bookable?.From,
                 bookable?.Until,
-                s.ClosureDays);
+                s.ClosureDays,
+                ActivityBalances(s));
         }).ToList();
+    }
+
+    public static IReadOnlyList<SubscriptionActivityBalance> ActivityBalances(Subscription subscription)
+    {
+        var plan = subscription.Plan;
+        var balances = new List<SubscriptionActivityBalance>
+        {
+            new(
+                plan.ActivityType,
+                plan.SessionCountFor(plan.ActivityType),
+                subscription.RemainingSessionsFor(plan.ActivityType))
+        };
+        if (plan.SecondaryActivityType is { } secondary)
+        {
+            balances.Add(new(
+                secondary,
+                plan.SessionCountFor(secondary),
+                subscription.RemainingSessionsFor(secondary)));
+        }
+
+        return balances;
     }
 
     // Called once paid (simulated payment now, Stripe webhook later). Only changes a PendingPayment.

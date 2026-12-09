@@ -211,6 +211,9 @@ namespace backend.Migrations
                     b.Property<DateTime>("PurchasedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("SecondarySessionsUsed")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SessionsUsed")
                         .HasColumnType("integer");
 
@@ -228,7 +231,10 @@ namespace backend.Migrations
 
                     b.HasIndex("PlanId");
 
-                    b.ToTable("Subscriptions");
+                    b.ToTable("Subscriptions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Subscription_SecondarySessionsUsed", "\"SecondarySessionsUsed\" >= 0 AND \"SecondarySessionsUsed\" <= \"SessionsUsed\"");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.SubscriptionPlan", b =>
@@ -261,6 +267,13 @@ namespace backend.Migrations
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)");
 
+                    b.Property<string>("SecondaryActivityType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("SecondarySessionCount")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SessionCount")
                         .HasColumnType("integer");
 
@@ -269,7 +282,10 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SubscriptionPlans");
+                    b.ToTable("SubscriptionPlans", t =>
+                        {
+                            t.HasCheckConstraint("CK_SubscriptionPlan_ActivityCredits", "(\"SecondaryActivityType\" IS NULL AND \"SecondarySessionCount\" = 0) OR (\"SecondaryActivityType\" IS NOT NULL AND \"SecondarySessionCount\" > 0 AND \"SecondarySessionCount\" < \"SessionCount\" AND \"SecondaryActivityType\" <> \"ActivityType\")");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.TimeSlot", b =>

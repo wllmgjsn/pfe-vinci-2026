@@ -219,9 +219,12 @@ public class SubscriptionPurchaseService
                 await BookWithAsync(subscription, session, cancellationToken);
             }
 
+            var activities = plan.SecondaryActivityType is { } secondary
+                ? $"{plan.ActivityType} + {secondary}"
+                : plan.ActivityType.ToString();
             purchased.Add(sessionDate is { } date
-                ? $"{plan.ActivityType} · {plan.Name} le {date:dd'/'MM'/'yyyy}"
-                : $"{plan.ActivityType} · {plan.Name}");
+                ? $"{activities} · {plan.Name} le {date:dd'/'MM'/'yyyy}"
+                : $"{activities} · {plan.Name}");
         }
 
         // The client was not there to see it on screen.
@@ -300,7 +303,7 @@ public class SubscriptionPurchaseService
         reservation.SubscriptionId = subscription.Id;
         reservation.Status = ReservationStatus.Confirmed;
         reservation.ReservedAt = DateTime.UtcNow;
-        subscription.SessionsUsed++;
+        subscription.UseSession(session.ActivityType);
         await _db.SaveChangesAsync(cancellationToken);
     }
 
