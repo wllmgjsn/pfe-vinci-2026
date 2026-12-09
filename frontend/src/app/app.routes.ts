@@ -12,6 +12,11 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./pages/home/home').then((page) => page.Home),
   },
+  {
+    path: 'dashboard',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/signed-in-home/signed-in-home').then((page) => page.SignedInHome),
+  },
   { path: 'connexion', loadComponent: () => import('./pages/login').then((page) => page.Login) },
   {
     path: 'mot-de-passe-oublie',

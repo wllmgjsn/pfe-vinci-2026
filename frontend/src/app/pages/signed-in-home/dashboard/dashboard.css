@@ -1,0 +1,153 @@
+:host {
+  --tuile: 8.75rem;
+  --ecart: 0.7rem;
+  display: block;
+  text-align: center;
+}
+
+/* Frosted panel sized to its tiles: at most four per row.
+   No percentage here: it would be ignored when the page measures the column. */
+.panneau {
+  width: fit-content;
+  max-width: calc(4 * var(--tuile) + 3 * var(--ecart) + 2.5rem + 2px);
+  margin-inline: auto;
+  padding: 1.15rem 1.25rem 1.4rem;
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond);
+  box-shadow: var(--verre-ombre);
+}
+
+h2 {
+  margin: 0;
+  color: var(--petrole-fonce);
+  font-size: 1.35rem;
+}
+
+.sous-titre {
+  margin: 0.15rem 0 1.05rem;
+  color: var(--gris);
+  font-size: 0.92rem;
+}
+
+/* Flex rather than grid so an incomplete last row stays centred. */
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ecart);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex: 0 0 var(--tuile);
+}
+
+a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: var(--tuile);
+  padding: 0.9rem 0.55rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(4 58 63 / 0.06);
+  color: var(--petrole-fonce);
+  text-align: center;
+  text-decoration: none;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+a:hover,
+a:focus-visible {
+  box-shadow: 0 10px 24px rgb(4 58 63 / 0.14);
+  transform: translateY(-3px);
+}
+
+/* Rounded square with a Kineline gradient. */
+.icone {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.9rem;
+  color: #fff;
+}
+
+.icone svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.petrole {
+  background: linear-gradient(145deg, #1a7f86, var(--petrole));
+  box-shadow: 0 6px 14px rgb(0 80 87 / 0.35);
+}
+
+.lagon {
+  background: linear-gradient(145deg, #3fb3a8, #0d7a74);
+  box-shadow: 0 6px 14px rgb(13 122 116 / 0.35);
+}
+
+.profond {
+  background: linear-gradient(145deg, var(--petrole), var(--petrole-fonce));
+  box-shadow: 0 6px 14px rgb(4 58 63 / 0.4);
+}
+
+.fluo {
+  background: linear-gradient(145deg, #eeff6a, var(--fluo) 45%, #b9d400);
+  box-shadow: 0 6px 14px rgb(160 185 0 / 0.4);
+  color: var(--petrole-fonce);
+}
+
+.titre {
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+/* Reading order: left to right, then the next row. */
+:host(.anime) li {
+  animation: apparaitre-tuile 0.45s calc(2.8s + var(--i) * 0.09s) ease-out both;
+}
+
+@keyframes apparaitre-tuile {
+  from {
+    opacity: 0;
+    translate: -0.75rem 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .panneau {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.anime) li {
+    animation: none;
+  }
+
+  a {
+    transition: none;
+  }
+
+  a:hover,
+  a:focus-visible {
+    transform: none;
+  }
+}
