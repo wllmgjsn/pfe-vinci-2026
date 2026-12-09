@@ -378,6 +378,7 @@ export class Schedule implements OnInit {
   }
 
   private async submitBooking(sessionId: number, subscriptionId?: number): Promise<void> {
+    const activity = this.sessions().find((session) => session.id === sessionId)?.activityType;
     this.bookingId.set(sessionId);
     this.bookingFeedback.set(null);
     const usesSingleSession = subscriptionId !== undefined
@@ -397,7 +398,8 @@ export class Schedule implements OnInit {
         sessionId,
         text: usesSingleSession
           ? confirmation
-          : `${confirmation} Il vous reste ${credits} séance${credits > 1 ? 's' : ''}.`,
+          : `${confirmation} Il vous reste ${credits} séance${credits > 1 ? 's' : ''}` +
+            `${activity ? ` ${activity}` : ''}.`,
         error: false,
       });
       await this.refreshAfterBooking();

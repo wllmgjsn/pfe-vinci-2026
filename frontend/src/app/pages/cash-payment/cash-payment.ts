@@ -59,10 +59,16 @@ export class CashPayment implements OnInit {
 
   protected readonly activities = computed(() => {
     const groups = new Map<string, ActivityPlan[]>();
+    const mixedPlans: ActivityPlan[] = [];
     for (const plan of this.plans()) {
-      groups.set(plan.activityType, [...(groups.get(plan.activityType) ?? []), plan]);
+      if (plan.secondaryActivityType) {
+        mixedPlans.push(plan);
+      } else {
+        groups.set(plan.activityType, [...(groups.get(plan.activityType) ?? []), plan]);
+      }
     }
-    return [...groups].map(([name, plans]) => ({ name, plans }));
+    const activities = [...groups].map(([name, plans]) => ({ name, plans }));
+    return mixedPlans.length ? [...activities, { name: 'Packs mixtes', plans: mixedPlans }] : activities;
   });
 
   /** Card payment uses the terminal. The alternative is cash. */
@@ -229,5 +235,17 @@ export class CashPayment implements OnInit {
     if (plan.validityDuration === 0) return 'Le jour de la séance';
     if (plan.durationUnit === 'Month') return `${plan.validityDuration} mois`;
     return `${plan.validityDuration} ${plan.validityDuration === 1 ? 'semaine' : 'semaines'}`;
+  }
+
+  protected allocationLabel(plan: ActivityPlan): string | null {
+    if (!plan.secondaryActivityType) return null;
+    const secondaryCount = plan.secondarySessionCount ?? 0;
+    return `${plan.sessionCount - secondaryCount} ${plan.activityType} + ${secondaryCount} ${plan.secondaryActivityType}`;
+  }
+
+  protected activityLabel(plan: ActivityPlan): string {
+    return plan.secondaryActivityType
+      ? `${plan.activityType} + ${plan.secondaryActivityType}`
+      : plan.activityType;
   }
 }

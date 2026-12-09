@@ -89,6 +89,64 @@ describe('Abonnements du client', () => {
     expect(page.querySelectorAll('.extend-button')).toHaveLength(1);
   });
 
+  it('affiche séparément les séances restantes du pack mixte', async () => {
+    await renderClientSubscriptions([{
+      ...activePack,
+      activityBalances: [
+        { activityType: 'Aquabike', sessionCount: 5, remainingSessions: 3 },
+        { activityType: 'Aquapower', sessionCount: 5, remainingSessions: 4 },
+      ],
+    }]);
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.querySelector('.carte h2')?.textContent).toContain('Aquabike + Aquapower');
+    expect(page.querySelector('.activity-balances')?.textContent).toContain('3/5 séances Aquabike');
+    expect(page.querySelector('.activity-balances')?.textContent).toContain('4/5 séances Aquapower');
+  });
+
+  it('permet à l’admin de modifier les compteurs d’un pack mixte séparément', async () => {
+    await loginAs('Admin');
+    const mixedPack = {
+      ...activePack,
+      sessionCount: 10,
+      remainingSessions: 5,
+      activityBalances: [
+        { activityType: 'Aquabike', sessionCount: 5, remainingSessions: 3 },
+        { activityType: 'Aquapower', sessionCount: 5, remainingSessions: 2 },
+      ],
+    };
+    await renderClientSubscriptions([mixedPack]);
+    const page = fixture.nativeElement as HTMLElement;
+    Array.from(page.querySelectorAll<HTMLButtonElement>('.carte button'))
+      .find((button) => button.textContent?.includes('Modifier'))!
+      .click();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="manage-title"]')!;
+    const bikeCount = dialog.querySelector<HTMLInputElement>('[name="sessionsUsed-Aquabike"]')!;
+    const powerCount = dialog.querySelector<HTMLInputElement>('[name="sessionsUsed-Aquapower"]')!;
+    bikeCount.value = '3';
+    powerCount.value = '4';
+    dialog.querySelector<HTMLFormElement>('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    const update = http.expectOne({
+      method: 'PUT',
+      url: '/api/clients/42/subscriptions/1',
+    });
+    expect(update.request.body).toEqual({
+      sessionsUsed: 7,
+      secondarySessionsUsed: 4,
+      startDate: '2026-12-01',
+      endDate: '2027-01-01',
+      reason: '',
+    });
+    update.flush(null, { status: 204, statusText: 'No Content' });
+    await Promise.resolve();
+    http.expectOne({ method: 'GET', url: '/api/clients/42/subscriptions' }).flush([mixedPack]);
+    await fixture.whenStable();
+  });
+
   async function loginAs(role: string): Promise<void> {
     const login = firstValueFrom(
       TestBed.inject(AccountApi).login({ email: `${role.toLowerCase()}@example.com`, password: 'secret' }),

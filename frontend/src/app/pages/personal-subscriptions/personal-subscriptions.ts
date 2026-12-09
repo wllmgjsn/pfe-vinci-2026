@@ -78,6 +78,25 @@ export class PersonalSubscriptions implements OnInit {
     return brusselsTime.format(new Date(startsAt));
   }
 
+  protected activityLabel(subscription: Subscription): string {
+    const activities = subscription.activityBalances?.map((balance) => balance.activityType);
+    return activities && activities.length > 1
+      ? activities.join(' + ')
+      : subscription.activityType;
+  }
+
+  protected isMixed(subscription: Subscription): boolean {
+    return (subscription.activityBalances?.length ?? 0) > 1;
+  }
+
+  protected activityBalances(subscription: Subscription) {
+    return subscription.activityBalances ?? [];
+  }
+
+  protected usedSessions(balance: { sessionCount: number; remainingSessions: number }): number {
+    return balance.sessionCount - balance.remainingSessions;
+  }
+
   async ngOnInit(): Promise<void> {
     const clientId = this.clientId();
     const request = clientId === null
@@ -116,6 +135,20 @@ export class PersonalSubscriptions implements OnInit {
     if (!action || clientId === null || !this.isAdmin() || this.managing()) return;
     const fields = new FormData(event.currentTarget as HTMLFormElement);
     const reason = String(fields.get('reason') ?? '').trim();
+    const balances = this.activityBalances(action.subscription);
+    const primaryBalance = balances.find(
+      (balance) => balance.activityType === action.subscription.activityType,
+    );
+    const secondaryBalance = balances.find(
+      (balance) => balance.activityType !== action.subscription.activityType,
+    );
+    const primaryUsed = primaryBalance && secondaryBalance
+      ? Number(fields.get(`sessionsUsed-${primaryBalance.activityType}`))
+      : Number(fields.get('sessionsUsed'));
+    const secondarySessionsUsed = secondaryBalance
+      ? Number(fields.get(`sessionsUsed-${secondaryBalance.activityType}`))
+      : null;
+    const sessionsUsed = primaryUsed + (secondarySessionsUsed ?? 0);
 
     this.managing.set(true);
     this.managementError.set('');
@@ -123,7 +156,8 @@ export class PersonalSubscriptions implements OnInit {
       await firstValueFrom(action.remove
         ? this.subscriptionApi.removeForClient(clientId, action.subscription.id, reason)
         : this.subscriptionApi.updateForClient(clientId, action.subscription.id, {
-          sessionsUsed: Number(fields.get('sessionsUsed')),
+          sessionsUsed,
+          secondarySessionsUsed,
           startDate: String(fields.get('startDate') ?? '') || null,
           endDate: String(fields.get('endDate') ?? '') || null,
           reason,

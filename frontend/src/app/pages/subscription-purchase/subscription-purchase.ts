@@ -30,6 +30,18 @@ export class SubscriptionPurchase implements OnInit {
   protected readonly pending = signal(false);
   protected readonly error = signal('');
 
+  protected activitiesLabel(plan: ActivityPlan): string {
+    return plan.secondaryActivityType
+      ? `${plan.activityType} + ${plan.secondaryActivityType}`
+      : plan.activityType;
+  }
+
+  protected allocationLabel(plan: ActivityPlan): string | null {
+    if (!plan.secondaryActivityType) return null;
+    const secondaryCount = plan.secondarySessionCount ?? 0;
+    return `${plan.sessionCount - secondaryCount} ${plan.activityType} + ${secondaryCount} ${plan.secondaryActivityType}`;
+  }
+
   async ngOnInit(): Promise<void> {
     const planId = Number(this.route.snapshot.paramMap.get('planId'));
 
