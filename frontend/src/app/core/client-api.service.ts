@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 export interface CreateClientProfileRequest {
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phoneNumber: string;
   birthDate: string | null;
   address: string;
@@ -15,7 +15,7 @@ export interface ClientProfile {
   id: number;
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
 }
 
 /** Fiche d'un client ; l'e-mail est absent pour un client joignable uniquement par téléphone. */

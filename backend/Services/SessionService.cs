@@ -353,10 +353,10 @@ public class SessionService
 
         SubscriptionPeriod.Apply(eligibleSubscription, fit!, today);
         eligibleSubscription.SessionsUsed++;
-        NotificationCenter.Notify(
-            _db,
-            clientId,
-            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.");
+        await NotificationCenter.NotifyClientAsync(
+            _db, clientId,
+            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.",
+            cancellationToken);
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -500,7 +500,7 @@ public class SessionService
         NotificationCenter.NotifyStaffAsync(
             _db,
             $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} a été annulée " +
-            $"({notified} inscrit(s) prévenu(s)). Motif : {reason}",
+            $"({notified} inscrit(s) concerné(s)). Motif : {reason}",
             cancellationToken);
 
     /// <summary>
@@ -534,6 +534,7 @@ public class SessionService
             ? await ClosureCalendar.LoadAsync(_db, cancellationToken)
             : null;
         var today = SessionGenerator.TodayInBrussels();
+        var notices = new List<(int ClientId, string Message)>(reservations.Count);
         foreach (var reservation in reservations)
         {
             var message =
@@ -550,9 +551,10 @@ public class SessionService
                 }
             }
 
-            AddCancellationNotification(reservation.ClientId, message);
+            notices.Add((reservation.ClientId, message));
         }
 
+        await NotificationCenter.NotifyClientsAsync(_db, notices, cancellationToken);
         return reservations.Count;
     }
 
@@ -603,10 +605,11 @@ public class SessionService
 
         await RefundAndCancelReservationsAsync([reservation], cancellationToken);
         var sessionStart = GetSessionDateTime(session.StartsAt);
-        AddCancellationNotification(
-            reservation.ClientId,
+        await NotificationCenter.NotifyClientAsync(
+            _db, reservation.ClientId,
             $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} " +
-            "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.");
+            "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.",
+            cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -662,13 +665,6 @@ public class SessionService
             await SubscriptionPeriod.RecomputeAfterCancellationAsync(_db, subscription, cancellationToken);
         }
     }
-
-    private void AddCancellationNotification(int recipientId, string message) =>
-        _db.Notifications.Add(new Notification
-        {
-            RecipientId = recipientId,
-            Message = message
-        });
 
     // Locks the subscription to debit. Without a requested one, a covering pack is taken;
     // a one-off or a pack whose dates would change is only taken when allowed.

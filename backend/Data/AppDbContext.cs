@@ -117,7 +117,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // ---------- Notifications ----------
         mb.Entity<Notification>(e =>
         {
-            e.Property(n => n.Message).HasMaxLength(500);
+            e.Property(n => n.Message).HasMaxLength(Notification.MaxMessageLength);
 
             // Cascade: a user's notifications are deleted with them
             e.HasOne(n => n.Recipient).WithMany()
