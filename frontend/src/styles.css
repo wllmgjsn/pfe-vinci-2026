@@ -74,6 +74,25 @@ app-root main:has(.accueil) {
   box-shadow: none;
 }
 
+/* The schedule needs room for the month and the day side by side. */
+app-root main:has(> .schedule-page) {
+  max-width: 80rem;
+}
+
+/* The public home and the subscription catalogue also use .accueil to go wide,
+   but keep the frosted page panel over the shared background. */
+.accueil-public,
+.accueil.catalogue {
+  box-sizing: border-box;
+  width: calc(100% - 1.5rem);
+  max-width: 85rem;
+  margin: 1.5rem auto;
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond-page);
+  box-shadow: var(--verre-ombre);
+}
+
 h1,
 h2,
 h3 {

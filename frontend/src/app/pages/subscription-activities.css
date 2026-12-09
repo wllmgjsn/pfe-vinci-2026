@@ -1,116 +1,165 @@
 :host {
   display: block;
-  width: min(100%, 1100px);
 }
 
-section {
-  width: 100%;
+/* The frosted panel itself comes from .catalogue in styles.css. */
+.catalogue {
+  padding: clamp(1.75rem, 4vw, 3.25rem) clamp(1rem, 5vw, 4.5rem);
+}
+
+.shell {
+  max-width: 76rem;
+  margin-inline: auto;
+}
+
+.intro {
+  margin-bottom: clamp(1.25rem, 3vw, 2rem);
 }
 
 h1 {
   margin: 0;
-  color: #173a45;
-  font-size: clamp(1.65rem, 4.5vw, 2.25rem);
+  color: var(--petrole-fonce);
+  font-size: clamp(2.35rem, 5vw, 4.15rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
 }
 
-.intro {
-  margin: 0.65rem 0 1.75rem;
-  color: #59727a;
-  line-height: 1.55;
+h1 span {
+  color: var(--petrole);
 }
 
-/* Three cards per row; flex rather than grid so the last row (Packs mixtes) is centred. */
+.intro p {
+  max-width: 42rem;
+  margin: 0.6rem 0 0;
+  color: var(--gris);
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
 .activities-grid {
-  --colonnes: 3;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem;
-}
-
-@media (max-width: 52rem) {
-  .activities-grid {
-    --colonnes: 2;
-  }
-}
-
-@media (max-width: 34rem) {
-  .activities-grid {
-    --colonnes: 1;
-  }
-}
-
-/* Text on the left, illustration in its own column on the right so it never sits under the text. */
-.activity-card {
-  overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40%;
-  grid-template-rows: 1fr auto;
-  gap: 1.5rem 0.75rem;
-  flex: 0 0 calc((100% - (var(--colonnes) - 1) * 1rem) / var(--colonnes));
-  min-height: 180px;
-  padding: var(--padding-carte);
-  border: 1px solid #d6e8e8;
-  border-top: 4px solid #a8ea08;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 10px 28px rgb(23 58 69 / 7%);
-  text-decoration: none;
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: clamp(1rem, 2vw, 1.5rem);
 }
 
-.activity-card:hover,
-.activity-card:focus-visible {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 32px rgb(23 58 69 / 12%);
-}
-
-/* Reaches the card's edges and fades into the white towards the text. */
-.activity-images {
-  grid-column: 2;
-  grid-row: 1 / span 2;
+.activity-card {
   display: flex;
-  margin: calc(-1 * var(--padding-carte)) calc(-1 * var(--padding-carte)) calc(-1 * var(--padding-carte)) 0;
-  mask-image: linear-gradient(to right, transparent, #000 45%);
-  pointer-events: none;
-}
-
-.activity-images img {
-  flex: 1;
   min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--bord);
+  border-radius: 1.4rem;
+  background: #fff;
+  box-shadow: 0 0.6rem 1.8rem rgb(4 58 63 / 7%);
+  color: var(--petrole-fonce);
+  text-decoration: none;
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #f4f8f7;
+}
+
+.art img {
+  display: block;
+  width: 100%;
   height: 100%;
+  min-width: 0;
   object-fit: cover;
-  object-position: center;
+  transition: transform 300ms ease;
 }
 
-.activity-name {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.activity-action {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.activity-name {
-  color: #173a45;
-  font-size: clamp(1.4rem, 4vw, 1.8rem);
-  font-weight: 700;
-}
-
-.activity-action {
+.card-content {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
-  color: #137f86;
+  gap: 0.75rem;
+  padding: var(--padding-carte);
+}
+
+h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(1.55rem, 2.3vw, 2rem);
   font-weight: 600;
 }
 
+.activity-description {
+  margin: 0.35rem 0 0;
+  color: var(--gris);
+  line-height: 1.5;
+}
+
+.activity-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  background: var(--fluo);
+  color: var(--petrole-fonce);
+  font-weight: 600;
+}
+
+.activity-action svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.activity-card:focus-visible {
+  outline: 3px solid var(--petrole);
+  outline-offset: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .activity-card:hover {
+    border-color: var(--petrole);
+    box-shadow: 0 1rem 2rem rgb(4 58 63 / 13%);
+    transform: translateY(-4px);
+  }
+
+  .activity-card:hover img {
+    transform: scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .intro,
+  .activities-grid {
+    animation: enter 400ms ease-out both;
+  }
+
+  .activities-grid {
+    animation-delay: 80ms;
+  }
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(0.65rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .activity-card {
+  .activity-card,
+  .art img {
     transition: none;
+  }
+
+  .activity-card:hover,
+  .activity-card:hover img {
+    transform: none;
   }
 }

@@ -1,17 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AccountApi } from '../core/account-api.service';
 import { STAFF_ROLES } from '../core/staff.guard';
 import { Activity } from '../core/schedule-api.service';
 import { ActivityPlan, SubscriptionPlanApi } from '../core/subscription-plan-api.service';
+import { SUBSCRIPTION_CATEGORIES } from './subscription-activities';
 
 type PlanCategory = Activity | 'Mixed';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, RouterLinkActive],
   templateUrl: './subscription-plans.html',
   styleUrl: './subscription-plans.css',
   host: { class: 'plans-page' },
@@ -28,6 +29,7 @@ export class SubscriptionPlans implements OnInit {
     currency: 'EUR',
   });
 
+  protected readonly categories = SUBSCRIPTION_CATEGORIES;
   protected readonly activityType = signal<PlanCategory | null>(null);
   protected readonly plans = signal<ActivityPlan[]>([]);
   protected readonly loading = signal(true);
@@ -50,6 +52,26 @@ export class SubscriptionPlans implements OnInit {
 
   protected formatPrice(price: number): string {
     return this.priceFormatter.format(price);
+  }
+
+  protected pricePerSession(plan: ActivityPlan): string | null {
+    if (plan.sessionCount <= 1 || !Number.isFinite(plan.price) || !Number.isFinite(plan.sessionCount)) {
+      return null;
+    }
+
+    return this.formatPrice(plan.price / plan.sessionCount);
+  }
+
+  protected secondaryShare(plan: ActivityPlan): number {
+    return plan.sessionCount > 0 ? ((plan.secondarySessionCount ?? 0) / plan.sessionCount) * 100 : 0;
+  }
+
+  protected choiceLabel(plan: ActivityPlan): string {
+    if (!this.accountApi.current()) {
+      return 'Se connecter pour choisir';
+    }
+
+    return plan.validityDuration === 0 ? 'Voir les créneaux' : 'Choisir ce pack';
   }
 
   protected categoryLabel(): string {

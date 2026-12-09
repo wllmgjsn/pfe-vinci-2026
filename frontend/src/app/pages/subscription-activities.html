@@ -1,18 +1,43 @@
-<section aria-labelledby="activities-title">
-  <h1 id="activities-title">Nos formules</h1>
-  <p class="intro">Choisissez une activité ou consultez nos packs mixtes.</p>
+<section class="accueil catalogue" aria-labelledby="activities-title">
+  <div class="shell">
+    <header class="intro">
+      <h1 id="activities-title">Nos <span>formules</span></h1>
+      <p>Choisissez une activité pour comparer les séances à l’unité et les packs.</p>
+    </header>
 
-  <div class="activities-grid">
-    @for (activity of activities; track activity.path) {
-      <a class="activity-card" [routerLink]="['/formules', activity.path]">
-        <span class="activity-images" aria-hidden="true">
-          @for (image of activity.images; track image) {
-            <img [src]="image" alt="" loading="lazy" />
-          }
-        </span>
-        <span class="activity-name">{{ activity.name }}</span>
-        <span class="activity-action">Voir les formules <span aria-hidden="true">→</span></span>
-      </a>
-    }
+    <div class="activities-grid">
+      @for (activity of activities; track activity.path) {
+        <a
+          class="activity-card"
+          [class.mixed]="activity.path === 'mixtes'"
+          [routerLink]="['/formules', activity.path]"
+          [attr.aria-labelledby]="'category-' + activity.path"
+          [attr.aria-describedby]="'description-' + activity.path"
+        >
+          <div class="art">
+            <img
+              [src]="'/accueil/' + (activity.path === 'mixtes' ? 'packs' : activity.path) + '.svg'"
+              width="400"
+              height="300"
+              alt=""
+            />
+          </div>
+          <div class="card-content">
+            <div>
+              <h2 [id]="'category-' + activity.path">{{ activity.name }}</h2>
+              <p class="activity-description" [id]="'description-' + activity.path">
+                {{ activity.description }}
+              </p>
+            </div>
+            <span class="activity-action">
+              Voir les formules
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </span>
+          </div>
+        </a>
+      }
+    </div>
   </div>
 </section>

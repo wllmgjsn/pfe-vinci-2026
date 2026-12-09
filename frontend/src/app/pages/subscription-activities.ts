@@ -1,6 +1,25 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+export const SUBSCRIPTION_CATEGORIES = [
+  {
+    name: 'Aquabike',
+    path: 'aquabike',
+    description: 'Tonifiez votre corps sans douleur, dans la bonne humeur.',
+  },
+  {
+    name: 'Aquapower',
+    path: 'aquapower',
+    description: "Repoussez vos limites dans l'eau.",
+  },
+  { name: 'Aquagym', path: 'aquagym', description: 'Gardez la forme tout en douceur.' },
+  {
+    name: 'Packs mixtes',
+    path: 'mixtes',
+    description: 'Combinez Aquabike et Aquapower dans un même pack.',
+  },
+] as const;
+
 @Component({
   imports: [RouterLink],
   templateUrl: './subscription-activities.html',
@@ -8,11 +27,5 @@ import { RouterLink } from '@angular/router';
   host: { class: 'activities-page' },
 })
 export class SubscriptionActivities {
-  protected readonly activities = [
-    // Same illustrations as the public home page.
-    { name: 'Aquabike', path: 'aquabike', images: ['accueil/aquabike.svg'] },
-    { name: 'Aquapower', path: 'aquapower', images: ['accueil/aquapower.svg'] },
-    { name: 'Aquagym', path: 'aquagym', images: ['accueil/aquagym.svg'] },
-    { name: 'Packs mixtes', path: 'mixtes', images: ['accueil/packs.svg'] },
-  ];
+  protected readonly activities = SUBSCRIPTION_CATEGORIES;
 }
