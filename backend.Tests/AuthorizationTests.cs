@@ -100,6 +100,11 @@ public sealed class AuthorizationTests
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/timeslots?activity=Aquabike", Role.Student)).StatusCode);
 
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/clients/1", Role.Student, method: HttpMethod.Delete)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await SendAsRole(client, "/api/clients/1", Role.Admin, method: HttpMethod.Delete)).StatusCode);
+
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsRole(client, "/api/subscriptions/me", Role.Client)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
@@ -206,9 +211,10 @@ public sealed class AuthorizationTests
         HttpClient client,
         string path,
         Role? role,
-        int userId = 1)
+        int userId = 1,
+        HttpMethod? method = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Get, path);
         if (role is not null)
         {
             request.Headers.Add("X-Test-Role", role.Value.ToString());

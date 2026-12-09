@@ -61,6 +61,11 @@ export class ClientApi {
     return this.http.put<ClientDetails>(`/api/clients/${id}`, request);
   }
 
+  /** Désactive définitivement et anonymise un client ; réservée aux admins. */
+  anonymize(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/clients/${id}`);
+  }
+
   /** 201 : profil créé. 200 : un client utilise déjà cet e-mail. */
   createProfile(request: CreateClientProfileRequest): Observable<HttpResponse<ClientProfile>> {
     return this.http.post<ClientProfile>('/api/clients', request, { observe: 'response' });

@@ -22,6 +22,10 @@ public interface IAccountService
         UpdateClientRequest request,
         CancellationToken cancellationToken);
 
+    Task<ClientAnonymizationResult> AnonymizeClientAsync(
+        int id,
+        CancellationToken cancellationToken);
+
     Task<RegisterAccountResult> RegisterAsync(
         RegisterAccountRequest request,
         CancellationToken cancellationToken);
