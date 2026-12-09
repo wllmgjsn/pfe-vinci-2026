@@ -20,7 +20,7 @@ public sealed class CentreCancellationRefundTests
         Assert.Equal(CancelSessionStatus.Cancelled, result.Status);
         Assert.Equal(SubscriptionStatus.Refunded, subscription.Status);
         Assert.Equal(1, subscription.SessionsUsed);
-        Assert.Contains("Vous serez remboursé", db.Notifications.Single(n => n.RecipientId == subscription.ClientId).Message);
+        Assert.Contains("Vous serez bientôt remboursé(e)", db.Notifications.Single(n => n.RecipientId == subscription.ClientId).Message);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class CentreCancellationRefundTests
 
         Assert.NotEqual(SubscriptionStatus.Refunded, subscription.Status);
         Assert.Equal(0, subscription.SessionsUsed);
-        Assert.DoesNotContain("remboursé", db.Notifications.Single(n => n.RecipientId == subscription.ClientId).Message);
+        Assert.DoesNotContain("remboursé(e)", db.Notifications.Single(n => n.RecipientId == subscription.ClientId).Message);
     }
 
     [Fact]

@@ -543,7 +543,7 @@ public class SessionService
         {
             var message =
                 $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} est annulée. " +
-                (refunded.Contains(reservation.SubscriptionId) ? "Vous serez bientôt remboursé(e)." : "") +
+                (refunded.Contains(reservation.SubscriptionId) ? "Vous serez bientôt remboursé(e). " : "") +
                 $"Motif : {reason}";
             if (closures is not null && !refunded.Contains(reservation.SubscriptionId))
             {
