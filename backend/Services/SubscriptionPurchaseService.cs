@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Services;
 
-public enum PurchaseStatus { Ok, PlanNotFound }
+public enum PurchaseStatus { Ok, PlanNotFound, ClientNotFound }
 
 public sealed record PurchaseResult(PurchaseStatus Status, PurchaseSummaryResponse? Summary = null);
 
@@ -50,6 +50,14 @@ public class SubscriptionPurchaseService
     public async Task<PurchaseResult> CreateAsync(
         int clientId, PurchaseSubscriptionRequest request, CancellationToken cancellationToken = default)
     {
+        await using var transaction = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken) is null)
+        {
+            return new(PurchaseStatus.ClientNotFound);
+        }
+
         var plan = await FindPlanAsync(request.PlanId, cancellationToken);
         if (plan is null)
         {
@@ -67,6 +75,10 @@ public class SubscriptionPurchaseService
         };
         _db.Subscriptions.Add(subscription);
         await _db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return new(PurchaseStatus.Ok, BuildSummary(plan, subscription.Id));
     }
@@ -75,6 +87,14 @@ public class SubscriptionPurchaseService
     public async Task<PendingPurchaseResult> SimulatePaymentAsync(
         int clientId, int subscriptionId, CancellationToken cancellationToken = default)
     {
+        await using var transaction = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken) is null)
+        {
+            return new(PendingPurchaseStatus.NotFound);
+        }
+
         var isOwnPurchase = await _db.Subscriptions.AnyAsync(
             s => s.Id == subscriptionId && s.ClientId == clientId, cancellationToken);
         if (!isOwnPurchase)
@@ -89,6 +109,10 @@ public class SubscriptionPurchaseService
         }
 
         var subscription = result.Subscription!;
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
         return new(PendingPurchaseStatus.Ok, new PaymentResponse(
             subscription.Id, subscription.Status.ToString(), subscription.StartDate, subscription.EndDate));
     }
@@ -97,6 +121,14 @@ public class SubscriptionPurchaseService
     public async Task<PendingPurchaseResult> CancelAsync(
         int clientId, int subscriptionId, CancellationToken cancellationToken = default)
     {
+        await using var transaction = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken) is null)
+        {
+            return new(PendingPurchaseStatus.NotFound);
+        }
+
         var subscription = await _db.Subscriptions.SingleOrDefaultAsync(
             s => s.Id == subscriptionId && s.ClientId == clientId, cancellationToken);
         if (subscription is null)
@@ -111,6 +143,10 @@ public class SubscriptionPurchaseService
 
         _db.Subscriptions.Remove(subscription);
         await _db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
         return new(PendingPurchaseStatus.Ok);
     }
 
@@ -119,13 +155,6 @@ public class SubscriptionPurchaseService
     public async Task<CashSaleStatus> SellForCashAsync(
         int clientId, CashSaleRequest request, CancellationToken cancellationToken = default)
     {
-        var isClient = await _db.Users.AnyAsync(
-            user => user.Id == clientId && user.Role == Role.Client, cancellationToken);
-        if (!isClient)
-        {
-            return CashSaleStatus.ClientNotFound;
-        }
-
         if (request.PaymentMethod is not (PaymentMethod.Cash or PaymentMethod.Card))
         {
             return CashSaleStatus.InvalidPaymentMethod;
@@ -150,6 +179,10 @@ public class SubscriptionPurchaseService
         }
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        if (await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken) is null)
+        {
+            return CashSaleStatus.ClientNotFound;
+        }
 
         // Every session is locked and checked before anything is written.
         var (sessions, failure) = await LockSessionsToBookAsync(clientId, oneOffPlans, sessionIds, cancellationToken);

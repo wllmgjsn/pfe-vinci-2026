@@ -9,6 +9,7 @@ namespace backend.Services;
 
 public enum BookingFailure
 {
+    ClientNotFound,
     SessionNotFound,
     SessionCancelled,
     DeadlinePassed,
@@ -238,6 +239,11 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
     private async Task<(Reservation? Reservation, int Occupied, BookingFailure? Failure)> CheckAvailabilityAsync(
         Session session, int clientId, CancellationToken cancellationToken)
     {
+        if (await ClientAccountAccess.LockActiveClientAsync(db, clientId, cancellationToken) is null)
+        {
+            return (null, 0, BookingFailure.ClientNotFound);
+        }
+
         if (session.Status != SessionStatus.Scheduled)
         {
             return (null, 0, BookingFailure.SessionCancelled);

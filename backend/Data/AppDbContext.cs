@@ -41,6 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(u => u.PhoneNumber).HasMaxLength(20);
             e.Property(u => u.PasswordHash).HasMaxLength(255).IsConcurrencyToken();
             e.Property(u => u.IsActive).HasDefaultValue(true);
+            e.Property(u => u.IsAnonymized).HasDefaultValue(false);
             e.Property(u => u.MustChangePassword).HasDefaultValue(false);
             e.Property(u => u.Address).HasMaxLength(255);
 
@@ -48,7 +49,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             // A user must always be reachable (email or phone)
             e.ToTable(t => t.HasCheckConstraint("CK_User_Contact",
-                "\"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL"));
+                "\"IsAnonymized\" OR \"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL"));
         });
 
         // ---------- SubscriptionPlans ----------

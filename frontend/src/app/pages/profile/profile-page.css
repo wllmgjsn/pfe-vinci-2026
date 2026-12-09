@@ -131,6 +131,11 @@
   margin-top: 1.25rem;
 }
 
+.anonymize {
+  display: block;
+  margin: 1rem 0 0 auto;
+}
+
 /* The button is right-aligned and narrower than the card. */
 .save {
   display: block;

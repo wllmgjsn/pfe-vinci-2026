@@ -61,6 +61,11 @@ export class ClientApi {
     return this.http.put<ClientDetails>(`/api/clients/${id}`, request);
   }
 
+  /** Permanently deactivates and anonymizes a client. Available to admins only. */
+  anonymize(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/clients/${id}`);
+  }
+
   /** A 201 response means the profile was created. A 200 response means a client already uses this email. */
   createProfile(request: CreateClientProfileRequest): Observable<HttpResponse<ClientProfile>> {
     return this.http.post<ClientProfile>('/api/clients', request, { observe: 'response' });

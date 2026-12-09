@@ -126,7 +126,7 @@ public static class SubscriptionPurchaseEndpoints
         result.Status switch
         {
             PurchaseStatus.Ok => onOk(result.Summary!),
-            PurchaseStatus.PlanNotFound => Results.NotFound(),
+            PurchaseStatus.PlanNotFound or PurchaseStatus.ClientNotFound => Results.NotFound(),
             _ => throw new InvalidOperationException($"Résultat inattendu : {result.Status}.")
         };
 
