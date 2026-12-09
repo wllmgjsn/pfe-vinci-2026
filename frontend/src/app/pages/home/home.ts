@@ -1,7 +1,11 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { HomeActivitiesComponent, type HomeActivity } from './components/home-activities/home-activities';
+import { HomeHeroComponent } from './components/home-hero/home-hero';
 
-const ACTIVITES = [
+export type { HomeActivity } from './components/home-activities/home-activities';
+
+const ACTIVITES: readonly HomeActivity[] = [
   {
     nom: 'Aquabike',
     accroche: 'Tonifiez votre corps sans douleur, dans la bonne humeur.',
@@ -36,7 +40,7 @@ const ACTIVITES = [
 
 /** Public home page for signed-out visitors. */
 @Component({
-  imports: [RouterLink],
+  imports: [HomeActivitiesComponent, HomeHeroComponent, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
