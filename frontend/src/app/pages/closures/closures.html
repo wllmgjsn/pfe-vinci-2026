@@ -1,57 +1,183 @@
-<h2>Fermetures {{ year() }}</h2>
-
-<div class="ligne">
-  <button type="button" class="secondaire" [disabled]="pending()" (click)="changeYear(-1)">← {{ year() - 1 }}</button>
-  <strong>{{ year() }}</strong>
-  <button type="button" class="secondaire" [disabled]="pending()" (click)="changeYear(1)">{{ year() + 1 }} →</button>
+<div class="entete-calendrier">
+  <div class="segmente" role="group" aria-label="Vue du calendrier">
+    @for (v of views; track v.id) {
+      <button type="button" [attr.aria-pressed]="v.id === view()" (click)="setView(v.id)">{{ v.label }}</button>
+    }
+  </div>
+  <div class="navigation">
+    <button type="button" class="fleche" aria-label="Période précédente" title="Période précédente" (click)="navigate(-1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M15 6l-6 6l6 6" />
+      </svg>
+    </button>
+    <h2 class="periode-affichee" aria-live="polite">{{ periodLabel() }}</h2>
+    <button type="button" class="fleche" aria-label="Période suivante" title="Période suivante" (click)="navigate(1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M9 6l6 6l-6 6" />
+      </svg>
+    </button>
+    <button type="button" class="lien aujourdhui" [disabled]="isCurrentPeriod()" (click)="goToday()">Aujourd’hui</button>
+  </div>
+  <button type="button" class="accent ajouter" [disabled]="pending()" (click)="create()">Ajouter une fermeture</button>
 </div>
-<p class="discret">
-  Les séances programmées pendant une fermeture sont annulées, leurs inscrits remboursés et notifiés.
-  Raccourcir ou supprimer une fermeture ne rétablit pas les séances déjà annulées.
-</p>
-
-<p>
-  <button type="button" class="accent" [disabled]="pending() || !canAdd()" (click)="create()">Ajouter une fermeture</button>
-</p>
 
 @if (loading()) {
-  <p class="discret">Chargement…</p>
+  <p class="discret" role="status">Chargement…</p>
 } @else {
-  @for (c of closures(); track c.id) {
-    <div class="carte ligne entre" [class.passee]="isPast(c)">
-      <span>
-        <strong>
-          @if (c.startDate === c.endDate) {
-            Le {{ c.startDate | date: 'd MMM yyyy' }}
-          } @else {
-            Du {{ c.startDate | date: 'd MMM' }} au {{ c.endDate | date: 'd MMM yyyy' }}
-          }
-        </strong>
-        · {{ c.reason }}
-      </span>
-      @if (!isPast(c)) {
-        <span class="ligne">
-          <button type="button" class="secondaire" [disabled]="pending()" (click)="edit(c)">Modifier</button>
-          <button type="button" class="danger" [disabled]="pending()" (click)="remove(c)">Supprimer</button>
-        </span>
+  <div class="calendrier">
+    @switch (view()) {
+      @case ('month') {
+        <app-closure-month
+          [month]="periodStart()"
+          [closures]="closures()"
+          (dayClick)="onDayClick($event)"
+        />
       }
-    </div>
-  } @empty {
-    <p>Aucune fermeture en {{ year() }}.</p>
+      @case ('quarter') {
+        <app-closure-quarter
+          [months]="quarterMonths()"
+          [closures]="closures()"
+          (closureSelect)="showMenu($event)"
+          (monthClick)="openMonth($event)"
+        />
+      }
+      @case ('year') {
+        <app-closure-year
+          [year]="periodStart().getFullYear()"
+          [closures]="closures()"
+          (closureSelect)="showMenu($event)"
+          (monthClick)="openMonth($event)"
+        />
+      }
+    }
+  </div>
+
+  @if (selectedDay(); as day) {
+    <section class="jour-choisi" aria-live="polite" [attr.aria-label]="'Fermetures du ' + dayLabel(day)">
+      <div class="jour-choisi-entete">
+        <h3>{{ dayLabel(day) }}</h3>
+        <button type="button" class="lien" aria-label="Fermer le détail du jour" (click)="selectedDay.set(null)">✕</button>
+      </div>
+      @for (item of dayItems(); track item.key) {
+        <button type="button" class="ligne-fermeture" [attr.aria-label]="itemLabel(item)" aria-haspopup="true" (click)="showItemMenu($event, item)">
+          <span class="dates">{{ shortRange(item.startDate, item.endDate) }}</span>
+          <app-closure-chip [closures]="item.closures" />
+        </button>
+      } @empty {
+        <p class="discret">Aucune fermeture ce jour-là.</p>
+      }
+      @if (day >= todayIso) {
+        <button type="button" class="secondaire" [disabled]="pending()" (click)="createFrom(day)">
+          Ajouter une fermeture à partir de ce jour
+        </button>
+      }
+    </section>
   }
+
+  <ul class="legende" aria-label="Légende">
+    <li><app-day-mark [day]="1" mark="centre" />Tout le centre</li>
+    <li><app-day-mark [day]="1" mark="activities" />Certaines activités</li>
+    @for (a of activities; track a) {
+      <li><app-closure-icon [target]="a" />{{ activityLabel(a) }}</li>
+    }
+    <li><app-day-mark [day]="1" [today]="true" />Aujourd’hui</li>
+  </ul>
+
+  <p class="discret explication">
+    Une fermeture concerne tout le centre ou certaines activités. Les séances programmées pendant une fermeture sont
+    annulées, leurs inscrits remboursés et notifiés. Raccourcir ou supprimer une fermeture ne rétablit pas les séances
+    déjà annulées.
+  </p>
+
+  <details class="liste" (toggle)="listOpen.set($any($event.target).open)">
+    <summary>{{ listOpen() ? 'Masquer la liste' : 'Voir la liste' }} ({{ visibleClosures().length }})</summary>
+    @for (g of groups(); track g.key) {
+      <section class="motif" [class.passee]="isPast(g)" [attr.aria-label]="g.reason">
+        <header class="motif-entete">
+          <h3>{{ g.reason }}</h3>
+          <span class="discret">{{ shortRange(g.startDate, g.endDate) }}</span>
+        </header>
+        @for (item of g.rows; track item.key) {
+          <button
+            type="button"
+            class="ligne-fermeture"
+            [class.passee]="isPast(item)"
+            [attr.aria-label]="itemLabel(item)"
+            aria-haspopup="true"
+            (click)="showItemMenu($event, item)"
+          >
+            <span class="dates">{{ shortRange(item.startDate, item.endDate) }}</span>
+            <app-closure-chip [closures]="item.closures" />
+          </button>
+        }
+      </section>
+    } @empty {
+      <p class="discret">Aucune fermeture sur cette période.</p>
+    }
+  </details>
+}
+
+@if (openMenu(); as m) {
+  <app-closure-menu [closures]="m.closures" [top]="m.top" [left]="m.left" (action)="run($event)" />
 }
 
 <dialog #formDialog class="carte" aria-labelledby="closure-form-title" (close)="formOpen.set(false)">
   <form class="formulaire" (ngSubmit)="save()">
     <h2 id="closure-form-title">{{ editingId() !== null ? 'Modifier la fermeture' : 'Nouvelle fermeture' }}</h2>
+
+    @if (editingId() === null) {
+      <fieldset class="concerne">
+        <legend>Concerne</legend>
+        <div class="ligne">
+          @for (a of activities; track a) {
+            <label class="case">
+              <input
+                type="checkbox"
+                [checked]="formActivities().includes(a)"
+                (change)="toggleActivity(a, $any($event.target).checked)"
+              />
+              {{ a }}
+            </label>
+          }
+        </div>
+        <p class="discret" aria-live="polite">{{ scopeHint() }}</p>
+      </fieldset>
+    } @else {
+      <fieldset class="concerne">
+        <legend>Concerne</legend>
+        <div class="ligne">
+          @for (a of editScopes; track a) {
+            <button
+              type="button"
+              [class.accent]="formActivity() === a"
+              [class.secondaire]="formActivity() !== a"
+              [attr.aria-pressed]="formActivity() === a"
+              (click)="formActivity.set(a)"
+            >
+              {{ activityLabel(a) }}
+            </button>
+          }
+        </div>
+      </fieldset>
+    }
+
     @if (formOpen()) {
       <app-range-calendar
         [min]="calendarMin()"
         [startMax]="calendarStartMax()"
         [max]="calendarMax()"
         [blocked]="blocked()"
+        [initialMonth]="formMonth()"
         [(value)]="range"
       />
+    }
+    @if (conflict(); as c) {
+      <p class="badge attention" role="alert">
+        Ces dates chevauchent une fermeture existante (du {{ c.startDate | date: 'd MMM' }} au
+        {{ c.endDate | date: 'd MMM yyyy' }}). Choisissez d’autres dates ou d’autres activités.
+      </p>
     }
     <label>
       Raison
@@ -61,7 +187,18 @@
       <p class="badge non" role="alert">{{ formError() }}</p>
     }
     <div class="ligne">
-      <button type="submit" class="accent" [disabled]="pending() || !range.start || !range.end || !reason.trim()">
+      <button
+        type="submit"
+        class="accent"
+        [disabled]="
+          pending() ||
+          !range.start ||
+          !range.end ||
+          !reason.trim() ||
+          !!conflict() ||
+          (editingId() === null && formActivities().length === 0)
+        "
+      >
         Enregistrer
       </button>
       <button type="button" class="secondaire" (click)="closeForm()">Annuler</button>

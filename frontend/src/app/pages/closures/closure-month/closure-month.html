@@ -1,0 +1,42 @@
+<div class="jours-semaine" aria-hidden="true">
+  @for (label of weekdays; track $index) {
+    <span>{{ label }}</span>
+  }
+</div>
+
+@for (week of weeks(); track week.key) {
+  <div class="semaine">
+    @for (day of week.days; track day.key) {
+      <button
+        type="button"
+        class="jour"
+        [class.hors-mois]="!day.inMonth"
+        [class.ferme]="day.closures.length > 0"
+        [class.creable]="day.creatable"
+        [disabled]="!day.inMonth"
+        [attr.aria-label]="day.label"
+        [attr.aria-current]="day.today ? 'date' : null"
+        [attr.aria-haspopup]="day.closures.length > 0 ? 'true' : null"
+        (click)="clickDay($event, day)"
+      >
+        <app-day-mark [day]="day.day" [mark]="day.wholeCentre ? 'centre' : 'none'" [today]="day.today" [past]="day.past" />
+        @if (day.activities.length > 0) {
+          <span class="icones" [class.passe]="day.past">
+            @for (a of day.activities; track a) {
+              <app-closure-icon [target]="a" />
+            }
+          </span>
+        }
+        @if (day.reasons) {
+          <span class="motif" [class.passe]="day.past" aria-hidden="true">{{ day.reasons }}</span>
+        }
+        @if (day.creatable) {
+          <span class="ajout" aria-hidden="true">+</span>
+        }
+        @if (day.tooltip) {
+          <span class="infobulle" aria-hidden="true">{{ day.tooltip }}</span>
+        }
+      </button>
+    }
+  </div>
+}

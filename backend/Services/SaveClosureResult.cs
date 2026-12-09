@@ -12,7 +12,7 @@ public enum SaveClosureStatus
 
 public sealed record SaveClosureResult(
     SaveClosureStatus Status,
-    Closure? Closure = null,
+    IReadOnlyList<Closure>? Closures = null,
     int CancelledSessions = 0,
     int NotifiedClients = 0,
     string? Error = null);

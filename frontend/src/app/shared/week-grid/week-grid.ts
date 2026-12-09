@@ -10,18 +10,23 @@ export interface WeekGridSession {
   maxParticipants: number;
 }
 
-/** Fermeture : dates "yyyy-MM-dd", bornes incluses. outOfPeriod : jours hors de la période affichée. */
+/**
+ * Fermeture : dates "yyyy-MM-dd", bornes incluses. outOfPeriod : jours hors de la période affichée.
+ * activityType : seule cette activité est fermée, le jour reste ouvert pour les autres.
+ */
 export interface WeekGridClosure {
   startDate: string;
   endDate: string;
   reason: string | null;
   outOfPeriod?: boolean;
+  activityType?: Activity | null;
 }
 
 interface GridDay {
   date: Date;
   key: string;
   closure: WeekGridClosure | null;
+  activityClosures: WeekGridClosure[];
 }
 
 interface WeekSession<T> {
@@ -104,10 +109,12 @@ export class WeekGrid<T extends WeekGridSession> {
       const date = new Date(this.week());
       date.setDate(date.getDate() + i);
       const key = dateKey(date);
+      const closures = this.closures().filter((c) => c.startDate <= key && key <= c.endDate);
       return {
         date,
         key,
-        closure: this.closures().find((c) => c.startDate <= key && key <= c.endDate) ?? null,
+        closure: closures.find((c) => !c.activityType) ?? null,
+        activityClosures: closures.filter((c) => !!c.activityType),
       };
     }),
   );
@@ -125,11 +132,11 @@ export class WeekGrid<T extends WeekGridSession> {
       .sort((a, b) => a.minutes - b.minutes);
   });
 
-  /** Vue mobile : jours fermés ou hors période, et jours qui ont au moins une séance. */
+  /** Vue mobile : jours fermés (en tout ou pour une activité) ou hors période, et jours qui ont au moins une séance. */
   protected readonly list = computed<ListDay<T>[]>(() =>
     this.days()
       .map((day) => ({ day, sessions: this.weekSessions().filter((s) => s.key === day.key) }))
-      .filter(({ day, sessions }) => day.closure || sessions.length > 0),
+      .filter(({ day, sessions }) => day.closure || day.activityClosures.length > 0 || sessions.length > 0),
   );
 
   protected readonly rows = computed<(VisibleRow<T> | BandRow)[]>(() => {

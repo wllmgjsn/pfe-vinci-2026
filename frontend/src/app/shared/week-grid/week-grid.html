@@ -14,6 +14,9 @@
             }
           </span>
         }
+        @for (c of day.activityClosures; track $index) {
+          <span class="raison">{{ c.activityType }} fermé{{ c.reason ? ' · ' + c.reason : '' }}</span>
+        }
       </div>
     }
 
@@ -63,6 +66,9 @@
           Fermé{{ c.reason ? ' · ' + c.reason : '' }}
         }
       </p>
+    }
+    @for (c of item.day.activityClosures; track $index) {
+      <p class="carte activite-fermee">{{ c.activityType }} fermé{{ c.reason ? ' · ' + c.reason : '' }}</p>
     }
     @for (s of item.sessions; track s.session) {
       <button

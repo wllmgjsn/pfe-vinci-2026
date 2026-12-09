@@ -28,7 +28,7 @@ public static class SubscriptionPeriod
 
     // The end date once the closed days of the period are added.
     public static DateOnly EndDateOf(SubscriptionPlan plan, DateOnly startDate, ClosureCalendar closures) =>
-        closures.Extend(startDate, ComputeEndDate(plan, startDate));
+        closures.Extend(plan.ActivityType, startDate, ComputeEndDate(plan, startDate));
 
     // A pack is active once its first session day is reached. A one-off keeps its stored status.
     public static SubscriptionStatus StatusOn(
@@ -244,7 +244,7 @@ public static class SubscriptionPeriod
             }
 
             var baseEnd = endDate.AddDays(-subscription.ClosureDays);
-            subscription.EndDate = closures.Extend(startDate, baseEnd);
+            subscription.EndDate = closures.Extend(plans[subscription.PlanId].ActivityType, startDate, baseEnd);
             subscription.ClosureDays = subscription.EndDate.Value.DayNumber - baseEnd.DayNumber;
         }
     }
@@ -262,7 +262,7 @@ public static class SubscriptionPeriod
         }
 
         var baseEnd = endDate.AddDays(7 - subscription.ClosureDays);
-        subscription.EndDate = closures.Extend(startDate, baseEnd);
+        subscription.EndDate = closures.Extend(subscription.Plan.ActivityType, startDate, baseEnd);
         subscription.ClosureDays = subscription.EndDate.Value.DayNumber - baseEnd.DayNumber;
         return true;
     }

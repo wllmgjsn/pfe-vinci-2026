@@ -106,8 +106,8 @@
 }
 
 .seance.aquapower {
-  background: var(--fluo);
-  color: var(--petrole-fonce);
+  background: var(--aquapower);
+  color: #fff;
 }
 
 .liste {
@@ -124,6 +124,11 @@
 
 .jour-ferme {
   background: #e8e8e8;
+  color: var(--gris);
+  font-weight: 600;
+}
+
+.activite-fermee {
   color: var(--gris);
   font-weight: 600;
 }
@@ -152,7 +157,7 @@
 }
 
 .carte-seance.aquapower {
-  border-left-color: var(--fluo);
+  border-left-color: var(--aquapower);
 }
 
 .carte-seance.aquabike .badge {
@@ -166,8 +171,8 @@
 }
 
 .carte-seance.aquapower .badge {
-  background: var(--fluo);
-  color: var(--petrole-fonce);
+  background: var(--aquapower);
+  color: #fff;
 }
 
 @media (max-width: 700px) {

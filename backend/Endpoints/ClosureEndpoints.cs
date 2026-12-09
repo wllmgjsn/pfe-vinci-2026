@@ -39,6 +39,7 @@ public static class ClosureEndpoints
     private static async Task<IResult> GetImpact(
         DateOnly startDate,
         DateOnly endDate,
+        ActivityType[]? activityTypes,
         ClosureService closureService,
         CancellationToken cancellationToken)
     {
@@ -47,21 +48,21 @@ public static class ClosureEndpoints
             return Results.BadRequest(new { error = "La date de début doit précéder ou égaler la date de fin." });
         }
 
-        return Results.Ok(await closureService.GetImpactAsync(startDate, endDate, cancellationToken));
+        return Results.Ok(await closureService.GetImpactAsync(startDate, endDate, activityTypes, cancellationToken));
     }
 
     private static async Task<IResult> Create(
-        ClosureRequest request,
+        CreateClosuresRequest request,
         ClosureService closureService,
         CancellationToken cancellationToken) =>
-        ToResult(await closureService.SaveAsync(null, request, cancellationToken), created: true);
+        ToResult(await closureService.CreateAsync(request, cancellationToken), created: true);
 
     private static async Task<IResult> Update(
         int id,
         ClosureRequest request,
         ClosureService closureService,
         CancellationToken cancellationToken) =>
-        ToResult(await closureService.SaveAsync(id, request, cancellationToken), created: false);
+        ToResult(await closureService.UpdateAsync(id, request, cancellationToken), created: false);
 
     private static async Task<IResult> Delete(
         int id,
@@ -83,10 +84,10 @@ public static class ClosureEndpoints
 
         var body = new
         {
-            closure = result.Closure,
+            closures = result.Closures,
             cancelledSessions = result.CancelledSessions,
             notifiedClients = result.NotifiedClients
         };
-        return created ? Results.Created($"/api/closures/{result.Closure!.Id}", body) : Results.Ok(body);
+        return created ? Results.Created($"/api/closures/{result.Closures![0].Id}", body) : Results.Ok(body);
     }
 }

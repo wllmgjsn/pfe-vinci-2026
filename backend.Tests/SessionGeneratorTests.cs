@@ -38,6 +38,31 @@ public sealed class SessionGeneratorTests
         Assert.Equal(4 * 7 - 1, proposal.To.DayNumber - proposal.From.DayNumber);
     }
 
+    [Fact]
+    public async Task AnActivityClosureOnlyRemovesTheSlotsOfThatActivity()
+    {
+        await using var db = CreateDatabase();
+        var today = SessionGenerator.TodayInBrussels();
+        foreach (var day in Enum.GetValues<DayOfWeek>())
+        {
+            db.TimeSlots.Add(new TimeSlot { ActivityType = ActivityType.Aquabike, DayOfWeek = day, StartTime = new TimeOnly(18, 30) });
+            db.TimeSlots.Add(new TimeSlot { ActivityType = ActivityType.Aquagym, DayOfWeek = day, StartTime = new TimeOnly(10, 0) });
+        }
+
+        db.Closures.Add(new Closure
+        {
+            StartDate = today, EndDate = today.AddDays(60), Reason = "Bassin", ActivityType = ActivityType.Aquabike
+        });
+        await db.SaveChangesAsync();
+
+        var proposal = await new SessionGenerator(db, NullLogger<SessionGenerator>.Instance)
+            .ProposeAsync(2, CancellationToken.None);
+
+        Assert.NotEmpty(proposal.Sessions);
+        Assert.All(proposal.Sessions, s => Assert.Equal(ActivityType.Aquagym, s.ActivityType));
+        Assert.Equal(ActivityType.Aquabike, Assert.Single(proposal.Closures).ActivityType);
+    }
+
     private static AppDbContext CreateDatabase()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()

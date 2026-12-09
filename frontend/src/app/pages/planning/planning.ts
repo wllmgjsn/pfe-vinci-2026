@@ -178,7 +178,7 @@ export class Planning {
     const weekStart = this.weekStarts()[this.weekIndex()];
     if (!period || !weekStart) return;
     const firstOpenDay = Array.from({ length: 7 }, (_, i) => dateKey(addDays(weekStart, i))).find(
-      (key) => key >= period.from && key <= period.to && !this.closureOn(key),
+      (key) => key >= period.from && key <= period.to && !this.closureOn(key, 'Aquabike'),
     );
     this.editing.set(null);
     this.adding.set(true);
@@ -309,9 +309,12 @@ export class Planning {
     if (day < period.from || day > period.to) {
       return `Cette date est hors de la période (du ${this.formatDay(period.from)} au ${this.formatDay(period.to)}).`;
     }
-    const closure = this.closureOn(day);
+    const closure = this.closureOn(day, this.formActivity);
     if (closure) {
-      return `Le centre est fermé ce jour-là${closure.reason ? ` (${closure.reason})` : ''}.`;
+      const reason = closure.reason ? ` (${closure.reason})` : '';
+      return closure.activityType
+        ? `L’${closure.activityType} est fermé ce jour-là${reason}.`
+        : `Le centre est fermé ce jour-là${reason}.`;
     }
     if (startsAt.getTime() <= Date.now()) {
       return 'Cette date est déjà passée.';
@@ -331,8 +334,13 @@ export class Planning {
     return '';
   }
 
-  private closureOn(key: string): PlanningClosure | null {
-    return this.period()?.closures.find((c) => c.startDate <= key && key <= c.endDate) ?? null;
+  private closureOn(key: string, activity: Activity): PlanningClosure | null {
+    return (
+      this.period()?.closures.find(
+        (c) =>
+          c.startDate <= key && key <= c.endDate && (c.activityType === null || c.activityType === activity),
+      ) ?? null
+    );
   }
 
   private showWeekOf(date: Date): void {
