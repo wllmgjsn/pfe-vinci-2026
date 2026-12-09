@@ -65,6 +65,143 @@ public sealed class AccountServiceTests
     }
 
     [Fact]
+    public async Task AnonymizeClientPreservesIdentityAndSubscriptionsButRemovesPersonalData()
+    {
+        await using var db = CreateDatabase();
+        var client = await SeedUser(db, Role.Client, "client@example.com");
+        client.PasswordHash = "password-hash";
+        client.Address = "Rue Exemple 1";
+        client.BirthDate = new DateOnly(1990, 5, 12);
+        var plan = new SubscriptionPlan
+        {
+            Name = "Pack",
+            ActivityType = ActivityType.Aquagym,
+            Price = 100,
+            SessionCount = 10,
+            ValidityDuration = 10,
+            DurationUnit = DurationUnit.Week
+        };
+        var subscription = new Subscription
+        {
+            ClientId = client.Id,
+            Client = client,
+            Plan = plan,
+            PricePaid = 80,
+            PaymentMethod = PaymentMethod.Cash,
+            Status = SubscriptionStatus.Active,
+            SessionsUsed = 4,
+            StartDate = new DateOnly(2026, 12, 1),
+            EndDate = new DateOnly(2027, 2, 1)
+        };
+        db.Subscriptions.Add(subscription);
+        await db.SaveChangesAsync();
+
+        var result = await CreateService(db).AnonymizeClientAsync(client.Id, CancellationToken.None);
+
+        Assert.Equal(ClientAnonymizationStatus.Anonymized, result.Status);
+        Assert.Equal("Client", client.FirstName);
+        Assert.Equal("Anonymisé", client.LastName);
+        Assert.Null(client.Email);
+        Assert.Null(client.PhoneNumber);
+        Assert.Null(client.BirthDate);
+        Assert.Null(client.Address);
+        Assert.Null(client.PasswordHash);
+        Assert.False(client.IsActive);
+        Assert.True(client.IsAnonymized);
+        Assert.Equal(Role.Client, client.Role);
+        Assert.Equal(80, subscription.PricePaid);
+        Assert.Equal(PaymentMethod.Cash, subscription.PaymentMethod);
+        Assert.Equal(SubscriptionStatus.Active, subscription.Status);
+        Assert.Equal(4, subscription.SessionsUsed);
+        Assert.Equal(new DateOnly(2026, 12, 1), subscription.StartDate);
+        Assert.Equal(new DateOnly(2027, 2, 1), subscription.EndDate);
+        Assert.Empty(await CreateService(db).SearchClientsAsync("Client", CancellationToken.None));
+        Assert.Null(await CreateService(db).GetClientDetailsAsync(client.Id, CancellationToken.None));
+        Assert.Null(await CreateService(db).AuthenticateClientAsync(
+            new LoginRequest("client@example.com", "password"), CancellationToken.None));
+
+        var repeated = await CreateService(db).AnonymizeClientAsync(client.Id, CancellationToken.None);
+        Assert.Equal(ClientAnonymizationStatus.AlreadyAnonymized, repeated.Status);
+    }
+
+    [Fact]
+    public async Task AnonymizationIsBlockedByUpcomingReservations()
+    {
+        await using var db = CreateDatabase();
+        var client = await SeedUser(db, Role.Client, "client@example.com");
+        var session = new Session
+        {
+            ActivityType = ActivityType.Aquagym,
+            StartsAt = DateTime.UtcNow.AddDays(1),
+            Status = SessionStatus.Scheduled
+        };
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync();
+        db.Reservations.Add(new Reservation
+        {
+            ClientId = client.Id,
+            Client = client,
+            SessionId = session.Id,
+            Session = session,
+            SubscriptionId = 1
+        });
+        await db.SaveChangesAsync();
+
+        var result = await CreateService(db).AnonymizeClientAsync(client.Id, CancellationToken.None);
+
+        Assert.Equal(ClientAnonymizationStatus.Blocked, result.Status);
+        Assert.Contains(result.Blockers!, blocker => blocker.Code == "future_reservations" && blocker.Count == 1);
+        Assert.False(client.IsAnonymized);
+        Assert.Equal("Camille", client.FirstName);
+    }
+
+    [Fact]
+    public async Task AnonymizationIsBlockedByJustificatifsAndIdentifyingNotifications()
+    {
+        await using var db = CreateDatabase();
+        var client = await SeedUser(db, Role.Client, "client@example.com");
+        var staff = await SeedUser(db, Role.Admin, "admin@example.com");
+        var session = new Session
+        {
+            ActivityType = ActivityType.Aquagym,
+            StartsAt = DateTime.UtcNow.AddDays(-1),
+            Status = SessionStatus.Scheduled
+        };
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync();
+        var reservation = new Reservation
+        {
+            ClientId = client.Id,
+            Client = client,
+            SessionId = session.Id,
+            Session = session,
+            SubscriptionId = 1
+        };
+        db.Reservations.Add(reservation);
+        db.Justificatifs.Add(new Justificatif
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            Reservation = reservation,
+            Comment = "Commentaire à vérifier"
+        });
+        db.Notifications.Add(new Notification
+        {
+            RecipientId = staff.Id,
+            Recipient = staff,
+            Message = "Camille Dupont a annulé sa réservation."
+        });
+        await db.SaveChangesAsync();
+
+        var result = await CreateService(db).AnonymizeClientAsync(client.Id, CancellationToken.None);
+
+        Assert.Equal(ClientAnonymizationStatus.Blocked, result.Status);
+        Assert.Contains(result.Blockers!, blocker => blocker.Code == "justificatifs" && blocker.Count == 1);
+        Assert.Contains(result.Blockers!, blocker => blocker.Code == "identifying_notifications" && blocker.Count == 1);
+        Assert.False(client.IsAnonymized);
+    }
+
+    [Fact]
     public async Task UpdateProfileAllowsChangingOneFieldWhenOthersAreEmpty()
     {
         await using var db = CreateDatabase();

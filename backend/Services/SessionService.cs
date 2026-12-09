@@ -273,11 +273,7 @@ public class SessionService
             return new AddClientToSessionResult(AddClientToSessionStatus.SessionNotFound);
         }
 
-        var client = await _db.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                user => user.Id == clientId && user.Role == Role.Client,
-                cancellationToken);
+        var client = await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken);
 
         if (client is null)
         {

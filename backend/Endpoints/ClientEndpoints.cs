@@ -41,6 +41,11 @@ public static class ClientEndpoints
             .WithName("UpdateClient")
             .WithTags("Clients");
 
+        endpoints.MapDelete("/api/clients/{id:int}", AnonymizeClient)
+            .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
+            .WithName("AnonymizeClient")
+            .WithTags("Clients");
+
         return endpoints;
     }
 
@@ -131,6 +136,29 @@ public static class ClientEndpoints
 
         context.Response.Headers.CacheControl = "no-store";
         return result.Client is null ? Results.NotFound() : Results.Ok(result.Client);
+    }
+
+    private static async Task<IResult> AnonymizeClient(
+        int id,
+        IAccountService accountService,
+        CancellationToken cancellationToken)
+    {
+        var result = await accountService.AnonymizeClientAsync(id, cancellationToken);
+
+        return result.Status switch
+        {
+            ClientAnonymizationStatus.Anonymized => Results.NoContent(),
+            ClientAnonymizationStatus.NotFound => Results.NotFound(),
+            ClientAnonymizationStatus.AlreadyAnonymized =>
+                Results.Conflict(new { code = "already_anonymized", error = "Ce client est déjà anonymisé." }),
+            ClientAnonymizationStatus.Blocked => Results.Conflict(new
+            {
+                code = "anonymization_blocked",
+                error = "L’anonymisation est bloquée : certaines données nécessitent un traitement préalable.",
+                blockers = result.Blockers
+            }),
+            _ => throw new InvalidOperationException($"Résultat d’anonymisation inattendu : {result.Status}.")
+        };
     }
 
     private static async Task<IResult> CreateClientProfile(

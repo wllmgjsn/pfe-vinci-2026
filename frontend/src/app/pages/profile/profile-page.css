@@ -131,6 +131,11 @@
   margin-top: 1.25rem;
 }
 
+.anonymize {
+  display: block;
+  margin: 1rem 0 0 auto;
+}
+
 /* Le bouton ne prend pas toute la largeur de la carte, aligné à droite. */
 .save {
   display: block;

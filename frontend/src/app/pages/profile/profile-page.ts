@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AccountApi, AccountProfile } from '../../core/account-api.service';
 import { ClientApi } from '../../core/client-api.service';
+import { Ui } from '../../core/ui.service';
 import { PersonalSubscriptions } from '../personal-subscriptions/personal-subscriptions';
 
 type EditableField = 'firstName' | 'lastName' | 'birthDate' | 'phoneNumber' | 'address';
@@ -56,6 +57,7 @@ const FIELDS: Field[] = [
 export class ProfilePage implements OnInit {
   private readonly accountApi = inject(AccountApi);
   private readonly clientApi = inject(ClientApi);
+  private readonly ui = inject(Ui);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -71,6 +73,8 @@ export class ProfilePage implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly saving = signal(false);
+  protected readonly deleting = signal(false);
+  protected readonly anonymizationErrors = signal<string[]>([]);
   protected readonly saved = signal(false);
   protected readonly saveErrors = signal<string[]>([]);
   protected readonly editing = signal<ReadonlySet<string>>(new Set());
@@ -104,6 +108,55 @@ export class ProfilePage implements OnInit {
   /** Le backend refuse de toute façon la modification d'un client par un non-admin. */
   protected canEdit(): boolean {
     return this.clientId === null || this.session()?.role === 'Admin';
+  }
+
+  protected canAnonymize(): boolean {
+    return this.clientId !== null
+      && this.session()?.role === 'Admin'
+      && this.profile() !== null;
+  }
+
+  protected async anonymizeClient(): Promise<void> {
+    const clientId = this.clientId;
+    if (clientId === null || !this.canAnonymize() || this.deleting()) return;
+
+    const confirmed = await this.ui.confirmer(
+      'Supprimer ce client et anonymiser ses données personnelles ? Cette action est irréversible.',
+      true,
+    );
+    if (!confirmed) return;
+
+    this.deleting.set(true);
+    this.anonymizationErrors.set([]);
+    this.clientApi.anonymize(clientId).subscribe({
+      next: () => {
+        this.ui.afficher('Le client a été désactivé et ses données personnelles anonymisées.');
+        void this.router.navigateByUrl('/search-client');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.deleting.set(false);
+        if (error.status === 401) {
+          void this.router.navigateByUrl('/connexion');
+          return;
+        }
+
+        const body = error.error as {
+          blockers?: { code: string; count: number }[];
+        } | null;
+        const blockers = body?.blockers ?? [];
+        if (error.status === 409 && blockers.length > 0) {
+          this.anonymizationErrors.set(blockers.map(({ code, count }) =>
+            this.anonymizationBlockerMessage(code, count)));
+          return;
+        }
+
+        this.anonymizationErrors.set([
+          error.status === 409
+            ? 'Ce client a déjà été anonymisé.'
+            : 'La suppression a échoué. Réessayez dans un instant.'
+        ]);
+      },
+    });
   }
 
   /** Valeur affichée : le brouillon pour les champs modifiables, sinon la valeur du profil. */
@@ -190,5 +243,19 @@ export class ProfilePage implements OnInit {
       phoneNumber: profile?.phoneNumber ?? '',
       address: profile?.address ?? '',
     };
+  }
+
+  private anonymizationBlockerMessage(code: string, count: number): string {
+    const quantity = count === 1 ? '1 élément' : `${count} éléments`;
+    switch (code) {
+      case 'future_reservations':
+        return `${quantity} : réservation(s) future(s) à traiter avant l’anonymisation.`;
+      case 'justificatifs':
+        return `${quantity} : justificatif(s) à traiter avant l’anonymisation.`;
+      case 'identifying_notifications':
+        return `${quantity} : notification(s) identifiante(s) à traiter avant l’anonymisation.`;
+      default:
+        return `${quantity} à traiter avant l’anonymisation.`;
+    }
   }
 }
