@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -28,11 +28,14 @@ import {
   SessionParticipant,
 } from '../../core/schedule-api.service';
 
-/** A cell in the month calendar. */
+type CalendarView = 'month' | 'week';
+
+/** A day in either calendar view. */
 interface CalendarDay {
   key: number;
   date: Date;
-  /** A day without sessions or in a past week cannot be clicked. */
+  sessions: readonly ScheduleSession[];
+  /** No sessions were returned for this day. */
   empty: boolean;
   /** All sessions that day are full and none is cancelled. */
   full: boolean;
@@ -56,28 +59,17 @@ const ATTENDANCE_STATUS_LABELS: Readonly<Record<string, string>> = {
 };
 
 function startOfWeek(date: Date): Date {
-  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return monday;
+  return addDays(date, -((date.getUTCDay() + 6) % 7));
 }
 
 function addDays(date: Date, days: number): Date {
   const result = new Date(date);
-  result.setDate(result.getDate() + days);
+  result.setUTCDate(result.getUTCDate() + days);
   return result;
 }
 
-/** Local midnight identifies a calendar day. */
-function dayKey(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
 function startOfMonth(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-function isUnavailable(session: ScheduleSession): boolean {
-  return session.status === 'Cancelled' || session.remainingPlaces <= 0;
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 }
 
 const SESSION_DATE_FORMATTER = new Intl.DateTimeFormat('fr-CA', {
@@ -87,17 +79,25 @@ const SESSION_DATE_FORMATTER = new Intl.DateTimeFormat('fr-CA', {
   day: '2-digit',
 });
 
-function dateInSessionTimeZone(value: Date): number {
+const SESSION_TIME_FORMATTER = new Intl.DateTimeFormat('fr-BE', {
+  timeZone: 'Europe/Brussels',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** UTC midnight stores the Brussels calendar date independently of the browser's zone. */
+function brusselsDay(value: Date): Date {
   const parts = SESSION_DATE_FORMATTER.formatToParts(value);
   const year = Number(parts.find((part) => part.type === 'year')?.value);
   const month = Number(parts.find((part) => part.type === 'month')?.value);
   const day = Number(parts.find((part) => part.type === 'day')?.value);
-  return year * 10_000 + month * 100 + day;
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 /** UC03: browse the schedule and view available places. */
 @Component({
-  imports: [CurrencyPipe, DatePipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, RouterLink],
   templateUrl: './schedule.html',
   styleUrls: ['./schedule.css', './schedule-calendar.css', './schedule-add-client.css'],
 })
@@ -220,20 +220,22 @@ export class Schedule implements OnInit {
   protected readonly attendanceUpdating = signal(false);
   protected readonly attendanceError = signal('');
 
-  protected readonly weekdays = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  protected readonly weekdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  protected readonly calendarView = signal<CalendarView>('month');
+  protected readonly today = brusselsDay(new Date(Date.now())).getTime();
   private readonly pickedMonth = signal<Date | null>(null);
   private readonly pickedDay = signal<number | null>(null);
   private readonly pickedSessionId = signal<number | null>(null);
 
   /** Sessions for the activity grouped by day starting with the current week, sorted by time. */
   private readonly sessionsByDay = computed(() => {
-    const from = startOfWeek(new Date()).getTime();
+    const from = startOfWeek(new Date(this.today)).getTime();
     const byDay = new Map<number, ScheduleSession[]>();
     const sorted = this.sessions()
       .filter((s) => s.activityType === this.activity())
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
     for (const session of sorted) {
-      const key = dayKey(new Date(session.startsAt));
+      const key = brusselsDay(new Date(session.startsAt)).getTime();
       if (key < from) continue;
       byDay.set(key, [...(byDay.get(key) ?? []), session]);
     }
@@ -244,19 +246,12 @@ export class Schedule implements OnInit {
 
   /** Displays the selected month or falls back to the month of the next session. */
   protected readonly month = computed(() => {
-    const today = dayKey(new Date());
+    const today = this.today;
     const days = this.sessionDays();
     const next = days.find((key) => key >= today) ?? days.at(-1) ?? today;
     return this.pickedMonth() ?? startOfMonth(new Date(next));
   });
 
-  protected readonly canGoBack = computed(
-    () => this.month() > startOfMonth(startOfWeek(new Date())),
-  );
-  protected readonly canGoForward = computed(() => {
-    const last = this.sessionDays().at(-1);
-    return last !== undefined && this.month() < startOfMonth(new Date(last));
-  });
 
   /** Uses the selected day or the first upcoming day of the displayed month. */
   protected readonly selectedDay = computed<number | null>(() => {
@@ -265,30 +260,59 @@ export class Schedule implements OnInit {
       (key) => startOfMonth(new Date(key)).getTime() === month,
     );
     const picked = this.pickedDay();
-    if (picked !== null && inMonth.includes(picked)) return picked;
-    const today = dayKey(new Date());
+    if (picked !== null && startOfMonth(new Date(picked)).getTime() === month) return picked;
+    const today = this.today;
     return inMonth.find((key) => key >= today) ?? inMonth[0] ?? null;
   });
 
   /** Calendar cells from Monday through Sunday. Null marks empty cells before the first day. */
   protected readonly calendar = computed<(CalendarDay | null)[]>(() => {
     const first = this.month();
-    const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    const days = Array.from({ length }, (_, i) => {
-      const date = addDays(first, i);
-      const sessions = this.sessionsByDay().get(date.getTime()) ?? [];
-      const closed = sessions.length > 0 && sessions.every(isUnavailable);
-      const cancelled = sessions.some((s) => s.status === 'Cancelled');
-      return {
-        key: date.getTime(),
-        date,
-        empty: sessions.length === 0,
-        full: closed && !cancelled,
-        unavailable: closed && cancelled,
-      };
-    });
-    return [...Array<null>((first.getDay() + 6) % 7).fill(null), ...days];
+    const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    const days = Array.from({ length }, (_, offset) => this.calendarDay(addDays(first, offset)));
+    return [...Array<null>((first.getUTCDay() + 6) % 7).fill(null), ...days];
   });
+
+  protected readonly week = computed(() =>
+    startOfWeek(new Date(this.selectedDay() ?? Math.max(this.today, this.month().getTime()))),
+  );
+  protected readonly weekDays = computed(() =>
+    Array.from({ length: 7 }, (_, offset) => this.calendarDay(addDays(this.week(), offset))),
+  );
+
+  protected readonly canGoBack = computed(() => {
+    const firstWeek = startOfWeek(new Date(this.today));
+    return this.calendarView() === 'month'
+      ? this.month() > startOfMonth(firstWeek)
+      : this.week() > firstWeek;
+  });
+
+  protected readonly canGoForward = computed(() => {
+    const last = this.sessionDays().at(-1);
+    if (last === undefined) return false;
+
+    return this.calendarView() === 'month'
+      ? this.month() < startOfMonth(new Date(last))
+      : this.week() < startOfWeek(new Date(last));
+  });
+
+  private calendarDay(date: Date): CalendarDay {
+    const key = date.getTime();
+    const sessions = this.sessionsByDay().get(key) ?? [];
+    const full = sessions.length > 0 && sessions.every(
+      (session) => session.status !== 'Cancelled' && !this.sessionStarted(session) && session.remainingPlaces <= 0,
+    );
+    return {
+      key,
+      date,
+      sessions,
+      empty: sessions.length === 0,
+      full,
+      unavailable: !full && sessions.length > 0 && sessions.every(
+        (session) => session.status === 'Cancelled' || this.sessionStarted(session) || session.remainingPlaces <= 0,
+      ),
+    };
+  }
 
   protected readonly daySessions = computed(
     () => this.sessionsByDay().get(this.selectedDay() ?? -1) ?? [],
@@ -329,11 +353,8 @@ export class Schedule implements OnInit {
     const session = this.sessions().find((s) => s.id === id);
     if (!session) return;
 
-    const date = new Date(session.startsAt);
     this.activity.set(session.activityType);
-    this.pickedMonth.set(startOfMonth(date));
-    this.pickedDay.set(dayKey(date));
-    this.pickedSessionId.set(session.id);
+    this.pickSession(session);
   }
 
   protected async book(session: ScheduleSession): Promise<void> {
@@ -435,19 +456,62 @@ export class Schedule implements OnInit {
     }
   }
 
-  protected changeMonth(delta: number): void {
-    const month = this.month();
-    this.pickedMonth.set(new Date(month.getFullYear(), month.getMonth() + delta, 1));
+  protected changePeriod(delta: number): void {
+    if (delta < 0 ? !this.canGoBack() : !this.canGoForward()) return;
+
+    if (this.calendarView() === 'month') {
+      const month = this.month();
+      this.pickedMonth.set(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + delta, 1)));
+      this.pickedDay.set(null);
+      this.pickedSessionId.set(null);
+      return;
+    }
+
+    const week = addDays(this.week(), delta * 7);
+    const start = week.getTime();
+    const end = addDays(week, 7).getTime();
+    const firstSessionDay = this.sessionDays().find((key) => key >= start && key < end);
+    this.selectDate(new Date(firstSessionDay ?? start));
+  }
+
+  protected goToToday(): void {
+    this.selectDate(new Date(this.today));
   }
 
   protected pickDay(day: CalendarDay): void {
-    this.pickedMonth.set(startOfMonth(day.date));
-    this.pickedDay.set(day.key);
-    this.pickedSessionId.set(null);
+    this.selectDate(day.date);
   }
 
   protected pickSession(session: ScheduleSession): void {
+    this.selectDate(brusselsDay(new Date(session.startsAt)));
     this.pickedSessionId.set(session.id);
+  }
+
+  private selectDate(date: Date): void {
+    this.pickedMonth.set(startOfMonth(date));
+    this.pickedDay.set(date.getTime());
+    this.pickedSessionId.set(null);
+  }
+
+  protected sessionTime(session: ScheduleSession): string {
+    return SESSION_TIME_FORMATTER.format(new Date(session.startsAt));
+  }
+
+  protected sessionDay(session: ScheduleSession): Date {
+    return brusselsDay(new Date(session.startsAt));
+  }
+
+  protected sessionStarted(session: ScheduleSession): boolean {
+    return Date.parse(session.startsAt) <= Date.now();
+  }
+
+  protected sessionStatusLabel(session: ScheduleSession): string {
+    if (session.status === 'Cancelled') return 'Annulée';
+    if (this.isClient() && session.isBooked) return 'Déjà réservée';
+    if (this.sessionStarted(session)) return 'Commencée';
+    if (session.remainingPlaces <= 0) return 'Complète';
+
+    return session.remainingPlaces === 1 ? '1 place libre' : `${session.remainingPlaces} places libres`;
   }
 
   protected viewParticipants(session: ScheduleSession): void {
@@ -709,7 +773,7 @@ export class Schedule implements OnInit {
     const session = this.selectedSession();
     return (
       session !== null &&
-      dateInSessionTimeZone(new Date(session.startsAt)) <= dateInSessionTimeZone(new Date())
+      brusselsDay(new Date(session.startsAt)) <= brusselsDay(new Date())
     );
   }
 
