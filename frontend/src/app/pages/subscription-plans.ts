@@ -6,7 +6,9 @@ import { firstValueFrom } from 'rxjs';
 import { AccountApi } from '../core/account-api.service';
 import { STAFF_ROLES } from '../core/staff.guard';
 import { Activity } from '../core/schedule-api.service';
-import { SubscriptionPlan, SubscriptionPlanApi } from '../core/subscription-plan-api.service';
+import { ActivityPlan, SubscriptionPlanApi } from '../core/subscription-plan-api.service';
+
+type PlanCategory = Activity | 'Mixed';
 
 @Component({
   imports: [RouterLink],
@@ -26,8 +28,8 @@ export class SubscriptionPlans implements OnInit {
     currency: 'EUR',
   });
 
-  protected readonly activityType = signal<Activity | null>(null);
-  protected readonly plans = signal<SubscriptionPlan[]>([]);
+  protected readonly activityType = signal<PlanCategory | null>(null);
+  protected readonly plans = signal<ActivityPlan[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   // Staff members do not buy subscriptions.
@@ -50,7 +52,17 @@ export class SubscriptionPlans implements OnInit {
     return this.priceFormatter.format(price);
   }
 
-  protected validityLabel(plan: SubscriptionPlan): string {
+  protected categoryLabel(): string {
+    return this.activityType() === 'Mixed' ? 'Packs mixtes' : this.activityType() ?? '';
+  }
+
+  protected allocationLabel(plan: ActivityPlan): string | null {
+    if (!plan.secondaryActivityType) return null;
+    const secondaryCount = plan.secondarySessionCount ?? 0;
+    return `${plan.sessionCount - secondaryCount} ${plan.activityType} + ${secondaryCount} ${plan.secondaryActivityType}`;
+  }
+
+  protected validityLabel(plan: ActivityPlan): string {
     if (plan.validityDuration === 0) {
       return 'Séance unique';
     }
@@ -64,7 +76,7 @@ export class SubscriptionPlans implements OnInit {
   }
 
   // Visitors log in first. One-off sessions are bought from the schedule.
-  protected choiceLink(plan: SubscriptionPlan): string | (string | number)[] {
+  protected choiceLink(plan: ActivityPlan): string | (string | number)[] {
     if (!this.accountApi.current()) {
       return '/connexion';
     }
@@ -73,7 +85,7 @@ export class SubscriptionPlans implements OnInit {
   }
 
   /** A one-off plan opens the schedule on its own activity. */
-  protected choiceQuery(plan: SubscriptionPlan): Record<string, string> | null {
+  protected choiceQuery(plan: ActivityPlan): Record<string, string> | null {
     const activity = this.activityType();
     return this.accountApi.current() && plan.validityDuration === 0 && activity ? { activite: activity } : null;
   }
@@ -85,7 +97,7 @@ export class SubscriptionPlans implements OnInit {
     }
   }
 
-  private async loadPlans(activity: Activity): Promise<void> {
+  private async loadPlans(category: PlanCategory): Promise<void> {
     const requestId = ++this.requestId;
     this.loading.set(true);
     this.error.set('');
@@ -93,7 +105,9 @@ export class SubscriptionPlans implements OnInit {
     try {
       const plans = await firstValueFrom(this.subscriptionPlanApi.getAvailablePlans());
       if (requestId === this.requestId) {
-        this.plans.set(plans.filter((plan) => plan.activityType === activity));
+        this.plans.set(plans.filter((plan) => category === 'Mixed'
+          ? Boolean(plan.secondaryActivityType)
+          : plan.activityType === category));
       }
     } catch (error) {
       if (requestId === this.requestId) {
@@ -110,10 +124,11 @@ export class SubscriptionPlans implements OnInit {
     }
   }
 
-  private toActivity(value: string | null): Activity | null {
+  private toActivity(value: string | null): PlanCategory | null {
     if (value === 'aquabike') return 'Aquabike';
     if (value === 'aquapower') return 'Aquapower';
     if (value === 'aquagym') return 'Aquagym';
+    if (value === 'mixtes') return 'Mixed';
     return null;
   }
 }

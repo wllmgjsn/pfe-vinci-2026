@@ -12,5 +12,6 @@ export class SubscriptionActivities {
     { name: 'Aquabike', path: 'aquabike' },
     { name: 'Aquapower', path: 'aquapower' },
     { name: 'Aquagym', path: 'aquagym' },
+    { name: 'Packs mixtes', path: 'mixtes' },
   ];
 }

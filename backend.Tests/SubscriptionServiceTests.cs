@@ -84,6 +84,59 @@ public sealed class SubscriptionServiceTests
     }
 
     [Fact]
+    public async Task AdminCanEditMixedActivityUsageWithoutBreakingCreditsOrReservations()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        plan.SecondaryActivityType = ActivityType.Aquapower;
+        plan.SecondarySessionCount = 5;
+        var pack = await AddActiveAsync(db, client, plan, sessionsUsed: 4);
+        pack.SecondarySessionsUsed = 2;
+        var reservedSession = new Session
+        {
+            ActivityType = ActivityType.Aquapower,
+            StartsAt = Today.AddDays(5).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc)
+        };
+        db.Reservations.Add(new Reservation
+        {
+            Client = client,
+            Subscription = pack,
+            Session = reservedSession,
+            Status = ReservationStatus.Confirmed
+        });
+        await db.SaveChangesAsync();
+
+        var service = new SubscriptionService(db);
+        var invalidTotal = await service.ManageAsync(
+            client.Id, pack.Id, "Correction",
+            new UpdateSubscriptionRequest(1, pack.StartDate, pack.EndDate, "Correction"), default);
+        var invalidSecondary = await service.ManageAsync(
+            client.Id, pack.Id, "Correction",
+            new UpdateSubscriptionRequest(5, pack.StartDate, pack.EndDate, "Correction", 0), default);
+
+        Assert.Equal(ManageSubscriptionStatus.Invalid, invalidTotal.Status);
+        Assert.Equal(ManageSubscriptionStatus.Conflict, invalidSecondary.Status);
+        Assert.Equal(4, pack.SessionsUsed);
+        Assert.Equal(2, pack.SecondarySessionsUsed);
+
+        var updated = await service.ManageAsync(
+            client.Id, pack.Id, "Correction",
+            new UpdateSubscriptionRequest(6, pack.StartDate, pack.EndDate, "Correction", 3), default);
+        var listed = Assert.Single(await service.GetCurrentAsync(client.Id));
+
+        Assert.Equal(ManageSubscriptionStatus.Saved, updated.Status);
+        Assert.Equal(6, pack.SessionsUsed);
+        Assert.Equal(3, pack.SecondarySessionsUsed);
+        Assert.Equal(
+            [
+                new SubscriptionActivityBalance(ActivityType.Aquabike, 5, 2),
+                new SubscriptionActivityBalance(ActivityType.Aquapower, 5, 2)
+            ],
+            listed.ActivityBalances);
+    }
+
+    [Fact]
     public async Task ManualFuturePeriodDoesNotMoveForAnEarlierReservation()
     {
         await using var db = CreateDatabase();
@@ -101,8 +154,10 @@ public sealed class SubscriptionServiceTests
         Assert.Equal(SubscriptionStatus.Inactive, pack.Status);
         var candidate = Assert.Single(await SubscriptionPeriod.LoadCandidatesAsync(db, client.Id, Today, default));
         var closures = await ClosureCalendar.LoadAsync(db, default);
-        Assert.Null(SubscriptionPeriod.Fit(candidate, Today.AddDays(9), Today, closures));
-        Assert.NotNull(SubscriptionPeriod.Fit(candidate, Today.AddDays(10), Today, closures));
+        Assert.Null(SubscriptionPeriod.Fit(
+            candidate, ActivityType.Aquabike, Today.AddDays(9), Today, closures));
+        Assert.NotNull(SubscriptionPeriod.Fit(
+            candidate, ActivityType.Aquabike, Today.AddDays(10), Today, closures));
     }
 
     [Fact]

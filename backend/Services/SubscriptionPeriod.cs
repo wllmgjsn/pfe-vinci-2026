@@ -28,7 +28,12 @@ public static class SubscriptionPeriod
 
     // The end date once the closed days of the period are added.
     public static DateOnly EndDateOf(SubscriptionPlan plan, DateOnly startDate, ClosureCalendar closures) =>
-        closures.Extend(plan.ActivityType, startDate, ComputeEndDate(plan, startDate));
+        closures.Extend(PlanActivities(plan), startDate, ComputeEndDate(plan, startDate));
+
+    public static ActivityType[] PlanActivities(SubscriptionPlan plan) =>
+        plan.SecondaryActivityType is { } secondary
+            ? [plan.ActivityType, secondary]
+            : [plan.ActivityType];
 
     // A pack is active once its first session day is reached. A one-off keeps its stored status.
     public static SubscriptionStatus StatusOn(
@@ -61,12 +66,14 @@ public static class SubscriptionPeriod
 
     // null: this subscription cannot take a session on that day.
     public static SubscriptionFit? Fit(
-        BookingCandidate candidate, DateOnly date, DateOnly today, ClosureCalendar closures)
+        BookingCandidate candidate, ActivityType activity, DateOnly date, DateOnly today,
+        ClosureCalendar closures)
     {
         var subscription = candidate.Subscription;
         var plan = subscription.Plan;
+
         if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.Inactive)
-            || subscription.SessionsUsed >= plan.SessionCount)
+            || subscription.RemainingSessionsFor(activity) <= 0)
         {
             return null;
         }
@@ -109,9 +116,10 @@ public static class SubscriptionPeriod
         ClosureCalendar closures)
     {
         var matching = candidates
-            .Where(c => c.Subscription.Plan.ActivityType == activity && c.Subscription.Plan.ValidityDuration > 0)
+            .Where(c => c.Subscription.Plan.SupportsActivity(activity) && c.Subscription.Plan.ValidityDuration > 0)
             .ToList();
-        var fits = matching.Select(c => Fit(c, date, today, closures)).OfType<SubscriptionFit>().ToList();
+        var fits = matching.Select(c => Fit(c, activity, date, today, closures))
+            .OfType<SubscriptionFit>().ToList();
 
         var covering = fits.Where(f => !f.ChangesDates)
             .OrderBy(f => f.EndDate)
@@ -130,7 +138,7 @@ public static class SubscriptionPeriod
 
         BookingFailure? failure = fits.Count > 0 ? null
             : matching.Count == 0 ? BookingFailure.NoActiveSubscription
-            : matching.All(c => c.Subscription.SessionsUsed >= c.Subscription.Plan.SessionCount)
+            : matching.All(c => c.Subscription.RemainingSessionsFor(activity) <= 0)
                 ? BookingFailure.NoCredits
                 : BookingFailure.OutsideValidity;
 
@@ -246,7 +254,8 @@ public static class SubscriptionPeriod
             }
 
             var baseEnd = endDate.AddDays(-subscription.ClosureDays);
-            subscription.EndDate = closures.Extend(plans[subscription.PlanId].ActivityType, startDate, baseEnd);
+            subscription.EndDate = closures.Extend(
+                PlanActivities(plans[subscription.PlanId]), startDate, baseEnd);
             subscription.ClosureDays = subscription.EndDate.Value.DayNumber - baseEnd.DayNumber;
         }
     }
@@ -270,7 +279,7 @@ public static class SubscriptionPeriod
         }
 
         var baseEnd = endDate.AddDays(7 - subscription.ClosureDays);
-        subscription.EndDate = closures.Extend(subscription.Plan.ActivityType, startDate, baseEnd);
+        subscription.EndDate = closures.Extend(PlanActivities(subscription.Plan), startDate, baseEnd);
         subscription.ClosureDays = subscription.EndDate.Value.DayNumber - baseEnd.DayNumber;
         return true;
     }

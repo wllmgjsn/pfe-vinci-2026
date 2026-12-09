@@ -1,4 +1,5 @@
 using backend.Data;
+using backend.Contracts.Subscriptions;
 using backend.Models;
 using backend.Services;
 using Microsoft.EntityFrameworkCore;
@@ -267,6 +268,80 @@ public sealed class BookingServiceTests
         Assert.Equal(1, oneOff.SessionsUsed);
     }
 
+    [Fact]
+    public async Task MixedPackKeepsTheTwoActivityBalancesIndependent()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddMixedPackAsync(db);
+        pack.StartDate = Today.AddDays(-1);
+        pack.EndDate = Today.AddDays(20);
+        pack.Status = SubscriptionStatus.Active;
+        pack.SessionsUsed = 5;
+        await db.SaveChangesAsync();
+
+        var bikeBooking = await Book(
+            db, pack, await AddSessionAsync(db, daysAhead: 2, activity: ActivityType.Aquabike));
+        var powerSession = await AddSessionAsync(db, daysAhead: 3, activity: ActivityType.Aquapower);
+        var options = await new BookingService(db, new SessionService(db))
+            .GetOptionsAsync(pack.ClientId, powerSession.Id, default);
+        var powerBooking = await Book(db, pack, powerSession);
+
+        Assert.Equal(BookingFailure.NoCredits, bikeBooking.Failure);
+        Assert.Equal(5, Assert.Single(options.Options!.Options).RemainingSessions);
+        Assert.Equal(4, powerBooking.Booking!.RemainingCredits);
+        Assert.Equal(6, pack.SessionsUsed);
+        Assert.Equal(1, pack.SecondarySessionsUsed);
+    }
+
+    [Fact]
+    public async Task CancellingMixedPackReservationRestoresOnlyThatActivityCredit()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddMixedPackAsync(db);
+        pack.StartDate = Today.AddDays(-1);
+        pack.EndDate = Today.AddDays(20);
+        pack.Status = SubscriptionStatus.Active;
+        pack.SessionsUsed = 3;
+        pack.SecondarySessionsUsed = 1;
+        await db.SaveChangesAsync();
+        var session = await AddSessionAsync(db, daysAhead: 3, activity: ActivityType.Aquapower);
+        await Book(db, pack, session);
+
+        var cancelled = await new SessionService(db)
+            .CancelClientReservationAsync(pack.ClientId, session.Id, false, default);
+        var listed = Assert.Single(await new SubscriptionService(db).GetCurrentAsync(pack.ClientId));
+
+        Assert.Equal(CancelClientReservationStatus.Cancelled, cancelled.Status);
+        Assert.Equal(3, pack.SessionsUsed);
+        Assert.Equal(1, pack.SecondarySessionsUsed);
+        Assert.Equal(
+            [
+                new SubscriptionActivityBalance(ActivityType.Aquabike, 5, 3),
+                new SubscriptionActivityBalance(ActivityType.Aquapower, 5, 4)
+            ],
+            listed.ActivityBalances);
+    }
+
+    [Fact]
+    public async Task MixedPackValidityAccountsForClosuresOfEitherActivity()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddMixedPackAsync(db);
+        db.Closures.Add(new Closure
+        {
+            ActivityType = ActivityType.Aquapower,
+            StartDate = Today.AddDays(20),
+            EndDate = Today.AddDays(20)
+        });
+        await db.SaveChangesAsync();
+
+        var result = await Book(
+            db, pack, await AddSessionAsync(db, daysAhead: 10, activity: ActivityType.Aquabike), pack.Id);
+
+        Assert.Null(result.Failure);
+        Assert.Equal(Today.AddDays(116), pack.EndDate);
+    }
+
     private static Task<BookingResult> Book(
         AppDbContext db, Subscription pack, Session session, int? subscriptionId = null) =>
         new BookingService(db, new SessionService(db))
@@ -301,11 +376,42 @@ public sealed class BookingServiceTests
         return pack;
     }
 
-    private static async Task<Session> AddSessionAsync(AppDbContext db, int daysAhead)
+    private static async Task<Subscription> AddMixedPackAsync(AppDbContext db)
+    {
+        var pack = new Subscription
+        {
+            Client = new User
+            {
+                Role = Role.Client,
+                FirstName = "Camille",
+                LastName = "Dupont",
+                Email = "mixed@example.com"
+            },
+            Plan = new SubscriptionPlan
+            {
+                ActivityType = ActivityType.Aquabike,
+                SecondaryActivityType = ActivityType.Aquapower,
+                Name = "5 Aquabike + 5 Aquapower",
+                Price = 130,
+                SessionCount = 10,
+                SecondarySessionCount = 5,
+                ValidityDuration = 15,
+                DurationUnit = DurationUnit.Week
+            },
+            Status = SubscriptionStatus.Inactive,
+            PaymentMethod = PaymentMethod.Online
+        };
+        db.Subscriptions.Add(pack);
+        await db.SaveChangesAsync();
+        return pack;
+    }
+
+    private static async Task<Session> AddSessionAsync(
+        AppDbContext db, int daysAhead, ActivityType activity = ActivityType.Aquabike)
     {
         var session = new Session
         {
-            ActivityType = ActivityType.Aquabike,
+            ActivityType = activity,
             // Noon UTC falls on the same day in Brussels.
             StartsAt = Today.AddDays(daysAhead).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),
             MaxParticipants = 16

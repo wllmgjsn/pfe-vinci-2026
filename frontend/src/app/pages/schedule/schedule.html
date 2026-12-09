@@ -788,7 +788,9 @@
             />
             <span>
               <strong>{{ option.planName }}</strong>
-              <span class="discret">{{ option.remainingSessions }} séance(s) disponible(s)</span>
+              <span class="discret">
+                {{ option.remainingSessions }} séance(s) {{ choice.session.activityType }} disponible(s)
+              </span>
               <span>
                 @if (option.currentStartDate) {
                   Son début passe du {{ option.currentStartDate | date: 'd MMMM' }}

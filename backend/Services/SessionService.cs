@@ -119,7 +119,7 @@ public class SessionService
         if (creditRestored)
         {
             var subscription = await LockSubscriptionAsync(reservation.SubscriptionId, cancellationToken);
-            subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - 1);
+            subscription.RestoreSession(session.ActivityType);
             await SubscriptionPeriod.RecomputeAfterCancellationAsync(_db, subscription, cancellationToken);
         }
 
@@ -229,7 +229,7 @@ public class SessionService
                         candidates, s.ActivityType, SessionGenerator.DateInBrussels(s.StartsAt), today, closures);
                     reason = choice.Failure;
                     needsChoice = choice.Covering is null && choice.Moves.Count > 0;
-                    warning = RunningOutWarning(choice.Covering, today);
+                    warning = RunningOutWarning(choice.Covering, s.ActivityType, today);
                     var oneOffs = SubscriptionPeriod.UnusedOneOffs(candidates, s.ActivityType).ToList();
                     oneOffId = oneOffs.FirstOrDefault()?.Subscription.Id;
                     oneOffCount = oneOffs.Count;
@@ -247,7 +247,8 @@ public class SessionService
     }
 
     // Tells the client that the pack about to be used is nearly finished.
-    private static string? RunningOutWarning(SubscriptionFit? fit, DateOnly today)
+    private static string? RunningOutWarning(
+        SubscriptionFit? fit, ActivityType activity, DateOnly today)
     {
         if (fit is null)
         {
@@ -255,7 +256,7 @@ public class SessionService
         }
 
         var subscription = fit.Candidate.Subscription;
-        var remaining = subscription.Plan.SessionCount - subscription.SessionsUsed;
+        var remaining = subscription.RemainingSessionsFor(activity);
         if (remaining <= 2)
         {
             return $"Plus que {remaining} séance{(remaining > 1 ? "s" : "")} sur votre abonnement.";
@@ -411,7 +412,7 @@ public class SessionService
         }
 
         SubscriptionPeriod.Apply(eligibleSubscription, fit!, today);
-        eligibleSubscription.SessionsUsed++;
+        eligibleSubscription.UseSession(session.ActivityType);
         await NotificationCenter.NotifyClientAsync(
             _db, clientId,
             $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.",
@@ -587,7 +588,7 @@ public class SessionService
             .ToListAsync(cancellationToken);
 
         var refunded = await RefundAndCancelReservationsAsync(
-            reservations, centreCancellation: true, cancellationToken);
+            reservations, session.ActivityType, centreCancellation: true, cancellationToken);
 
         session.Status = SessionStatus.Cancelled;
         session.CancellationReason = reason;
@@ -672,7 +673,8 @@ public class SessionService
             throw new InvalidOperationException($"Statut de réservation inattendu : {reservation.Status}.");
         }
 
-        await RefundAndCancelReservationsAsync([reservation], centreCancellation: false, cancellationToken);
+        await RefundAndCancelReservationsAsync(
+            [reservation], session.ActivityType, centreCancellation: false, cancellationToken);
         var sessionStart = GetSessionDateTime(session.StartsAt);
         var message =
             $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} " +
@@ -723,6 +725,7 @@ public class SessionService
     // Renvoie les identifiants des abonnements remboursés.
     private async Task<HashSet<int>> RefundAndCancelReservationsAsync(
         IReadOnlyCollection<Reservation> reservations,
+        ActivityType activity,
         bool centreCancellation,
         CancellationToken cancellationToken)
     {
@@ -742,7 +745,10 @@ public class SessionService
                 continue;
             }
 
-            subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - group.Count());
+            for (var index = 0; index < group.Count(); index++)
+            {
+                subscription.RestoreSession(activity);
+            }
             subscriptions.Add(subscription);
         }
 
@@ -872,7 +878,7 @@ public class SessionService
             }
 
             var candidate = candidates.SingleOrDefault(
-                c => c.Subscription.Id == id && c.Subscription.Plan.ActivityType == activity);
+                c => c.Subscription.Id == id && c.Subscription.Plan.SupportsActivity(activity));
             if (candidate is null)
             {
                 return (null, null, BookingFailure.SubscriptionUnavailable);
@@ -883,7 +889,7 @@ public class SessionService
             await _db.Entry(locked).Reference(item => item.Plan).LoadAsync(cancellationToken);
             var dates = await SubscriptionPeriod.LoadReservedDatesAsync(_db, [locked.Id], cancellationToken);
             var fit = SubscriptionPeriod.Fit(
-                new(locked, dates[locked.Id].ToList()), sessionDate, today, closures);
+                new(locked, dates[locked.Id].ToList()), activity, sessionDate, today, closures);
 
             if (fit is not null && (!fit.ChangesDates || allowDateChange || requestedId is not null))
             {

@@ -85,27 +85,29 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
         var options = fits.Select(fit => new BookingOption(
                 fit.Candidate.Subscription.Id,
                 fit.Candidate.Subscription.Plan.Name,
-                fit.Candidate.Subscription.Plan.SessionCount - fit.Candidate.Subscription.SessionsUsed,
+                fit.Candidate.Subscription.RemainingSessionsFor(session.ActivityType),
                 fit.StartDate,
                 fit.EndDate,
                 fit.Candidate.Subscription.StartDate))
             .ToList();
         var unavailable = candidates
-            .Where(c => c.Subscription.Plan.ActivityType == session.ActivityType
+            .Where(c => c.Subscription.Plan.SupportsActivity(session.ActivityType)
                 && c.Subscription.Plan.ValidityDuration > 0
-                && SubscriptionPeriod.Fit(c, date, today, closures) is null)
+                && SubscriptionPeriod.Fit(c, session.ActivityType, date, today, closures) is null)
             .OrderBy(c => c.Subscription.PurchasedAt)
             .Select(c => new UnavailableSubscription(
-                c.Subscription.Id, c.Subscription.Plan.Name, Explain(c, today, closures)))
+                c.Subscription.Id, c.Subscription.Plan.Name,
+                Explain(c, session.ActivityType, today, closures)))
             .ToList();
 
         return (new BookingOptionsResponse(options, unavailable), null);
     }
 
-    private static string Explain(BookingCandidate candidate, DateOnly today, ClosureCalendar closures)
+    private static string Explain(
+        BookingCandidate candidate, ActivityType activity, DateOnly today, ClosureCalendar closures)
     {
         var subscription = candidate.Subscription;
-        if (subscription.SessionsUsed >= subscription.Plan.SessionCount)
+        if (subscription.RemainingSessionsFor(activity) <= 0)
         {
             return "Toutes ses séances sont déjà utilisées ou réservées.";
         }
@@ -246,13 +248,13 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
             SubscriptionPeriod.Apply(subscription, fit, today);
         }
 
-        subscription.SessionsUsed++;
+        subscription.UseSession(session.ActivityType);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new(Booking: new BookingResponse(sessionId, session.MaxParticipants - occupied - 1,
-            subscription.Plan.SessionCount - subscription.SessionsUsed, subscription.Plan.Name));
+            subscription.RemainingSessionsFor(session.ActivityType), subscription.Plan.Name));
     }
 
     private async Task<(Reservation? Reservation, int Occupied, BookingFailure? Failure)> CheckAvailabilityAsync(
