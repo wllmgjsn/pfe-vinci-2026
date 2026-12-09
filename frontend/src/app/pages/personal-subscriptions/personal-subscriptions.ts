@@ -116,8 +116,8 @@ export class PersonalSubscriptions implements OnInit {
     if (!action || clientId === null || !this.isAdmin() || this.managing()) return;
     const fields = new FormData(event.currentTarget as HTMLFormElement);
     const reason = String(fields.get('reason') ?? '').trim();
-    if (!reason || reason.length > 400) {
-      this.managementError.set('Le motif est obligatoire et ne peut pas dépasser 400 caractères.');
+    if (!action.remove && !reason) {
+      this.managementError.set('Le motif est obligatoire.');
       return;
     }
 

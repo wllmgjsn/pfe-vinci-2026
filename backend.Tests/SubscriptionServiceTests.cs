@@ -40,13 +40,15 @@ public sealed class SubscriptionServiceTests
         Assert.Equal(Today.AddDays(-3), pack.StartDate);
         Assert.Equal(2, pack.SessionsUsed);
 
-        var removal = await service.ManageAsync(client.Id, pack.Id, "Doublon", null, default);
+        var removal = await service.ManageAsync(client.Id, pack.Id, null, null, default);
         Assert.Equal(ManageSubscriptionStatus.Saved, removal.Status);
         Assert.Empty(await service.GetCurrentAsync(client.Id));
         Assert.Empty(await SubscriptionPeriod.LoadCandidatesAsync(db, client.Id, Today, default));
         Assert.Equal(ReservationStatus.Present, (await db.Reservations.SingleAsync()).Status);
         Assert.Equal(SubscriptionStatus.Removed, (await db.Subscriptions.SingleAsync()).Status);
         Assert.Equal(2, await db.Notifications.CountAsync());
+        var removalNotice = await db.Notifications.SingleAsync(n => n.Message.Contains("a été supprimé"));
+        Assert.DoesNotContain("Motif", removalNotice.Message);
     }
 
     [Fact]

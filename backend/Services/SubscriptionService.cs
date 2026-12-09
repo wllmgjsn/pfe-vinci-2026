@@ -94,9 +94,14 @@ public class SubscriptionService
         {
             return new(ManageSubscriptionStatus.NotFound);
         }
-        if (string.IsNullOrWhiteSpace(reason) || reason.Length > MaxExtensionReasonLength)
+        var trimmedReason = reason?.Trim() ?? string.Empty;
+        if (update is not null && trimmedReason.Length == 0)
         {
-            return new(ManageSubscriptionStatus.Invalid, "Le motif est obligatoire et ne peut pas dépasser 400 caractères.");
+            return new(ManageSubscriptionStatus.Invalid, "Le motif est obligatoire.");
+        }
+        if (trimmedReason.Length > MaxExtensionReasonLength)
+        {
+            return new(ManageSubscriptionStatus.Invalid, "Le motif ne peut pas dépasser 400 caractères.");
         }
         if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.Inactive))
         {
@@ -163,7 +168,11 @@ public class SubscriptionService
             message = $"Votre abonnement « {subscription.Plan.Name} » a été modifié.";
         }
 
-        _db.Notifications.Add(new Notification { RecipientId = clientId, Message = $"{message} Motif : {reason.Trim()}" });
+        _db.Notifications.Add(new Notification
+        {
+            RecipientId = clientId,
+            Message = trimmedReason.Length == 0 ? message : $"{message} Motif : {trimmedReason}"
+        });
         await _db.SaveChangesAsync(cancellationToken);
         if (transaction is not null)
         {
