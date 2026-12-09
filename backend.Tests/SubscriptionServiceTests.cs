@@ -30,7 +30,7 @@ public sealed class SubscriptionServiceTests
         await db.SaveChangesAsync();
 
         var service = new SubscriptionService(db);
-        var update = new UpdateSubscriptionRequest(2, Today.AddDays(-3), Today, "Correction");
+        var update = new UpdateSubscriptionRequest(2, Today.AddDays(-3), Today, null);
         var wrongClient = await service.ManageAsync(client.Id + 1, pack.Id, update.Reason, update, default);
         Assert.Equal(ManageSubscriptionStatus.NotFound, wrongClient.Status);
 
@@ -47,8 +47,8 @@ public sealed class SubscriptionServiceTests
         Assert.Equal(ReservationStatus.Present, (await db.Reservations.SingleAsync()).Status);
         Assert.Equal(SubscriptionStatus.Removed, (await db.Subscriptions.SingleAsync()).Status);
         Assert.Equal(2, await db.Notifications.CountAsync());
-        var removalNotice = await db.Notifications.SingleAsync(n => n.Message.Contains("a été supprimé"));
-        Assert.DoesNotContain("Motif", removalNotice.Message);
+        Assert.All(await db.Notifications.ToListAsync(),
+            notification => Assert.DoesNotContain("Motif", notification.Message));
     }
 
     [Fact]

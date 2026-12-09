@@ -95,10 +95,6 @@ public class SubscriptionService
             return new(ManageSubscriptionStatus.NotFound);
         }
         var trimmedReason = reason?.Trim() ?? string.Empty;
-        if (update is not null && trimmedReason.Length == 0)
-        {
-            return new(ManageSubscriptionStatus.Invalid, "Le motif est obligatoire.");
-        }
         if (trimmedReason.Length > MaxExtensionReasonLength)
         {
             return new(ManageSubscriptionStatus.Invalid, "Le motif ne peut pas dépasser 400 caractères.");

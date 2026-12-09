@@ -289,9 +289,8 @@
         <p class="discret">Pour une période à déterminer, laissez les deux dates vides.</p>
       }
       <label>
-        {{ action.remove ? 'Motif (facultatif)' : 'Motif (obligatoire)' }}
-        <textarea name="reason" rows="3" maxlength="400" [required]="!action.remove"
-                  [disabled]="managing()"></textarea>
+        Motif (facultatif)
+        <textarea name="reason" rows="3" maxlength="400" [disabled]="managing()"></textarea>
       </label>
       @if (managementError()) {
         <p class="feedback feedback-error" role="alert">{{ managementError() }}</p>
