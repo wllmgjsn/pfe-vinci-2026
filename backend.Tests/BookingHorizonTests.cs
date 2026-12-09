@@ -64,7 +64,7 @@ public sealed class BookingHorizonTests
     }
 
     [Fact]
-    public async Task AClientScheduleStopsThreeMonthsAheadWhileStaffSeesEverySession()
+    public async Task AClientAndAVisitorScheduleStopThreeMonthsAheadWhileStaffSeesEverySession()
     {
         await using var db = CreateDatabase();
         var pack = await AddYearPackAsync(db);
@@ -74,8 +74,10 @@ public sealed class BookingHorizonTests
         var sessions = new SessionService(db);
 
         var clientSchedule = await sessions.GetSchedule(pack.ClientId);
-        var staffSchedule = await sessions.GetSchedule();
+        var visitorSchedule = await sessions.GetSchedule();
+        var staffSchedule = await sessions.GetSchedule(limitToBookingHorizon: false);
 
+        Assert.Equal([lastDay.Id], visitorSchedule.Select(s => s.Id).ToList());
         var bookable = Assert.Single(clientSchedule);
         Assert.Equal(lastDay.Id, bookable.Id);
         Assert.NotNull(bookable.SingleSessionPrice);

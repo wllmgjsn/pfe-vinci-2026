@@ -152,12 +152,13 @@ public class SessionService
             SessionTimeZone);
     }
 
+    // Clients and visitors only see the sessions they can book (UC45); staff see them all.
     public async Task<List<ScheduleSessionResponse>> GetSchedule(
-        int? clientId = null, CancellationToken cancellationToken = default)
+        int? clientId = null, bool limitToBookingHorizon = true, CancellationToken cancellationToken = default)
     {
         var occupied = OccupiedPlaces(_db.Reservations);
         var visible = _db.Sessions.AsQueryable();
-        if (clientId is not null)
+        if (limitToBookingHorizon)
         {
             var horizonEnd = BookingService.BookingHorizonEndUtc();
             visible = visible.Where(s => s.StartsAt < horizonEnd);
