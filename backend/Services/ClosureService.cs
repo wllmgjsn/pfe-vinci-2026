@@ -185,13 +185,14 @@ public class ClosureService
             _db,
             $"Fermeture {(id is null ? "créée" : "modifiée")} ({ScopeLabel(targets)}) " +
             $"du {startDate.ToString("d MMMM yyyy", French)} au {endDate.ToString("d MMMM yyyy", French)} ({reason}) : " +
-            $"{cancelled} séance(s) annulée(s), {notified} inscrit(s) prévenu(s).",
+            $"{cancelled} séance(s) annulée(s), {notified} inscrit(s) concerné(s).",
             cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await SubscriptionPeriod.RefreshClosureDaysAsync(_db, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await _sessionService.SendPendingEmailsAsync();
 
         return new SaveClosureResult(SaveClosureStatus.Saved, closures, cancelled, notified);
     }

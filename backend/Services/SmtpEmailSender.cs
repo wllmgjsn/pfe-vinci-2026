@@ -14,14 +14,14 @@ public sealed class SmtpEmailSender(IOptions<SmtpEmailOptions> options) : IEmail
         {
             From = new MailAddress(smtpOptions.FromAddress, smtpOptions.FromName, Encoding.UTF8),
             Subject = message.Subject,
-            Body = message.HtmlBody,
-            IsBodyHtml = true,
-            BodyEncoding = Encoding.UTF8,
             SubjectEncoding = Encoding.UTF8
         };
         email.To.Add(new MailAddress(message.Recipient));
+        // Plain text first, then HTML: mail clients show the last version they support.
         email.AlternateViews.Add(
             AlternateView.CreateAlternateViewFromString(message.TextBody, Encoding.UTF8, "text/plain"));
+        email.AlternateViews.Add(
+            AlternateView.CreateAlternateViewFromString(message.HtmlBody, Encoding.UTF8, "text/html"));
 
         using var smtp = new SmtpClient(smtpOptions.Host, smtpOptions.Port)
         {

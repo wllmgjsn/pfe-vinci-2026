@@ -12,6 +12,39 @@ namespace backend.Tests;
 
 public sealed class AccountServiceTests
 {
+    [Theory]
+    [InlineData(null, "+32 470 12 34 56")]
+    [InlineData("  ", "+32 470 12 34 56")]
+    [InlineData("marie@example.com", null)]
+    public async Task StaffCanCreateClientWithEitherContactMethod(string? email, string? phone)
+    {
+        await using var db = CreateDatabase();
+        var result = await CreateService(db).CreateClientProfileAsync(
+            new CreateClientProfileRequest("Marie", "Durand", email, phone, null, null), default);
+
+        Assert.Null(result.Errors);
+        var client = Assert.Single(await db.Users.ToListAsync());
+        Assert.Equal(phone, client.PhoneNumber);
+        Assert.Equal(string.IsNullOrWhiteSpace(email) ? null : email, client.Email);
+        Assert.Equal(client.Email, result.Client!.Email);
+    }
+
+    [Theory]
+    [InlineData(null, null, "phoneNumber")]
+    [InlineData("  ", "  ", "phoneNumber")]
+    [InlineData(null, "invalid", "phoneNumber")]
+    [InlineData("invalid", "+32 470 12 34 56", "email")]
+    public async Task StaffCannotCreateClientWithMissingOrInvalidContact(
+        string? email, string? phone, string errorField)
+    {
+        await using var db = CreateDatabase();
+        var result = await CreateService(db).CreateClientProfileAsync(
+            new CreateClientProfileRequest("Marie", "Durand", email, phone, null, null), default);
+
+        Assert.Contains(errorField, result.Errors!.Keys);
+        Assert.Empty(db.Users);
+    }
+
     [Fact]
     public async Task UpdateClientChangesInformationButKeepsEmailAndRole()
     {

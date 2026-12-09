@@ -156,6 +156,13 @@ public sealed class AuthorizationTests
             (await SendAsRole(client, "/api/subscriptions/me", Role.Admin)).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK,
+            (await SendAsRole(client, "/api/justificatifs", Role.Admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/justificatifs", Role.Student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/justificatifs", Role.Client)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
             (await SendAsRole(client, "/api/staff-accounts", Role.Admin)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await SendAsRole(client, "/api/staff-accounts", Role.Student)).StatusCode);
@@ -189,6 +196,37 @@ public sealed class AuthorizationTests
         Assert.Contains(
             "\"id\":1,\"firstName\":\"Admin\",\"role\":\"Admin\",\"mustChangePassword\":true",
             await temporarySessionResponse.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData(Role.Client, HttpStatusCode.Forbidden)]
+    [InlineData(Role.Student, HttpStatusCode.Forbidden)]
+    [InlineData(Role.Admin, HttpStatusCode.NotFound)]
+    public async Task OnlyAdminsCanManageClientSubscriptions(Role? role, HttpStatusCode expected)
+    {
+        using var server = CreateServer();
+        using var client = server.CreateClient();
+        const string path = "/api/clients/1/subscriptions/42";
+
+        using var update = new HttpRequestMessage(HttpMethod.Put, path)
+        {
+            Content = JsonContent.Create(new { sessionsUsed = 1, startDate = "2026-12-10", endDate = "2026-12-20", reason = "Correction" })
+        };
+        using var removal = new HttpRequestMessage(HttpMethod.Post, path + "/remove")
+        {
+            Content = JsonContent.Create(new { reason = "Doublon" })
+        };
+        if (role is { } authenticatedRole)
+        {
+            update.Headers.Add("X-Test-Role", authenticatedRole.ToString());
+            removal.Headers.Add("X-Test-Role", authenticatedRole.ToString());
+        }
+
+        using var updateResponse = await client.SendAsync(update);
+        using var removalResponse = await client.SendAsync(removal);
+        Assert.Equal(expected, updateResponse.StatusCode);
+        Assert.Equal(expected, removalResponse.StatusCode);
     }
 
     [Fact]
@@ -286,6 +324,7 @@ public sealed class AuthorizationTests
                 services.AddScoped<SessionService>();
                 services.AddScoped<BookingService>();
                 services.AddScoped<ReservationHistoryService>();
+                services.AddScoped<JustificatifService>();
                 services.AddScoped<SubscriptionService>();
                 services.AddScoped<SubscriptionPurchaseService>();
                 services.AddScoped<TimeSlotService>();
@@ -308,6 +347,7 @@ public sealed class AuthorizationTests
                     endpoints.MapSubscriptionPlanEndpoints();
                     endpoints.MapSessionEndpoints();
                     endpoints.MapReservationHistoryEndpoints();
+                    endpoints.MapJustificatifEndpoints();
                     endpoints.MapClientEndpoints();
                     endpoints.MapAccountEndpoints();
                     endpoints.MapSubscriptionEndpoints();

@@ -34,6 +34,7 @@ const brusselsTime = new Intl.DateTimeFormat('fr-BE', {
 export class PersonalSubscriptions implements OnInit {
   private readonly accountApi = inject(AccountApi);
   private readonly subscriptionApi = inject(SubscriptionApi);
+  @ViewChild('manageDialog') private manageDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('extensionDialog') private extensionDialog?: ElementRef<HTMLDialogElement>;
 
   /** A null value means the signed-in client. */
@@ -48,6 +49,13 @@ export class PersonalSubscriptions implements OnInit {
   );
   protected readonly loading = signal(true);
   protected readonly error = signal('');
+  protected readonly isAdmin = computed(() =>
+    this.clientId() !== null && this.accountApi.current()?.role === 'Admin',
+  );
+  protected readonly management = signal<{ subscription: Subscription; remove: boolean } | null>(null);
+  protected readonly managing = signal(false);
+  protected readonly managementError = signal('');
+  protected readonly managementNotice = signal('');
   protected readonly selectedExtension = signal<Subscription | null>(null);
   protected readonly newEndDate = signal('');
   protected readonly extensionReason = signal('');
@@ -96,6 +104,63 @@ export class PersonalSubscriptions implements OnInit {
       this.error.set('Impossible de charger les abonnements. Réessayez dans un instant.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected openManageDialog(subscription: Subscription, remove: boolean): void {
+    if (!this.isAdmin() || (!remove && subscription.validityDuration === 0)) return;
+    this.management.set({ subscription, remove });
+    this.managementError.set('');
+    this.managementNotice.set('');
+    this.extensionNotice.set('');
+    this.manageDialog?.nativeElement.showModal();
+  }
+
+  protected closeManageDialog(): void {
+    if (!this.managing()) this.manageDialog?.nativeElement.close();
+  }
+
+  protected resetManagement(): void {
+    this.management.set(null);
+  }
+
+  protected async saveManagement(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    const action = this.management();
+    const clientId = this.clientId();
+    if (!action || clientId === null || !this.isAdmin() || this.managing()) return;
+    const fields = new FormData(event.currentTarget as HTMLFormElement);
+    const reason = String(fields.get('reason') ?? '').trim();
+
+    this.managing.set(true);
+    this.managementError.set('');
+    try {
+      await firstValueFrom(action.remove
+        ? this.subscriptionApi.removeForClient(clientId, action.subscription.id, reason)
+        : this.subscriptionApi.updateForClient(clientId, action.subscription.id, {
+          sessionsUsed: Number(fields.get('sessionsUsed')),
+          startDate: String(fields.get('startDate') ?? '') || null,
+          endDate: String(fields.get('endDate') ?? '') || null,
+          reason,
+        }));
+      this.manageDialog?.nativeElement.close();
+      if (action.remove) {
+        this.subscriptions.update((items) => items.filter((item) => item.id !== action.subscription.id));
+        this.managementNotice.set('Abonnement supprimé.');
+      } else {
+        this.managementNotice.set('Abonnement modifié.');
+        try {
+          this.subscriptions.set(await firstValueFrom(this.subscriptionApi.getForClient(clientId)));
+        } catch {
+          this.managementNotice.set('Abonnement modifié. Rechargez la page pour afficher les nouvelles valeurs.');
+        }
+      }
+    } catch (error) {
+      this.managementError.set(error instanceof HttpErrorResponse
+        ? error.error?.error ?? (error.status === 404 ? 'Cet abonnement n’existe plus.' : 'Impossible d’enregistrer la modification.')
+        : 'Impossible d’enregistrer la modification.');
+    } finally {
+      this.managing.set(false);
     }
   }
 

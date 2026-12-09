@@ -221,6 +221,7 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
             db.Subscriptions.Add(subscription);
         }
 
+        await JustificatifService.RemoveForReservationAsync(db, clientId, sessionId, cancellationToken);
         reservation.Subscription = subscription;
         reservation.Status = ReservationStatus.Confirmed;
         reservation.ReservedAt = now;

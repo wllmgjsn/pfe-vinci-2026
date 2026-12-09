@@ -41,6 +41,33 @@ public sealed class UnderbookedSessionCancellationTests
     }
 
     [Fact]
+    public async Task CancellationAsksActiveStudentsToCallClientsWithoutEmail()
+    {
+        await using var db = CreateDatabase();
+        var (session, subscriptions, _) = await SeedAsync(db, registered: 2);
+        var phoneOnly = subscriptions[0].Client;
+        phoneOnly.PhoneNumber = "+32 470 12 34 56";
+        subscriptions[1].Client.Email = "client@example.com";
+        subscriptions[1].Client.PhoneNumber = "+32 470 98 76 54";
+        var student = new User { Role = Role.Student, FirstName = "Étudiant", LastName = "Actif" };
+        var inactiveStudent = new User
+        {
+            Role = Role.Student, FirstName = "Étudiant", LastName = "Inactif", IsActive = false
+        };
+        db.Users.AddRange(student, inactiveStudent);
+        await db.SaveChangesAsync();
+
+        Assert.True(await ServiceAt(db, SessionDay, 13).CancelIfUnderbookedAsync(session.Id, default));
+
+        var reminder = Assert.Single(db.Notifications
+            .Where(n => n.Message.StartsWith("À appeler") || n.Message.StartsWith("Client à appeler")));
+        Assert.Equal(student.Id, reminder.RecipientId);
+        Assert.Contains(phoneOnly.PhoneNumber, reminder.Message);
+        Assert.Contains("est annulée", reminder.Message);
+        Assert.Equal(2, db.Notifications.Count(n => subscriptions.Select(s => s.ClientId).Contains(n.RecipientId)));
+    }
+
+    [Fact]
     public async Task SevenRegisteredClientsKeepTheSession()
     {
         await using var db = CreateDatabase();
@@ -136,7 +163,7 @@ public sealed class UnderbookedSessionCancellationTests
 
         Assert.Equal(SessionStatus.Scheduled, session.Status);
         Assert.Equal(removedByAdmin ? 0 : 1, leaving.SessionsUsed);
-        Assert.Equal(6, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled));
+        Assert.Equal(6, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled && r.Status != ReservationStatus.LateCancelled));
 
         var booking = await new BookingService(db, service)
             .BookAsync(newcomer.ClientId, session.Id, subscriptionId: null, default);
@@ -144,7 +171,7 @@ public sealed class UnderbookedSessionCancellationTests
         Assert.Null(booking.Failure);
         Assert.Equal(1, newcomer.SessionsUsed);
         Assert.Equal(SessionStatus.Scheduled, session.Status);
-        Assert.Equal(7, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled));
+        Assert.Equal(7, db.Reservations.Count(r => r.Status != ReservationStatus.Cancelled && r.Status != ReservationStatus.LateCancelled));
     }
 
     private static async Task<(Session Session, List<Subscription> Subscriptions, User Admin)> SeedAsync(

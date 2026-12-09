@@ -2,6 +2,8 @@ namespace backend.Models;
 
 public class Notification
 {
+    public const int MaxMessageLength = 500;
+
     public int Id { get; set; }
 
     public int RecipientId { get; set; }                 // client or admin who receives it

@@ -229,10 +229,10 @@ public class SubscriptionPurchaseService
 
         // The client was not there to see it on screen.
         var method = request.PaymentMethod == PaymentMethod.Cash ? "en espèces" : "par carte";
-        NotificationCenter.Notify(
-            _db,
-            clientId,
-            $"Votre achat au comptoir a été enregistré (paiement {method}) : {string.Join(", ", purchased)}.");
+        await NotificationCenter.NotifyClientAsync(
+            _db, clientId,
+            $"Votre achat au comptoir a été enregistré (paiement {method}) : {string.Join(", ", purchased)}.",
+            cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -300,6 +300,8 @@ public class SubscriptionPurchaseService
             _db.Reservations.Add(reservation);
         }
 
+        await JustificatifService.RemoveForReservationAsync(
+            _db, subscription.ClientId, session.Id, cancellationToken);
         reservation.SubscriptionId = subscription.Id;
         reservation.Status = ReservationStatus.Confirmed;
         reservation.ReservedAt = DateTime.UtcNow;
