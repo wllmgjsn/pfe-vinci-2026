@@ -1,6 +1,6 @@
 <section aria-labelledby="plans-title">
   <a class="back-link" routerLink="/formules">← Retour aux activités</a>
-  <p class="eyebrow">{{ activityType() }}</p>
+  <p class="eyebrow">{{ categoryLabel() }}</p>
   <h1 id="plans-title">Nos formules</h1>
   <p class="intro">Découvrez les formules disponibles et choisissez celle qui vous convient.</p>
 
@@ -24,6 +24,12 @@
               <dt>Séances incluses</dt>
               <dd>{{ plan.sessionCount }}</dd>
             </div>
+            @if (allocationLabel(plan); as allocation) {
+              <div>
+                <dt>Répartition</dt>
+                <dd>{{ allocation }}</dd>
+              </div>
+            }
             <div>
               <dt>Validité</dt>
               <dd>{{ validityLabel(plan) }}</dd>

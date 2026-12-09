@@ -1,5 +1,5 @@
 <section aria-labelledby="purchase-title">
-  <p class="eyebrow">{{ plan()?.activityType }}</p>
+  <p class="eyebrow">{{ plan() ? activitiesLabel(plan()!) : '' }}</p>
   <h1 id="purchase-title">{{ step() === 'payment' ? 'Paiement' : 'Acheter une formule' }}</h1>
 
   @if (loading()) {
@@ -19,6 +19,9 @@
         <h2>{{ plan()!.name }}</h2>
         <p class="price">{{ plan()!.price | currency: 'EUR' }}</p>
         <p class="detail">{{ plan()!.sessionCount }} séances incluses</p>
+        @if (allocationLabel(plan()!); as allocation) {
+          <p class="detail">Répartition : {{ allocation }}</p>
+        }
 
         @if (summary(); as preview) {
           <p class="validity" role="status">
@@ -49,6 +52,11 @@
         <p class="notice">Paiement simulé : aucun montant ne sera réellement débité.</p>
         <h2>{{ summary()!.planName }}</h2>
         <p class="price">{{ summary()!.price | currency: 'EUR' }}</p>
+        @if (plan(); as selectedPlan) {
+          @if (allocationLabel(selectedPlan); as allocation) {
+            <p class="detail">Répartition : {{ allocation }}</p>
+          }
+        }
 
         <div class="actions">
           <button type="button" class="secondary" [disabled]="pending()" (click)="cancelPayment()">

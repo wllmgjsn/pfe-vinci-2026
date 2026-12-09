@@ -12,6 +12,8 @@ export interface SubscriptionPlan {
   validityDuration: number;
   durationUnit: SubscriptionPlanDurationUnit;
   price: number;
+  secondaryActivityType?: Activity | null;
+  secondarySessionCount?: number;
 }
 
 export interface ActivityPlan extends SubscriptionPlan {

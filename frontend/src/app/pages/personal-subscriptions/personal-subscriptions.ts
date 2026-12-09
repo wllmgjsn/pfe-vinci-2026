@@ -70,6 +70,21 @@ export class PersonalSubscriptions implements OnInit {
     return brusselsTime.format(new Date(startsAt));
   }
 
+  protected activityLabel(subscription: Subscription): string {
+    const activities = subscription.activityBalances?.map((balance) => balance.activityType);
+    return activities && activities.length > 1
+      ? activities.join(' + ')
+      : subscription.activityType;
+  }
+
+  protected isMixed(subscription: Subscription): boolean {
+    return (subscription.activityBalances?.length ?? 0) > 1;
+  }
+
+  protected activityBalances(subscription: Subscription) {
+    return subscription.activityBalances ?? [];
+  }
+
   async ngOnInit(): Promise<void> {
     const clientId = this.clientId();
     const request = clientId === null

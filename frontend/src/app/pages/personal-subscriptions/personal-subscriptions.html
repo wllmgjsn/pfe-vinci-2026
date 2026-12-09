@@ -27,7 +27,7 @@
     @for (subscription of packs(); track subscription.id) {
       <article class="carte">
         <div class="ligne entre">
-          <h2>{{ subscription.activityType }} · {{ subscription.planName }}</h2>
+          <h2>{{ activityLabel(subscription) }} · {{ subscription.planName }}</h2>
           <span
             class="badge"
             [class.ok]="subscription.status === 'Active'"
@@ -37,10 +37,21 @@
           </span>
         </div>
 
-        <p class="restantes">
-          <strong class="prix">{{ subscription.remainingSessions }}</strong>
-          séance(s) restante(s) sur {{ subscription.sessionCount }}
-        </p>
+        @if (isMixed(subscription)) {
+          <div class="activity-balances" aria-label="Séances restantes par activité">
+            @for (balance of activityBalances(subscription); track balance.activityType) {
+              <p class="activity-balance">
+                <strong>{{ balance.remainingSessions }}/{{ balance.sessionCount }}</strong>
+                séances {{ balance.activityType }}
+              </p>
+            }
+          </div>
+        } @else {
+          <p class="restantes">
+            <strong class="prix">{{ subscription.remainingSessions }}</strong>
+            séance(s) restante(s) sur {{ subscription.sessionCount }}
+          </p>
+        }
 
         @if (!subscription.startDate) {
           <dl>
@@ -57,8 +68,12 @@
                   i
                 </button>
                 <span class="info-bubble" role="tooltip" [id]="'period-info-' + subscription.id">
-                  La validité de cet abonnement commencera à la date de la première séance réservée en dehors des
-                  plages de validité des abonnements actifs pour cette activité.
+                  @if (isMixed(subscription)) {
+                    La validité de cette formule commencera à la date de la première séance réservée avec cet abonnement.
+                  } @else {
+                    La validité de cet abonnement commencera à la date de la première séance réservée en dehors des
+                    plages de validité des abonnements actifs pour cette activité.
+                  }
                 </span>
               </dd>
             </div>
@@ -123,7 +138,7 @@
   <div class="grille">
     @for (session of oneOffs(); track session.id) {
       <article class="carte">
-        <h2>{{ session.activityType }} · {{ session.planName }}</h2>
+        <h2>{{ activityLabel(session) }} · {{ session.planName }}</h2>
 
         <dl>
           <div>
@@ -168,7 +183,7 @@
     <header class="dialog-header">
       <div>
         <h2 id="extension-title">Prolonger l’abonnement</h2>
-        <p class="dialog-meta">{{ subscription.activityType }} · {{ subscription.planName }}</p>
+        <p class="dialog-meta">{{ activityLabel(subscription) }} · {{ subscription.planName }}</p>
       </div>
       <button
         type="button"

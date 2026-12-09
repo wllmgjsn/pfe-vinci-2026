@@ -89,6 +89,21 @@ describe('Abonnements du client', () => {
     expect(page.querySelectorAll('.extend-button')).toHaveLength(1);
   });
 
+  it('affiche séparément les séances restantes du pack mixte', async () => {
+    await renderClientSubscriptions([{
+      ...activePack,
+      activityBalances: [
+        { activityType: 'Aquabike', sessionCount: 5, remainingSessions: 3 },
+        { activityType: 'Aquapower', sessionCount: 5, remainingSessions: 4 },
+      ],
+    }]);
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.querySelector('.carte h2')?.textContent).toContain('Aquabike + Aquapower');
+    expect(page.querySelector('.activity-balances')?.textContent).toContain('3/5 séances Aquabike');
+    expect(page.querySelector('.activity-balances')?.textContent).toContain('4/5 séances Aquapower');
+  });
+
   async function loginAs(role: string): Promise<void> {
     const login = firstValueFrom(
       TestBed.inject(AccountApi).login({ email: `${role.toLowerCase()}@example.com`, password: 'secret' }),
