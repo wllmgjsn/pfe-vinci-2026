@@ -5,19 +5,19 @@ import { themeOf } from './closure-theme';
 
 export const ACTIVITIES: Activity[] = ['Aquabike', 'Aquagym', 'Aquapower'];
 
-/** Largeur en dessous de laquelle le calendrier passe en affichage mobile. */
+/** Width below which the calendar switches to its mobile layout. */
 export const MOBILE_QUERY = '(max-width: 600px)';
 
-/** Vue du calendrier des fermetures. */
+/** Closure calendar view. */
 export type CalendarView = 'month' | 'quarter' | 'year';
 
-/** Fermetures choisies dans le calendrier, avec l'élément cliqué pour placer le menu. */
+/** Closures selected in the calendar and the clicked element used to anchor the menu. */
 export interface ClosureSelection {
   closures: Closure[];
   trigger: HTMLElement;
 }
 
-/** Fermetures de même motif et mêmes dates, affichées comme une seule étiquette. */
+/** Closures with the same reason and dates are displayed as a single chip. */
 export interface MergedClosure {
   key: string;
   reason: string;
@@ -48,7 +48,7 @@ export function todayKey(): string {
   return dateKey(new Date());
 }
 
-/** Lundi de la semaine qui contient la date. */
+/** Monday of the week containing the date. */
 export function startOfWeek(date: Date): Date {
   return addDays(new Date(date.getFullYear(), date.getMonth(), date.getDate()), -((date.getDay() + 6) % 7));
 }
@@ -57,12 +57,12 @@ export function isPast(closure: { endDate: string }): boolean {
   return closure.endDate < todayKey();
 }
 
-/** Tri d'affichage : tout le centre d'abord, puis par activité. */
+/** Sorts centre-wide closures first, then by activity. */
 export function byActivity(a: Closure, b: Closure): number {
   return (a.activityType ?? '').localeCompare(b.activityType ?? '');
 }
 
-/** Réunit les fermetures de même motif et mêmes dates, triées par date de début. */
+/** Groups closures by matching reason and dates and sorts them by start date. */
 export function mergeClosures(closures: Closure[]): MergedClosure[] {
   const groups = new Map<string, MergedClosure>();
   for (const closure of [...closures].sort(byActivity)) {
@@ -82,7 +82,7 @@ export function mergeClosures(closures: Closure[]): MergedClosure[] {
   );
 }
 
-/** « le 25 décembre 2026 », « du 10 au 13 juin 2027 », « du 28 mai au 3 juin 2027 », « du 28 décembre 2026 au 3 janvier 2027 ». */
+/** Full labels include dates such as "25 December 2026" and ranges such as "28 December 2026 to 3 January 2027". */
 export function longRange(start: string, end: string, locale: string): string {
   const format = (key: string, pattern: string) => formatDate(parseDate(key), pattern, locale);
   if (start === end) return `le ${format(start, 'd MMMM y')}`;
@@ -92,7 +92,7 @@ export function longRange(start: string, end: string, locale: string): string {
     : `du ${format(start, 'd MMMM')} au ${format(end, 'd MMMM y')}`;
 }
 
-/** « le 25 décembre », « du 10 au 13 juin », « du 28 mai au 3 juin » ; l'année seulement à cheval sur deux années. */
+/** Short labels include dates such as "25 December" and ranges such as "28 May to 3 June". Include years only when the range crosses into another year. */
 export function tooltipRange(start: string, end: string, locale: string): string {
   const format = (key: string, pattern: string) => formatDate(parseDate(key), pattern, locale);
   if (start.slice(0, 4) !== end.slice(0, 4)) return longRange(start, end, locale);
@@ -102,7 +102,7 @@ export function tooltipRange(start: string, end: string, locale: string): string
     : `du ${format(start, 'd MMMM')} au ${format(end, 'd MMMM')}`;
 }
 
-/** « 2 juin », « 2 → 9 juin », « 28 mai → 3 juin » ; avec les années à cheval sur deux années. */
+/** Compact labels include "2 June", "2 → 9 June", and "28 May → 3 June". Include years when the range crosses into another year. */
 export function shortRange(start: string, end: string, locale: string): string {
   const format = (key: string, pattern: string) => formatDate(parseDate(key), pattern, locale);
   if (start === end) return format(start, 'd MMMM');
@@ -112,14 +112,14 @@ export function shortRange(start: string, end: string, locale: string): string {
     : `${format(start, 'd MMMM')} → ${format(end, 'd MMMM')}`;
 }
 
-/** Cibles d'un groupe de fermetures : « Tout le centre » ou « Aquabike, Aquagym ». */
+/** Labels a closure group's targets with the entire centre or a list of activity names. */
 export function targetsLabel(closures: Closure[]): string {
   return closures.map((c) => themeOf(c.activityType).label).join(', ');
 }
 
 /**
- * Infobulle : « Vacances d'été — Aquabike, Aquagym, du 10 au 13 juin ». Les fermetures de même motif et mêmes
- * dates sont réunies ; les autres sont séparées par « ; ».
+ * The tooltip includes the reason, affected activities, and short date range.
+ * Closures with matching reasons and dates are grouped, and semicolons separate distinct groups.
  */
 export function closureTooltip(closures: Closure[], locale: string): string {
   return mergeClosures(closures)
@@ -127,7 +127,7 @@ export function closureTooltip(closures: Closure[], locale: string): string {
     .join(' ; ');
 }
 
-/** Nom accessible complet : « Vacances d'été, Aquabike, Aquagym, du 10 au 13 juin 2027 ». */
+/** Full accessible label with the closure reason, affected activities, and date range including the year. */
 export function closureLabel(closures: Closure[], locale: string): string {
   const first = closures[0];
   return `${first.reason}, ${targetsLabel(closures)}, ${longRange(first.startDate, first.endDate, locale)}`;

@@ -3,8 +3,8 @@ using backend.Models;
 namespace backend.Contracts.Closures;
 
 /// <summary>
-/// Création de fermetures. ActivityTypes vide ou avec les trois activités : une fermeture de tout le centre ;
-/// sinon une fermeture par activité.
+/// Creates closures. An empty ActivityTypes list or a list containing all three activities creates one centre-wide closure.
+/// Otherwise, it creates one closure per activity.
 /// </summary>
 public sealed record CreateClosuresRequest(
     DateOnly? StartDate,

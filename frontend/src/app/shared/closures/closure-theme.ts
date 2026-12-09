@@ -1,18 +1,18 @@
 import { Activity } from '../../core/schedule-api.service';
 
-/** Cible d'une fermeture : une activité, ou null pour tout le centre. */
+/** Target of a closure. A null value means the entire centre. */
 export type ClosureTarget = Activity | null;
 
-/** Apparence d'une cible : libellé, couleur (variable CSS de styles.css) et icône Tabler outline. */
+/** Target presentation: label, colour defined in styles.css, and Tabler outline icon. */
 export interface TargetTheme {
   label: string;
   color: string;
   icon: string;
-  /** Tracés SVG de l'icône Tabler (viewBox 0 0 24 24, contour). */
+  /** SVG paths for the Tabler outline icon (viewBox 0 0 24 24). */
   paths: readonly string[];
 }
 
-/** Source unique de l'apparence des fermetures, pour toutes les vues. */
+/** Shared definition of closure styles across all views. */
 export const CLOSURE_THEME: Readonly<Record<'centre' | Activity, TargetTheme>> = {
   centre: {
     label: 'Tout le centre',

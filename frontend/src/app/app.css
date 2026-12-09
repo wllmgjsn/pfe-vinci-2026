@@ -38,7 +38,7 @@ header {
   display: block;
   width: 9rem;
   height: 2.5rem;
-  /* Rogne les marges vides du SVG. */
+  /* Crops the blank margins of the SVG. */
   object-fit: cover;
   object-position: center 58%;
 }
@@ -51,7 +51,7 @@ nav,
   gap: 0.25rem 0.5rem;
 }
 
-/* Prend la place restante pour que .compte puisse se coller à droite. */
+/* Fills the remaining space so .compte can sit at the right edge. */
 nav {
   flex: 1;
 }
@@ -111,13 +111,13 @@ footer span {
 }
 
 main {
-  /* Pousse le footer en bas des pages courtes. */
+  /* Keeps the footer at the bottom of short pages. */
   flex: 1;
   width: calc(100% - 1.5rem);
   max-width: 64rem;
   margin: 1.5rem auto;
   padding: 1.5rem 1rem 5rem;
-  /* Panneau clair : textes lisibles sur l'image, et les cartes blanches ressortent. */
+  /* A light panel keeps text legible over the image and makes the white cards stand out. */
   border-radius: 1rem;
   background: #e8efee;
 }
@@ -150,7 +150,7 @@ main {
   padding: 0.35rem 0.7rem;
 }
 
-/* Prénom qui laisse place en fondu au bouton « Mon profil ». */
+/* The first name fades into the profile button. */
 .compte a.profil {
   position: relative;
   display: inline-grid;
@@ -224,7 +224,7 @@ main {
   color: #fff;
 }
 
-/* Téléphone : logo, menu et compte sur des lignes séparées, tous centrés. */
+/* On phones, the logo, menu, and account controls sit on separate centred rows. */
 @media (max-width: 600px) {
   header,
   nav,

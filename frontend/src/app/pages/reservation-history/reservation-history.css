@@ -72,7 +72,7 @@
   cursor: pointer;
 }
 
-/* Remplace le survol foncé des boutons de .card, illisible sur ces boutons clairs. */
+/* Overrides the dark .card button hover style to keep these light buttons legible. */
 .history-toggle:hover:not(:disabled),
 .cancel-reservation:hover:not(:disabled) {
   background: #f0f6f5;
@@ -94,7 +94,7 @@
   transform: rotate(180deg);
 }
 
-/* La hauteur passe de 0fr à 1fr : le contenu se déroule sans connaître sa taille à l'avance. */
+/* Transitioning from 0fr to 1fr expands the contents without measuring their height. */
 .history-content {
   display: grid;
   grid-template-rows: 0fr;

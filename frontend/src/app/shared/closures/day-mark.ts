@@ -1,11 +1,11 @@
 import { Component, input } from '@angular/core';
 
-/** Fermeture d'un jour : aucune, tout le centre (pastille pleine) ou certaines activités (anneau). */
+/** Daily closure type: none, centre-wide (filled dot), or selected activities (ring). */
 export type DayClosureMark = 'none' | 'centre' | 'activities';
 
 /**
- * Chiffre d'un jour du calendrier. Tout le centre : pastille pleine pétrole ; certaines activités : anneau pétrole
- * (vue Année) ; aujourd'hui : contour pointillé, distinct de l'anneau.
+ * Calendar day number. Centre-wide closures use a filled teal dot and activity closures use a teal ring in the year view.
+ * Today uses a separate dashed outline.
  */
 @Component({
   selector: 'app-day-mark',

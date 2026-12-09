@@ -34,7 +34,7 @@ const ACTIVITES = [
   },
 ];
 
-/** Page d'accueil publique, pour les visiteurs non connectés. */
+/** Public home page for signed-out visitors. */
 @Component({
   imports: [RouterLink],
   templateUrl: './home.html',

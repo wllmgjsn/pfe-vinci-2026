@@ -61,7 +61,7 @@ export class AccountApi {
   private readonly baseUrl = '/api/auth';
   private readonly currentSession = signal<AccountSession | null>(null);
 
-  /** Session connue, mise à jour par les appels ci-dessous. */
+  /** Known session state, updated by the calls below. */
   readonly current = this.currentSession.asReadonly();
 
   register(request: RegisterAccountRequest): Observable<RegisterAccountResponse> {
@@ -100,14 +100,14 @@ export class AccountApi {
 
   updateProfile(request: UpdateAccountProfileRequest): Observable<AccountProfile> {
     return this.http.put<AccountProfile>('/api/account/profile', request).pipe(tap({
-      // Le prénom affiché dans l'en-tête vient de la session.
+      // The first name shown in the header comes from the session.
       next: ({ firstName }) =>
         this.currentSession.update((session) => session && { ...session, firstName }),
       error: (error) => this.forgetIfUnauthorized(error),
     }));
   }
 
-  /** La session reste affichée jusqu'à l'appel de `forgetSession`, une fois la page changée. */
+  /** The session remains visible until `forgetSession` is called after navigation. */
   logout(): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/logout`, {})
       .pipe(tap({ error: (error) => this.forgetIfUnauthorized(error) }));

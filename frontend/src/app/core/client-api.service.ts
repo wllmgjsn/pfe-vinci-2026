@@ -18,7 +18,7 @@ export interface ClientProfile {
   email: string;
 }
 
-/** Fiche d'un client ; l'e-mail est absent pour un client joignable uniquement par téléphone. */
+/** Client profile. Email is absent for clients who can only be reached by phone. */
 export interface ClientDetails {
   id: number;
   firstName: string;
@@ -47,7 +47,7 @@ export interface ClientSearchResult {
 export class ClientApi {
   private readonly http = inject(HttpClient);
 
-  /** Recherche sur le prénom, le nom ou l’e-mail, limitée à 20 résultats par le backend. */
+  /** Searches by first name, last name, or email. The backend limits results to 20. */
   search(query: string): Observable<ClientSearchResult[]> {
     return this.http.get<ClientSearchResult[]>('/api/clients', { params: { query } });
   }
@@ -56,12 +56,12 @@ export class ClientApi {
     return this.http.get<ClientDetails>(`/api/clients/${id}`);
   }
 
-  /** Réservé aux admins. */
+  /** Available to admins only. */
   update(id: number, request: UpdateClientRequest): Observable<ClientDetails> {
     return this.http.put<ClientDetails>(`/api/clients/${id}`, request);
   }
 
-  /** 201 : profil créé. 200 : un client utilise déjà cet e-mail. */
+  /** A 201 response means the profile was created. A 200 response means a client already uses this email. */
   createProfile(request: CreateClientProfileRequest): Observable<HttpResponse<ClientProfile>> {
     return this.http.post<ClientProfile>('/api/clients', request, { observe: 'response' });
   }

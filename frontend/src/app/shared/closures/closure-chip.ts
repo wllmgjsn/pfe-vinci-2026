@@ -5,9 +5,9 @@ import { ClosureIcon } from './closure-icon';
 import { themeOf } from './closure-theme';
 
 /**
- * Étiquette d'un groupe de fermetures de même motif et mêmes dates (menu, liste, détail du jour) : fond très clair,
- * liseré gauche de la couleur de chaque cible, icône(s) et « motif · cible(s) ».
- * Présentationnelle : l'élément cliquable qui l'entoure porte le nom accessible.
+ * Chip for closures that share a reason and dates, shown in menus, lists, and day details.
+ * It uses a pale background, a left border in each target colour, icons, and the reason and targets.
+ * The surrounding interactive element supplies the accessible name.
  */
 @Component({
   selector: 'app-closure-chip',
@@ -32,7 +32,7 @@ export class ClosureChip {
     return `${closures[0].reason} · ${targetsLabel(closures)}`;
   });
 
-  /** Liseré : la couleur de chaque cible, en bandes égales. */
+  /** The left border shows each target colour in equal bands. */
   protected readonly stripe = computed(() => {
     const colors = this.closures().map((c) => themeOf(c.activityType).color);
     if (colors.length === 1) return colors[0];

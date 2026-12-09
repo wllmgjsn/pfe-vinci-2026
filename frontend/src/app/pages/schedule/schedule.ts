@@ -28,13 +28,13 @@ import {
   SessionParticipant,
 } from '../../core/schedule-api.service';
 
-/** Une case du calendrier mensuel. */
+/** A cell in the month calendar. */
 interface CalendarDay {
   key: number;
   date: Date;
-  /** Aucune séance (ou semaine passée) : non cliquable. */
+  /** A day without sessions or in a past week cannot be clicked. */
   empty: boolean;
-  /** Toutes les séances du jour sont complètes ou annulées. */
+  /** All sessions that day are full or cancelled. */
   full: boolean;
 }
 
@@ -64,7 +64,7 @@ function addDays(date: Date, days: number): Date {
   return result;
 }
 
-/** Minuit (heure locale) : identifie un jour du calendrier. */
+/** Local midnight identifies a calendar day. */
 function dayKey(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
@@ -92,7 +92,7 @@ function dateInSessionTimeZone(value: Date): number {
   return year * 10_000 + month * 100 + day;
 }
 
-/** UC03 : consulter l'horaire et les places restantes. */
+/** UC03: browse the schedule and view available places. */
 @Component({
   imports: [CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './schedule.html',
@@ -133,7 +133,7 @@ export class Schedule implements OnInit {
     NoCredits: 'Plus de séance sur votre abonnement',
   };
   protected readonly bookingFeedback = signal<{ sessionId: number; text: string; error: boolean } | null>(null);
-  /** Fenêtre de choix de l'abonnement, quand la réservation en fixe la période. */
+  /** Subscription choice dialog shown when booking sets the validity period. */
   protected readonly subscriptionChoice =
     signal<(BookingOptions & { session: ScheduleSession }) | null>(null);
   protected readonly chosenSubscriptionId = signal<number | null>(null);
@@ -221,7 +221,7 @@ export class Schedule implements OnInit {
   private readonly pickedDay = signal<number | null>(null);
   private readonly pickedSessionId = signal<number | null>(null);
 
-  /** Séances de l'activité par jour, à partir de la semaine en cours, triées par heure. */
+  /** Sessions for the activity grouped by day starting with the current week, sorted by time. */
   private readonly sessionsByDay = computed(() => {
     const from = startOfWeek(new Date()).getTime();
     const byDay = new Map<number, ScheduleSession[]>();
@@ -238,7 +238,7 @@ export class Schedule implements OnInit {
 
   private readonly sessionDays = computed(() => [...this.sessionsByDay().keys()].sort((a, b) => a - b));
 
-  /** Mois affiché : celui choisi, sinon celui de la prochaine séance. */
+  /** Displays the selected month or falls back to the month of the next session. */
   protected readonly month = computed(() => {
     const today = dayKey(new Date());
     const days = this.sessionDays();
@@ -254,7 +254,7 @@ export class Schedule implements OnInit {
     return last !== undefined && this.month() < startOfMonth(new Date(last));
   });
 
-  /** Jour choisi, sinon le premier jour à venir du mois affiché. */
+  /** Uses the selected day or the first upcoming day of the displayed month. */
   protected readonly selectedDay = computed<number | null>(() => {
     const month = this.month().getTime();
     const inMonth = this.sessionDays().filter(
@@ -266,7 +266,7 @@ export class Schedule implements OnInit {
     return inMonth.find((key) => key >= today) ?? inMonth[0] ?? null;
   });
 
-  /** Cases du mois, du lundi au dimanche ; null = case vide avant le 1er. */
+  /** Calendar cells from Monday through Sunday. Null marks empty cells before the first day. */
   protected readonly calendar = computed<(CalendarDay | null)[]>(() => {
     const first = this.month();
     const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
@@ -287,7 +287,7 @@ export class Schedule implements OnInit {
     () => this.sessionsByDay().get(this.selectedDay() ?? -1) ?? [],
   );
 
-  /** Séance détaillée sous les horaires (une seule, par défaut la première du jour). */
+  /** Shows details for one session below the schedule, defaulting to the first of the day. */
   protected readonly shownSessions = computed(() => {
     const sessions = this.daySessions();
     const picked = sessions.find((s) => s.id === this.pickedSessionId()) ?? sessions[0];
@@ -378,7 +378,7 @@ export class Schedule implements OnInit {
       await this.refreshAfterBooking();
     } catch (error) {
       this.showBookingError(sessionId, error);
-      // L'horaire a pu changer : le choix à faire n'est peut-être plus le même.
+      // The schedule may have changed, so the available choices may also have changed.
       await this.refreshAfterBooking();
     } finally {
       this.bookingId.set(null);

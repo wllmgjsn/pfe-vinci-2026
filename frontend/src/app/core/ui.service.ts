@@ -5,7 +5,7 @@ export interface Confirmation {
   danger: boolean;
 }
 
-/** Toast et boîte de confirmation partagés, affichés par le composant racine. */
+/** Shared toast and confirmation dialog displayed by the root component. */
 @Injectable({ providedIn: 'root' })
 export class Ui {
   readonly message = signal<{ texte: string; erreur: boolean } | null>(null);
@@ -19,7 +19,7 @@ export class Ui {
     this.minuteur = setTimeout(() => this.message.set(null), 5000);
   }
 
-  /** Résout true sur « Confirmer », false sur « Annuler » ou Échap. */
+  /** Resolves to true on confirmation and false on cancellation or Escape. */
   confirmer(question: string, danger = false): Promise<boolean> {
     this.reponse?.(false);
     this.confirmation.set({ question, danger });

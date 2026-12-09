@@ -3,13 +3,13 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Activity } from './schedule-api.service';
 
-/** Durée d'une séance en minutes (Session.DurationMinutes côté backend). */
+/** Session duration in minutes (Session.DurationMinutes in the backend). */
 export const SESSION_DURATION_MINUTES = 45;
 
-/** Nombre maximal de semaines générées en une fois (PlanningEndpoints.MaxWeeks côté backend). */
+/** Maximum number of weeks generated at once (PlanningEndpoints.MaxWeeks in the backend). */
 export const MAX_PLANNING_WEEKS = 12;
 
-/** Séance du planning, pas encore enregistrée. startsAt en ISO UTC, timeSlotId null si ajoutée à la main. */
+/** Draft session. startsAt uses ISO UTC and timeSlotId is null for manually added sessions. */
 export interface PlannedSession {
   activityType: Activity;
   startsAt: string;
@@ -17,7 +17,7 @@ export interface PlannedSession {
   timeSlotId: number | null;
 }
 
-/** Fermeture du centre (activityType null) ou d'une activité. Dates au format "yyyy-MM-dd", bornes incluses. */
+/** Closure for the centre (null activityType) or an activity. Dates use the inclusive "yyyy-MM-dd" format. */
 export interface PlanningClosure {
   startDate: string;
   endDate: string;
@@ -25,7 +25,7 @@ export interface PlanningClosure {
   activityType: Activity | null;
 }
 
-/** Réponse de GET /api/planning/proposal. from et to au format "yyyy-MM-dd". */
+/** Response from GET /api/planning/proposal. from and to use "yyyy-MM-dd". */
 export interface PlanningProposal {
   from: string;
   to: string;
