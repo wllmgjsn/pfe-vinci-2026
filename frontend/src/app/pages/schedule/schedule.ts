@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, finalize, firstValueFrom, of, Subject, switchMap, tap, timer } from 'rxjs';
@@ -103,6 +103,7 @@ function dateInSessionTimeZone(value: Date): number {
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);
   private readonly accountApi = inject(AccountApi);
+  private readonly route = inject(ActivatedRoute);
   private readonly participantsDialog =
     viewChild<ElementRef<HTMLDialogElement>>('participantsDialog');
   private readonly cancellationDialog =
@@ -307,13 +308,31 @@ export class Schedule implements OnInit {
       });
     }
 
+    const requestedActivity = this.route.snapshot.queryParamMap.get('activite');
+    const activity = this.activities.find((a) => a === requestedActivity);
+    if (activity) this.activity.set(activity);
+
     try {
       this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+      this.showRequestedSession();
     } catch {
       this.error.set("Impossible de charger l'horaire. Réessayez dans un instant.");
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** `?seance=ID` opens that session's activity, month and day, for example after paying for it. */
+  private showRequestedSession(): void {
+    const id = Number(this.route.snapshot.queryParamMap.get('seance'));
+    const session = this.sessions().find((s) => s.id === id);
+    if (!session) return;
+
+    const date = new Date(session.startsAt);
+    this.activity.set(session.activityType);
+    this.pickedMonth.set(startOfMonth(date));
+    this.pickedDay.set(dayKey(date));
+    this.pickedSessionId.set(session.id);
   }
 
   protected async book(session: ScheduleSession): Promise<void> {
