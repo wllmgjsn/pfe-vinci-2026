@@ -529,7 +529,8 @@ public class SessionService
             .ThenBy(reservation => reservation.ClientId)
             .ToListAsync(cancellationToken);
 
-        await RefundAndCancelReservationsAsync(reservations, cancellationToken);
+        var refunded = await RefundAndCancelReservationsAsync(
+            reservations, centreCancellation: true, cancellationToken);
 
         session.Status = SessionStatus.Cancelled;
         session.CancellationReason = reason;
@@ -542,8 +543,9 @@ public class SessionService
         {
             var message =
                 $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} est annulée. " +
+                (refunded.Contains(reservation.SubscriptionId) ? "Vous serez bientôt remboursé(e)." : "") +
                 $"Motif : {reason}";
-            if (closures is not null)
+            if (closures is not null && !refunded.Contains(reservation.SubscriptionId))
             {
                 // Already locked, with its plan loaded, by the refund above.
                 var subscription = (await _db.Subscriptions.FindAsync(
@@ -605,7 +607,7 @@ public class SessionService
             throw new InvalidOperationException($"Statut de réservation inattendu : {reservation.Status}.");
         }
 
-        await RefundAndCancelReservationsAsync([reservation], cancellationToken);
+        await RefundAndCancelReservationsAsync([reservation], centreCancellation: false, cancellationToken);
         var sessionStart = GetSessionDateTime(session.StartsAt);
         AddCancellationNotification(
             reservation.ClientId,
@@ -642,16 +644,30 @@ public class SessionService
                 item => item.Id == subscriptionId,
                 cancellationToken);
 
-    private async Task RefundAndCancelReservationsAsync(
+    // Annule les réservations. Si le centre annule, une séance unique n'est pas recréditée :
+    // l'abonnement passe à Refunded. Sinon (ou pour un pack), le crédit est rendu.
+    // Renvoie les identifiants des abonnements remboursés.
+    private async Task<HashSet<int>> RefundAndCancelReservationsAsync(
         IReadOnlyCollection<Reservation> reservations,
+        bool centreCancellation,
         CancellationToken cancellationToken)
     {
         var subscriptions = new List<Subscription>();
+        var refunded = new HashSet<int>();
         foreach (var group in reservations
                      .GroupBy(reservation => reservation.SubscriptionId)
                      .OrderBy(group => group.Key))
         {
             var subscription = await LockSubscriptionAsync(group.Key, cancellationToken);
+            await _db.Entry(subscription).Reference(s => s.Plan).LoadAsync(cancellationToken);
+
+            if (centreCancellation && subscription.Plan.ValidityDuration == 0)
+            {
+                subscription.Status = SubscriptionStatus.Refunded;
+                refunded.Add(subscription.Id);
+                continue;
+            }
+
             subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - group.Count());
             subscriptions.Add(subscription);
         }
@@ -665,6 +681,8 @@ public class SessionService
         {
             await SubscriptionPeriod.RecomputeAfterCancellationAsync(_db, subscription, cancellationToken);
         }
+
+        return refunded;
     }
 
     private void AddCancellationNotification(int recipientId, string message) =>
