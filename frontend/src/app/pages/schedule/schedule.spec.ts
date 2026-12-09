@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
 import { AccountApi } from '../../core/account-api.service';
 import { Schedule } from './schedule';
@@ -30,7 +32,11 @@ describe('Horaire - participants', () => {
 
     TestBed.configureTestingModule({
       imports: [Schedule],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'horaires', component: Schedule }]),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -720,6 +726,54 @@ describe('Horaire - participants', () => {
 
     expect(page.querySelectorAll('.session-card').length).toBe(1);
     expect(page.querySelector('.session-card')?.textContent).toContain('Complète');
+  });
+
+  it('montre un jour aux séances annulées comme indisponible, et non comme complet', async () => {
+    const now = new Date();
+    const dateOf = (offset: number) => new Date(now.getFullYear(), now.getMonth() + 1, 1 + offset, 10);
+    const dayAt = (offset: number) => dateOf(offset).toISOString();
+
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/sessions').flush([
+      { id: 1, activityType: 'Aquabike', startsAt: dayAt(1), maxParticipants: 5, remainingPlaces: 5, status: 'Cancelled', cancellationReason: 'Vidange' },
+      { id: 2, activityType: 'Aquabike', startsAt: dayAt(2), maxParticipants: 5, remainingPlaces: 0, status: 'Scheduled', cancellationReason: null },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const day = (offset: number) =>
+      Array.from(page.querySelectorAll<HTMLElement>('.jour')).find(
+        (d) => d.textContent?.trim() === String(dateOf(offset).getDate()),
+      );
+
+    expect(day(1)?.classList).toContain('indisponible');
+    expect(day(1)?.classList).not.toContain('complet');
+    expect(day(1)?.getAttribute('aria-label')).toContain('indisponible');
+    expect(day(2)?.classList).toContain('complet');
+    expect(page.querySelector('.legende')?.textContent).toContain('Indisponible');
+  });
+
+  it('ouvre l’activité, le jour et la séance demandés par ?seance (retour après un paiement)', async () => {
+    const now = new Date();
+    const startsAt = new Date(now.getFullYear(), now.getMonth() + 1, 12, 18, 30).toISOString();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/horaires?seance=7', Schedule);
+
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/sessions').flush([
+      { id: 3, activityType: 'Aquabike', startsAt, maxParticipants: 5, remainingPlaces: 5, status: 'Scheduled', cancellationReason: null },
+      { id: 7, activityType: 'Aquapower', startsAt, maxParticipants: 5, remainingPlaces: 4, status: 'Scheduled', cancellationReason: null },
+    ]);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toContain('Aquapower');
+    expect(page.querySelector('.jour.choisi')?.textContent?.trim()).toBe('12');
+    expect(page.querySelector('.session-card')?.textContent).toContain('4 / 5');
   });
 
   async function renderSchedule(

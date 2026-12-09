@@ -43,10 +43,14 @@
               class="jour"
               [class.vide]="day.empty"
               [class.complet]="day.full"
+              [class.indisponible]="day.unavailable"
               [class.choisi]="day.key === selectedDay()"
               [disabled]="day.empty"
               [attr.aria-pressed]="day.key === selectedDay()"
-              [attr.aria-label]="(day.date | date: 'EEEE d MMMM') + (day.empty ? ', aucune séance' : day.full ? ', complet' : '')"
+              [attr.aria-label]="
+                (day.date | date: 'EEEE d MMMM') +
+                (day.empty ? ', aucune séance' : day.full ? ', complet' : day.unavailable ? ', indisponible' : '')
+              "
               (click)="pickDay(day)"
             >
               {{ day.date.getDate() }}
@@ -60,6 +64,7 @@
       <ul class="legende">
         <li><span class="repere"></span>Disponible</li>
         <li><span class="repere complet"></span>Complet</li>
+        <li><span class="repere indisponible"></span>Indisponible</li>
         <li><span class="repere vide"></span>Aucune séance</li>
       </ul>
     </section>

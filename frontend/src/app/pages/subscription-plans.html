@@ -30,7 +30,7 @@
             </div>
           </dl>
           @if (!isStaff()) {
-            <a class="choose" [routerLink]="choiceLink(plan)">Choisir</a>
+            <a class="choose" [routerLink]="choiceLink(plan)" [queryParams]="choiceQuery(plan)">Choisir</a>
           }
         </article>
       }
