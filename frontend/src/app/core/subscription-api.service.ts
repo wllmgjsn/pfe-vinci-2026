@@ -71,7 +71,13 @@ export class SubscriptionApi {
   updateForClient(
     clientId: number,
     subscriptionId: number,
-    request: { sessionsUsed: number; startDate: string | null; endDate: string | null; reason: string },
+    request: {
+      sessionsUsed: number;
+      secondarySessionsUsed?: number | null;
+      startDate: string | null;
+      endDate: string | null;
+      reason: string;
+    },
   ): Observable<void> {
     return this.http.put<void>(`/api/clients/${clientId}/subscriptions/${subscriptionId}`, request);
   }

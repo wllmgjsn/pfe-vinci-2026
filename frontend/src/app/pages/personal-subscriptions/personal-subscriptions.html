@@ -291,19 +291,36 @@
     <header class="dialog-header">
       <div>
         <h2 id="manage-title">{{ action.remove ? 'Supprimer l’abonnement' : 'Modifier l’abonnement' }}</h2>
-        <p class="dialog-meta">{{ action.subscription.activityType }} · {{ action.subscription.planName }}</p>
+        <p class="dialog-meta">{{ activityLabel(action.subscription) }} · {{ action.subscription.planName }}</p>
       </div>
     </header>
     <form class="extension-content" (submit)="saveManagement($event)">
       @if (action.remove) {
         <p>Les crédits restants seront retirés. Les anciennes réservations restent dans l’historique.</p>
       } @else {
-        <label>
-          Séances utilisées
-          <input type="number" name="sessionsUsed" min="0" [max]="action.subscription.sessionCount"
-                 [value]="action.subscription.sessionCount - action.subscription.remainingSessions"
-                 [disabled]="managing()" required />
-        </label>
+        @if (isMixed(action.subscription)) {
+          @for (balance of activityBalances(action.subscription); track balance.activityType) {
+            <label>
+              Séances {{ balance.activityType }} utilisées
+              <input
+                type="number"
+                [name]="'sessionsUsed-' + balance.activityType"
+                min="0"
+                [max]="balance.sessionCount"
+                [value]="usedSessions(balance)"
+                [disabled]="managing()"
+                required
+              />
+            </label>
+          }
+        } @else {
+          <label>
+            Séances utilisées
+            <input type="number" name="sessionsUsed" min="0" [max]="action.subscription.sessionCount"
+                   [value]="action.subscription.sessionCount - action.subscription.remainingSessions"
+                   [disabled]="managing()" required />
+          </label>
+        }
         <label>
           Date de début
           <input #startDate type="date" name="startDate" [value]="action.subscription.startDate ?? ''"
