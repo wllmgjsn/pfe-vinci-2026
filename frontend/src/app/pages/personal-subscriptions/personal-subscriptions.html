@@ -192,7 +192,7 @@
           </p>
         }
         @if (isAdmin() && session.status !== 'Expired') {
-          <button type="button" class="secondaire" (click)="openManageDialog(session, true)">
+          <button type="button" class="secondaire suppression-seance" (click)="openManageDialog(session, true)">
             Supprimer
           </button>
         }
