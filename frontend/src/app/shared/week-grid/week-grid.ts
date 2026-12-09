@@ -3,7 +3,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { SESSION_DURATION_MINUTES } from '../../core/planning-api.service';
 import { Activity } from '../../core/schedule-api.service';
 
-/** Séance affichable dans la grille. startsAt en ISO. */
+/** Session displayed in the grid. startsAt uses ISO format. */
 export interface WeekGridSession {
   activityType: Activity;
   startsAt: string;
@@ -11,8 +11,8 @@ export interface WeekGridSession {
 }
 
 /**
- * Fermeture : dates "yyyy-MM-dd", bornes incluses. outOfPeriod : jours hors de la période affichée.
- * activityType : seule cette activité est fermée, le jour reste ouvert pour les autres.
+ * Closure dates use the inclusive "yyyy-MM-dd" format. outOfPeriod marks days outside the displayed period.
+ * activityType closes only that activity, leaving the day open for others.
  */
 export interface WeekGridClosure {
   startDate: string;
@@ -85,8 +85,8 @@ function minutesOfDay(date: Date): number {
 }
 
 /**
- * Grille d'une semaine (lundi → dimanche), compacte : la plage horaire suit les séances affichées
- * et toute plage vide de plus d'une heure est repliée en une bande fine.
+ * Compact weekly grid from Monday through Sunday. Displayed sessions determine the visible time range,
+ * and gaps longer than one hour collapse into a thin band.
  */
 @Component({
   selector: 'app-week-grid',
@@ -97,7 +97,7 @@ function minutesOfDay(date: Date): number {
 export class WeekGrid<T extends WeekGridSession> {
   readonly sessions = input.required<T[]>();
   readonly closures = input<WeekGridClosure[]>([]);
-  /** Lundi de la semaine affichée. */
+  /** Monday of the displayed week. */
   readonly week = input.required<Date>();
   readonly sessionClick = output<T>();
 
@@ -119,7 +119,7 @@ export class WeekGrid<T extends WeekGridSession> {
     }),
   );
 
-  /** Séances de la semaine affichée, triées par heure. */
+  /** Sessions in the displayed week, sorted by time. */
   protected readonly weekSessions = computed<WeekSession<T>[]>(() => {
     const keys = new Set(this.days().map((d) => d.key));
     return this.sessions()
@@ -132,7 +132,7 @@ export class WeekGrid<T extends WeekGridSession> {
       .sort((a, b) => a.minutes - b.minutes);
   });
 
-  /** Vue mobile : jours fermés (en tout ou pour une activité) ou hors période, et jours qui ont au moins une séance. */
+  /** Mobile view shows days with at least one session, closure days for the centre or an activity, and out-of-period days. */
   protected readonly list = computed<ListDay<T>[]>(() =>
     this.days()
       .map((day) => ({ day, sessions: this.weekSessions().filter((s) => s.key === day.key) }))

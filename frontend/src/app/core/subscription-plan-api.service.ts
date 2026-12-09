@@ -22,7 +22,7 @@ export interface ActivityPlan extends SubscriptionPlan {
 export class SubscriptionPlanApi {
   private readonly http = inject(HttpClient);
 
-  /** Les formules de toutes les activités. */
+  /** Plans for all activities. */
   getAllPlans(): Observable<ActivityPlan[]> {
     return this.http.get<ActivityPlan[]>('/api/subscription-plans/all');
   }

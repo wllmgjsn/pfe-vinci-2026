@@ -5,25 +5,25 @@ import { Activity } from './schedule-api.service';
 
 export type SubscriptionStatus = 'PendingPayment' | 'Inactive' | 'Active' | 'Expired' | 'Refunded';
 
-/** Abonnement renvoyé par le backend (SubscriptionResponse). */
+/** Subscription returned by the backend (SubscriptionResponse). */
 export interface Subscription {
   id: number;
   activityType: Activity;
   planName: string;
   status: SubscriptionStatus;
-  /** Dates 'YYYY-MM-DD', absentes tant qu'aucune séance n'est réservée ; prévues tant qu'il est non actif. */
+  /** Dates use 'YYYY-MM-DD'. They are absent until a session is booked and provisional while the subscription is inactive. */
   startDate: string | null;
   endDate: string | null;
   sessionCount: number;
   remainingSessions: number;
-  /** Durée de validité de la formule ; 0 pour une séance unique. */
+  /** Plan validity duration. Zero means a one-off session. */
   validityDuration: number;
-  /** Début de la séance réservée (date et heure ISO) ; null pour un abonnement ou sans réservation. */
+  /** Start of the booked session as an ISO date and time. Null for packs and unbooked sessions. */
   sessionStartsAt: string | null;
-  /** Jours encore réservables avec un abonnement qui a des réservations mais n'a pas commencé. */
+  /** Days still available to book under a subscription with reservations that has yet to start. */
   bookableFrom?: string | null;
   bookableUntil?: string | null;
-  /** Jours de fermeture déjà compris dans la date de fin. */
+  /** Closure days already included in the end date. */
   closureDays?: number;
 }
 
@@ -36,17 +36,17 @@ export interface ExtendSubscriptionRequest {
 export class SubscriptionApi {
   private readonly http = inject(HttpClient);
 
-  /** Abonnements en cours du client connecté. */
+  /** Current subscriptions for the signed-in client. */
   getMine(): Observable<Subscription[]> {
     return this.http.get<Subscription[]>('/api/subscriptions/me');
   }
 
-  /** Enregistre les formules payées au comptoir, dans l'ordre donné. */
+  /** Records plans paid for at the counter in the given order. */
   sellAtCounter(
     clientId: number,
     planIds: number[],
     paymentMethod: 'Cash' | 'Card',
-    /** La séance à réserver pour chaque séance unique, dans l'ordre des formules. */
+    /** Session to book for each one-off, in plan order. */
     oneOffSessionIds: number[],
   ): Observable<void> {
     return this.http.post<void>(`/api/clients/${clientId}/subscriptions`, {
@@ -56,12 +56,12 @@ export class SubscriptionApi {
     });
   }
 
-  /** Abonnements en cours d'un client, pour les admins et les étudiants. */
+  /** Current subscriptions for a client, available to admins and students. */
   getForClient(clientId: number): Observable<Subscription[]> {
     return this.http.get<Subscription[]>(`/api/clients/${clientId}/subscriptions`);
   }
 
-  /** Réservé aux admins ; l'abonnement doit être un pack actif prolongeable. */
+  /** Admin only. The subscription must be an active pack eligible for extension. */
   extendForClient(
     clientId: number,
     subscriptionId: number,

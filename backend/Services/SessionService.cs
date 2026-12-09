@@ -280,11 +280,7 @@ public class SessionService
             return new AddClientToSessionResult(AddClientToSessionStatus.SessionNotFound);
         }
 
-        var client = await _db.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                user => user.Id == clientId && user.Role == Role.Client,
-                cancellationToken);
+        var client = await ClientAccountAccess.LockActiveClientAsync(_db, clientId, cancellationToken);
 
         if (client is null)
         {
@@ -437,8 +433,8 @@ public class SessionService
     }
 
     /// <summary>
-    /// UC50 : séances à vérifier à cette échéance (heure de Bruxelles). À 13 h, celles du soir
-    /// même ; à 20 h, celles du lendemain qui commencent avant 17 h.
+    /// UC50: sessions to check at this deadline in Brussels time. At 13:00, check that evening's sessions.
+    /// At 20:00, check the following day's sessions that start before 17:00.
     /// </summary>
     public async Task<List<int>> GetSessionsToCheckAsync(
         DateTime localCheckTime,
@@ -470,8 +466,8 @@ public class SessionService
     }
 
     /// <summary>
-    /// UC50 : annule la séance si elle compte trop peu d'inscrits, restitue leur séance,
-    /// prolonge leur abonnement et les prévient. Renvoie vrai si la séance a été annulée.
+    /// UC50: Cancels a session with too few participants, restores their credits,
+    /// extends their subscriptions, and notifies them. Returns true if the session was cancelled.
     /// </summary>
     public async Task<bool> CancelIfUnderbookedAsync(int sessionId, CancellationToken cancellationToken)
     {
@@ -515,11 +511,11 @@ public class SessionService
             cancellationToken);
 
     /// <summary>
-    /// Annule une séance déjà chargée (et verrouillée) dans la transaction en cours :
-    /// rembourse et annule ses réservations, puis notifie les inscrits. N'enregistre rien.
-    /// Avec <paramref name="extendSubscriptions"/>, les abonnements commencés des inscrits
-    /// sont aussi prolongés d'une semaine (une fermeture compte déjà ses jours fermés).
-    /// Renvoie le nombre d'inscrits notifiés.
+    /// Cancels a session already loaded and locked in the current transaction.
+    /// Restores credits, cancels reservations, and notifies participants. Leaves saving to the caller.
+    /// With <paramref name="extendSubscriptions"/>, it also extends participants' started subscriptions
+    /// by one week. Centre or activity closures already account for their closed days.
+    /// Returns the number of participants notified.
     /// </summary>
     internal async Task<int> CancelLoadedSessionAsync(
         Session session,
@@ -536,7 +532,8 @@ public class SessionService
             .ThenBy(reservation => reservation.ClientId)
             .ToListAsync(cancellationToken);
 
-        await RefundAndCancelReservationsAsync(reservations, cancellationToken);
+        var refunded = await RefundAndCancelReservationsAsync(
+            reservations, centreCancellation: true, cancellationToken);
 
         session.Status = SessionStatus.Cancelled;
         session.CancellationReason = reason;
@@ -549,8 +546,9 @@ public class SessionService
         {
             var message =
                 $"Votre séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} est annulée. " +
+                (refunded.Contains(reservation.SubscriptionId) ? "Vous serez bientôt remboursé(e). " : "") +
                 $"Motif : {reason}";
-            if (closures is not null)
+            if (closures is not null && !refunded.Contains(reservation.SubscriptionId))
             {
                 // Already locked, with its plan loaded, by the refund above.
                 var subscription = (await _db.Subscriptions.FindAsync(
@@ -612,7 +610,7 @@ public class SessionService
             throw new InvalidOperationException($"Statut de réservation inattendu : {reservation.Status}.");
         }
 
-        await RefundAndCancelReservationsAsync([reservation], cancellationToken);
+        await RefundAndCancelReservationsAsync([reservation], centreCancellation: false, cancellationToken);
         var sessionStart = GetSessionDateTime(session.StartsAt);
         AddCancellationNotification(
             reservation.ClientId,
@@ -649,16 +647,30 @@ public class SessionService
                 item => item.Id == subscriptionId,
                 cancellationToken);
 
-    private async Task RefundAndCancelReservationsAsync(
+    // Annule les réservations. Si le centre annule, une séance unique n'est pas recréditée :
+    // l'abonnement passe à Refunded. Sinon (ou pour un pack), le crédit est rendu.
+    // Renvoie les identifiants des abonnements remboursés.
+    private async Task<HashSet<int>> RefundAndCancelReservationsAsync(
         IReadOnlyCollection<Reservation> reservations,
+        bool centreCancellation,
         CancellationToken cancellationToken)
     {
         var subscriptions = new List<Subscription>();
+        var refunded = new HashSet<int>();
         foreach (var group in reservations
                      .GroupBy(reservation => reservation.SubscriptionId)
                      .OrderBy(group => group.Key))
         {
             var subscription = await LockSubscriptionAsync(group.Key, cancellationToken);
+            await _db.Entry(subscription).Reference(s => s.Plan).LoadAsync(cancellationToken);
+
+            if (centreCancellation && subscription.Plan.ValidityDuration == 0)
+            {
+                subscription.Status = SubscriptionStatus.Refunded;
+                refunded.Add(subscription.Id);
+                continue;
+            }
+
             subscription.SessionsUsed = Math.Max(0, subscription.SessionsUsed - group.Count());
             subscriptions.Add(subscription);
         }
@@ -672,6 +684,8 @@ public class SessionService
         {
             await SubscriptionPeriod.RecomputeAfterCancellationAsync(_db, subscription, cancellationToken);
         }
+
+        return refunded;
     }
 
     private void AddCancellationNotification(int recipientId, string message) =>

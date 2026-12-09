@@ -131,6 +131,7 @@ public static class SessionEndpoints
     private static IResult BookingError(BookingFailure failure) =>
         failure switch
         {
+            BookingFailure.ClientNotFound => Results.NotFound(new { error = "Client introuvable." }),
             BookingFailure.SessionNotFound => Results.NotFound(new { error = "Séance introuvable." }),
             BookingFailure.SessionCancelled => Refuse("Cette séance est annulée."),
             BookingFailure.DeadlinePassed => Refuse("Le délai de réservation est dépassé."),

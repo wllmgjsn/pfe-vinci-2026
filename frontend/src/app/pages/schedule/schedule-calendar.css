@@ -1,4 +1,4 @@
-/* Vue calendrier : mois à gauche, horaires du jour à droite (empilés sur petit écran). */
+/* Calendar view with the month on the left and the day's schedule on the right, stacked on small screens. */
 .agenda {
   display: grid;
   gap: 1.25rem;

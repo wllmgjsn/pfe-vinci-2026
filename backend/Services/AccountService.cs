@@ -166,7 +166,7 @@ public sealed class AccountService(
 
         return await db.Users
             .AsNoTracking()
-            .Where(user => user.Role == Role.Client
+            .Where(user => user.Role == Role.Client && !user.IsAnonymized
                 && (EF.Functions.ILike(user.FirstName, $"%{term}%")
                     || EF.Functions.ILike(user.LastName, $"%{term}%")
                     || (user.Email != null && EF.Functions.ILike(user.Email, $"%{term}%"))))
@@ -403,7 +403,8 @@ public sealed class AccountService(
         CancellationToken cancellationToken)
     {
         var user = await db.Users.FirstOrDefaultAsync(
-            user => user.Id == id && user.Email != null && user.PasswordHash != null,
+            user => user.Id == id && user.Email != null && user.PasswordHash != null
+                && user.IsActive && !user.IsAnonymized,
             cancellationToken);
         if (user is null)
         {
@@ -453,7 +454,7 @@ public sealed class AccountService(
         CancellationToken cancellationToken)
     {
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(
-            user => user.Id == id && user.Role == Role.Client,
+            user => user.Id == id && user.Role == Role.Client && !user.IsAnonymized,
             cancellationToken);
 
         return user is null ? null : ToDetails(user);
@@ -466,7 +467,7 @@ public sealed class AccountService(
     {
         // Only clients: staff accounts cannot be edited this way.
         var user = await db.Users.FirstOrDefaultAsync(
-            user => user.Id == id && user.Role == Role.Client,
+            user => user.Id == id && user.Role == Role.Client && !user.IsAnonymized,
             cancellationToken);
         if (user is null)
         {
@@ -512,6 +513,128 @@ public sealed class AccountService(
         await db.SaveChangesAsync(cancellationToken);
 
         return new UpdateClientResult(Client: ToDetails(user));
+    }
+
+    public async Task<ClientAnonymizationResult> AnonymizeClientAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+            : null;
+
+        var user = db.Database.IsRelational()
+            ? await db.Users
+                .FromSqlInterpolated($"SELECT * FROM \"Users\" WHERE \"Id\" = {id} FOR UPDATE")
+                .SingleOrDefaultAsync(cancellationToken)
+            : await db.Users.SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
+
+        if (user is null || user.Role != Role.Client)
+        {
+            return new ClientAnonymizationResult(ClientAnonymizationStatus.NotFound);
+        }
+
+        if (user.IsAnonymized)
+        {
+            return new ClientAnonymizationResult(ClientAnonymizationStatus.AlreadyAnonymized);
+        }
+
+        var now = DateTime.UtcNow;
+        var futureReservations = await db.Reservations.CountAsync(
+            reservation => reservation.ClientId == id
+                && reservation.Status == ReservationStatus.Confirmed
+                && reservation.Session.Status == SessionStatus.Scheduled
+                && reservation.Session.StartsAt > now,
+            cancellationToken);
+        var justificatifs = await db.Justificatifs.CountAsync(
+            justificatif => justificatif.ClientId == id,
+            cancellationToken);
+        var identifyingNotifications = await CountIdentifyingNotificationsAsync(user, cancellationToken);
+
+        var blockers = new List<ClientAnonymizationBlocker>();
+        if (futureReservations > 0)
+        {
+            blockers.Add(new ClientAnonymizationBlocker("future_reservations", futureReservations));
+        }
+        if (justificatifs > 0)
+        {
+            blockers.Add(new ClientAnonymizationBlocker("justificatifs", justificatifs));
+        }
+        if (identifyingNotifications > 0)
+        {
+            blockers.Add(new ClientAnonymizationBlocker("identifying_notifications", identifyingNotifications));
+        }
+        if (blockers.Count > 0)
+        {
+            return new ClientAnonymizationResult(ClientAnonymizationStatus.Blocked, blockers);
+        }
+
+        user.FirstName = "Client";
+        user.LastName = "Anonymisé";
+        user.Email = null;
+        user.PhoneNumber = null;
+        user.PasswordHash = null;
+        user.IsActive = false;
+        user.IsAnonymized = true;
+        user.MustChangePassword = false;
+        user.BirthDate = null;
+        user.Address = null;
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return new ClientAnonymizationResult(ClientAnonymizationStatus.Anonymized);
+    }
+
+    private async Task<int> CountIdentifyingNotificationsAsync(
+        User user,
+        CancellationToken cancellationToken)
+    {
+        var staffIds = await db.Users
+            .Where(account => account.Role == Role.Admin || account.Role == Role.Student)
+            .Select(account => account.Id)
+            .ToListAsync(cancellationToken);
+        var messages = await db.Notifications
+            .AsNoTracking()
+            .Where(notification => notification.RecipientId == user.Id
+                || staffIds.Contains(notification.RecipientId))
+            .Select(notification => notification.Message)
+            .ToListAsync(cancellationToken);
+
+        return messages.Count(message => ContainsClientIdentifier(message, user));
+    }
+
+    private static bool ContainsClientIdentifier(string message, User user)
+    {
+        var fullName = $"{user.FirstName} {user.LastName}";
+        if (fullName.Length >= 5
+            && message.Contains(fullName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(user.Email)
+            && message.Contains(user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var phoneDigits = user.PhoneNumber is null
+            ? ""
+            : new string(user.PhoneNumber.Where(char.IsDigit).ToArray());
+        if (phoneDigits.Length >= 7)
+        {
+            var messageDigits = new string(message.Where(char.IsDigit).ToArray());
+            if (messageDigits.Contains(phoneDigits, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>

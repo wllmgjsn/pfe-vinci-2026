@@ -7,7 +7,7 @@ export type BookingBlockReason = 'DeadlinePassed' | 'NoActiveSubscription' | 'Ou
 export type Activity = 'Aquabike' | 'Aquagym' | 'Aquapower';
 export type AttendanceStatus = 'Present' | 'Absent';
 
-/** Séance renvoyée par GET /api/sessions (ScheduleSessionResponse côté backend). */
+/** Session returned by GET /api/sessions (ScheduleSessionResponse in the backend). */
 export interface ScheduleSession {
   id: number;
   activityType: Activity;
@@ -19,15 +19,15 @@ export interface ScheduleSession {
   isBooked: boolean;
   bookingBlockReason: BookingBlockReason | null;
   singleSessionPrice: number | null;
-  /** La réservation fixe ou déplace la période d'un abonnement : le client doit le confirmer. */
+  /** Booking sets or moves a subscription's validity period and requires client confirmation. */
   needsSubscriptionChoice?: boolean;
   bookingWarning?: string | null;
-  /** Séance unique annulée, réutilisable pour cette séance : la première à utiliser. */
+  /** The first cancelled one-off session credit that can be reused for this booking. */
   reusableSingleSessionId?: number | null;
   reusableSingleSessionCount?: number;
 }
 
-/** Participant renvoyé par GET /api/sessions/{id}/participants. */
+/** Participant returned by GET /api/sessions/{id}/participants. */
 export interface SessionParticipant {
   clientId: number;
   firstName: string;
@@ -65,14 +65,14 @@ export interface BookingResponse {
   planName: string;
 }
 
-/** Abonnement qui peut prendre la séance ; startDate et endDate : la période après réservation. */
+/** Subscription that can cover the session. startDate and endDate describe the period after booking. */
 export interface BookingOption {
   subscriptionId: number;
   planName: string;
   remainingSessions: number;
   startDate: string;
   endDate: string;
-  /** null : aucune séance réservée avec lui. */
+  /** A null value means no sessions have been booked with this subscription. */
   currentStartDate: string | null;
 }
 

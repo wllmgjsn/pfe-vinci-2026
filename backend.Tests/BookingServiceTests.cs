@@ -30,6 +30,30 @@ public sealed class BookingServiceTests
     }
 
     [Fact]
+    public async Task AnonymizedClientCannotBookOrBeAddedToASession()
+    {
+        await using var db = CreateDatabase();
+        var pack = await AddPackAsync(db);
+        var session = await AddSessionAsync(db, daysAhead: 10);
+        var client = pack.Client;
+        client.FirstName = "Client";
+        client.LastName = "Anonymisé";
+        client.Email = null;
+        client.IsActive = false;
+        client.IsAnonymized = true;
+        await db.SaveChangesAsync();
+
+        var selfServiceBooking = await Book(db, pack, session, pack.Id);
+        var staffAddition = await new SessionService(db).AddClientToSessionAsync(
+            session.Id, client.Id, confirmOverride: true, CancellationToken.None);
+
+        Assert.Equal(BookingFailure.ClientNotFound, selfServiceBooking.Failure);
+        Assert.Equal(AddClientToSessionStatus.ClientNotFound, staffAddition.Status);
+        Assert.Equal(0, pack.SessionsUsed);
+        Assert.Empty(await db.Reservations.ToListAsync());
+    }
+
+    [Fact]
     public async Task EarlierSessionMovesThePackWhileEveryReservationStillFits()
     {
         await using var db = CreateDatabase();

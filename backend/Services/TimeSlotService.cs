@@ -9,8 +9,8 @@ public class TimeSlotService
     private readonly AppDbContext _db;
     public TimeSlotService(AppDbContext db) { _db = db; }
 
-    /// <summary>Semaine type d'une activité, du lundi au dimanche puis par heure.</summary>
-    /// <remarks>Le jour est stocké en texte : le tri se fait donc en mémoire.</remarks>
+    /// <summary>Typical week for an activity, sorted Monday through Sunday and then by time.</summary>
+    /// <remarks>The weekday is stored as text, so sorting takes place in memory.</remarks>
     public async Task<List<TimeSlot>> GetAll(ActivityType activity)
     {
         var slots = await _db.TimeSlots
@@ -24,8 +24,8 @@ public class TimeSlotService
     }
 
     /// <summary>
-    /// Un seul bassin : renvoie le créneau du même jour, toutes activités confondues,
-    /// qui commence moins de <see cref="Session.DurationMinutes"/> minutes avant ou après <paramref name="start"/>.
+    /// The centre has one pool. Returns a slot on the same day across all activities
+    /// that starts less than <see cref="Session.DurationMinutes"/> minutes before or after <paramref name="start"/>.
     /// </summary>
     public async Task<TimeSlot?> FindOverlap(DayOfWeek day, TimeOnly start, int? exceptId = null)
     {
@@ -47,7 +47,7 @@ public class TimeSlotService
         return slot;
     }
 
-    /// <summary>Les séances déjà générées ne sont pas modifiées.</summary>
+    /// <summary>Existing generated sessions keep their original times.</summary>
     public async Task<TimeSlot?> Update(int id, ActivityType activity, DayOfWeek day, TimeOnly start)
     {
         var slot = await _db.TimeSlots.FindAsync(id);
@@ -60,7 +60,7 @@ public class TimeSlotService
         return slot;
     }
 
-    /// <summary>Les séances déjà générées restent, sans lien vers le créneau.</summary>
+    /// <summary>Existing generated sessions are kept and detached from the time slot.</summary>
     public async Task<bool> Delete(int id)
     {
         var slot = await _db.TimeSlots.FindAsync(id);

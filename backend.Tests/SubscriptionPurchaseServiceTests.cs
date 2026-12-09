@@ -67,6 +67,37 @@ public sealed class SubscriptionPurchaseServiceTests
         Assert.Equal(plan.Price, subscription.PricePaid);
     }
 
+    [Fact]
+    public async Task AnonymizedClientCannotViewExtendOrBuySubscriptions()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var existing = await AddActiveAsync(db, client, plan);
+        client.FirstName = "Client";
+        client.LastName = "Anonymisé";
+        client.Email = null;
+        client.IsActive = false;
+        client.IsAnonymized = true;
+        await db.SaveChangesAsync();
+        var purchases = CreateService(db);
+        var subscriptions = new SubscriptionService(db);
+
+        var listed = await subscriptions.GetCurrentAsync(client.Id);
+        var extension = await subscriptions.ExtendAsync(
+            client.Id, existing.Id,
+            new ExtendSubscriptionRequest(Today.AddDays(40), "Correction"));
+        var purchase = await purchases.CreateAsync(client.Id, new(plan.Id));
+
+        Assert.Empty(listed);
+        Assert.Equal(ExtendSubscriptionStatus.NotFound, extension.Status);
+        Assert.Equal(PurchaseStatus.ClientNotFound, purchase.Status);
+        Assert.Single(await db.Subscriptions.ToListAsync());
+        Assert.Equal(SubscriptionStatus.Active, existing.Status);
+        Assert.Equal(0, existing.SessionsUsed);
+        Assert.Equal(Today.AddDays(28), existing.EndDate);
+    }
+
     [Theory]
     [InlineData(ActivityType.Aquabike)]
     [InlineData(ActivityType.Aquapower)]

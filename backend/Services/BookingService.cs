@@ -9,6 +9,7 @@ namespace backend.Services;
 
 public enum BookingFailure
 {
+    ClientNotFound,
     SessionNotFound,
     SessionCancelled,
     DeadlinePassed,
@@ -30,20 +31,20 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
 {
     private const int MaxAttempts = 3;
 
-    /// <summary>UC45 : un client réserve au plus ce nombre de mois à l'avance (date de la séance, heure de Bruxelles).</summary>
+    /// <summary>UC45: how many months ahead a client may book (session date, Brussels time).</summary>
     public const int MaxMonthsAhead = 3;
 
     /// <summary>
-    /// Premier instant (UTC) hors de portée des clients : minuit à Bruxelles le lendemain de
-    /// aujourd'hui + <see cref="MaxMonthsAhead"/> mois.
+    /// First instant (UTC) out of the clients' reach: Brussels midnight on the day after
+    /// today + <see cref="MaxMonthsAhead"/> months.
     /// </summary>
     public static DateTime BookingHorizonEndUtc() =>
         SessionGenerator.ToUtc(
             SessionGenerator.TodayInBrussels().AddMonths(MaxMonthsAhead).AddDays(1), TimeOnly.MinValue);
 
     /// <summary>
-    /// Vrai si la séance tombe après aujourd'hui + <see cref="MaxMonthsAhead"/> mois (heure de Bruxelles).
-    /// Ne concerne que les clients, pas le personnel.
+    /// True when the session falls after today + <see cref="MaxMonthsAhead"/> months (Brussels time).
+    /// Applies to clients only, not to staff.
     /// </summary>
     public static bool IsTooFarAhead(DateTime startsAtUtc) => startsAtUtc >= BookingHorizonEndUtc();
 
@@ -256,6 +257,11 @@ public sealed class BookingService(AppDbContext db, SessionService sessionServic
     private async Task<(Reservation? Reservation, int Occupied, BookingFailure? Failure)> CheckAvailabilityAsync(
         Session session, int clientId, CancellationToken cancellationToken)
     {
+        if (await ClientAccountAccess.LockActiveClientAsync(db, clientId, cancellationToken) is null)
+        {
+            return (null, 0, BookingFailure.ClientNotFound);
+        }
+
         if (session.Status != SessionStatus.Scheduled)
         {
             return (null, 0, BookingFailure.SessionCancelled);

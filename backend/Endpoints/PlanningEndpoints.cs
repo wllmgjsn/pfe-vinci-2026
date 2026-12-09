@@ -7,7 +7,7 @@ namespace backend.Endpoints;
 
 public static class PlanningEndpoints
 {
-    /// <summary>Nombre maximal de semaines générées en une fois.</summary>
+    /// <summary>Maximum number of weeks generated at once.</summary>
     public const int MaxWeeks = 12;
 
     public static IEndpointRouteBuilder MapPlanningEndpoints(this IEndpointRouteBuilder endpoints)

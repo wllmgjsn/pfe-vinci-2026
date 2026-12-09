@@ -32,7 +32,7 @@ import { ClosureMonth, DayClick } from './closure-month/closure-month';
 import { ClosureQuarter } from './closure-quarter/closure-quarter';
 import { ClosureYear } from './closure-year/closure-year';
 
-/** Fermetures d'un même motif (casse et espaces ignorés), avec leur période globale. */
+/** Closures sharing a reason after ignoring case and whitespace, with their combined date range. */
 interface ClosureGroup {
   key: string;
   reason: string;
@@ -41,7 +41,7 @@ interface ClosureGroup {
   rows: MergedClosure[];
 }
 
-/** Menu ouvert sur un jour, une étiquette ou une ligne de liste, avec l'élément qui l'a ouvert. */
+/** Open menu anchored to the day, chip, or list row that opened it. */
 interface OpenMenu {
   closures: Closure[];
   trigger: HTMLElement;
@@ -59,7 +59,7 @@ function firstOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
-/** UC15, UC29, UC30, UC42 : calendrier des fermetures du centre ou d'une activité. */
+/** UC15, UC29, UC30, UC42: calendar for centre and activity closures. */
 @Component({
   selector: 'app-closures',
   imports: [
@@ -93,7 +93,7 @@ export class Closures {
   private readonly loadedYears = new Map<number, Closure[]>();
 
   protected readonly activities = ACTIVITIES;
-  /** Choix unique en modification : tout le centre (null) ou une activité. */
+  /** Editing allows one selection: the entire centre (null) or one activity. */
   protected readonly editScopes: (Activity | null)[] = [null, ...ACTIVITIES];
   protected readonly views: { id: CalendarView; label: string }[] = [
     { id: 'month', label: 'Mois' },
@@ -104,25 +104,25 @@ export class Closures {
   protected readonly todayIso = todayKey();
 
   protected readonly view = signal<CalendarView>('month');
-  /** Premier jour du mois de référence de la période affichée. */
+  /** First day of the reference month for the displayed period. */
   protected readonly anchor = signal(firstOfMonth(new Date()));
-  /** Année du mini-calendrier du formulaire. */
+  /** Year shown in the form's mini calendar. */
   protected readonly year = signal(this.currentYear);
-  /** Mois sur lequel s'ouvre le mini-calendrier du formulaire quand aucune date n'est choisie. */
+  /** Month displayed when the form's mini calendar opens without a selected date. */
   protected readonly formMonth = signal<string | null>(null);
-  /** Fermetures de toutes les années chargées. */
+  /** Closures from all loaded years. */
   protected readonly closures = signal<Closure[]>([]);
   protected readonly loading = signal(true);
   protected readonly pending = signal(false);
   protected readonly editingId = signal<number | null>(null);
   protected readonly formError = signal('');
   protected readonly formOpen = signal(false);
-  /** Création : activités cochées. */
+  /** Selected activities when creating a closure. */
   protected readonly formActivities = signal<Activity[]>(ACTIVITIES);
-  /** Modification : activité de la fermeture, null = tout le centre. */
+  /** Activity being edited. A null value means the entire centre. */
   protected readonly formActivity = signal<Activity | null>(null);
   protected readonly openMenu = signal<OpenMenu | null>(null);
-  /** Mobile : jour touché dans la vue Mois. */
+  /** On mobile, the day tapped in the month view. */
   protected readonly selectedDay = signal<string | null>(null);
   protected readonly listOpen = signal(false);
 
@@ -169,14 +169,14 @@ export class Closures {
     return dateKey(this.periodStart()) <= today && today <= dateKey(this.periodEnd());
   });
 
-  /** Fermetures qui touchent la période affichée, pour la liste. */
+  /** Closures that overlap the displayed period, used for the list. */
   protected readonly visibleClosures = computed(() => {
     const start = dateKey(this.periodStart());
     const end = dateKey(this.periodEnd());
     return this.closures().filter((c) => c.startDate <= end && c.endDate >= start);
   });
 
-  /** Années à charger : celles de la grille affichée, jours débordants compris. */
+  /** Years to load for the visible grid, including overflow days. */
   private readonly visibleYears = computed(() => {
     const first = addDays(this.periodStart(), -7).getFullYear();
     const last = addDays(this.periodEnd(), 7).getFullYear();
@@ -188,7 +188,7 @@ export class Closures {
     return day ? mergeClosures(this.closures().filter((c) => c.startDate <= day && day <= c.endDate)) : [];
   });
 
-  /** Activités fermées par le formulaire ; null = tout le centre. */
+  /** Activities closed by the form. A null value means the entire centre. */
   protected readonly scope = computed<Activity[] | null>(() => {
     if (this.editingId() !== null) {
       const activity = this.formActivity();
@@ -207,15 +207,15 @@ export class Closures {
       : `Une fermeture par activité cochée (${checked.join(', ')}).`;
   });
 
-  /** Début : dans l'année choisie, pas dans le passé. Fin : au plus le 31 janvier suivant. */
+  /** The start must be in the selected year and today or later. The end may be as late as the following 31 January. */
   protected readonly calendarMin = computed(() =>
     this.year() === this.currentYear ? todayKey() : `${this.year()}-01-01`,
   );
   protected readonly calendarStartMax = computed(() => `${this.year()}-12-31`);
   protected readonly calendarMax = computed(() => `${this.year() + 1}-01-31`);
   /**
-   * Fermetures qui empêchent la sélection en cours :
-   * toutes pour tout le centre, sinon celles de tout le centre et des activités choisies.
+   * Closures that block the current selection.
+   * A centre-wide selection checks all closures. An activity selection checks centre-wide closures and the selected activities.
    */
   protected readonly blocked = computed<BlockedRange[]>(() => {
     const editingId = this.editingId();
@@ -226,7 +226,7 @@ export class Closures {
     );
   });
 
-  /** Une carte par motif, triée par date de début ; dans chaque carte, une ligne par période. */
+  /** One card per reason, sorted by start date, with one row per period in each card. */
   protected readonly groups = computed<ClosureGroup[]>(() => {
     const groups = new Map<string, ClosureGroup>();
     for (const item of mergeClosures(this.visibleClosures())) {
@@ -285,15 +285,15 @@ export class Closures {
     });
   }
 
-  /** Une ligne de liste ouvre le même menu que le calendrier. */
+  /** A list row opens the same menu as the calendar. */
   protected showItemMenu(event: Event, item: MergedClosure): void {
     event.stopPropagation();
     this.showMenu({ closures: item.closures, trigger: event.currentTarget as HTMLElement });
   }
 
   /**
-   * Mobile : affiche les fermetures du jour. Desktop : un jour fermé ouvre le menu de ses fermetures,
-   * un jour vide et non passé ouvre la création.
+   * On mobile, shows the day's closures. On desktop, a closed day opens its closure menu.
+   * An empty day that has yet to pass opens the creation form.
    */
   protected onDayClick({ key, closures, trigger }: DayClick): void {
     this.closeMenu();
@@ -333,14 +333,14 @@ export class Closures {
     else void this.remove(closure);
   }
 
-  /** Ferme le menu ; avec Échap, rend le focus à l'élément qui l'avait ouvert. */
+  /** Closes the menu. Escape also restores focus to the element that opened it. */
   protected closeMenu(restoreFocus = false): void {
     const trigger = this.openMenu()?.trigger;
     this.openMenu.set(null);
     if (restoreFocus) trigger?.focus();
   }
 
-  /** Fermeture existante que les dates choisies chevauchent, pour les activités choisies. */
+  /** Existing closure that overlaps the selected dates and activities. */
   protected conflict(): BlockedRange | undefined {
     const { start, end } = this.range;
     if (!start || !end) return undefined;
@@ -353,14 +353,14 @@ export class Closures {
     );
   }
 
-  /** Le calendrier du formulaire s'ouvre sur la période regardée, sans date présélectionnée. */
+  /** The form calendar opens on the period in view with no date preselected. */
   protected create(): void {
     this.openForm(null, null, null, '', ACTIVITIES, null, this.creationMonth());
   }
 
   /**
-   * Mois : ce mois. Trimestre : le mois courant s'il en fait partie, sinon le premier. Année : le mois courant
-   * pour l'année en cours, sinon janvier. Un mois entièrement passé est remplacé par le mois courant.
+   * The month view opens on the displayed month. The quarter view opens on the current month if it belongs to the quarter, otherwise on the first month.
+   * The year view opens on the current month for this year and January otherwise. A month entirely in the past falls back to the current month.
    */
   private creationMonth(): string {
     const current = firstOfMonth(new Date());
@@ -375,7 +375,7 @@ export class Closures {
     this.openForm(closure.id, closure.startDate, closure.endDate, closure.reason, ACTIVITIES, closure.activityType);
   }
 
-  /** Formulaire de création pré-rempli avec les dates, le motif et l'activité de la fermeture. */
+  /** Creation form prefilled with the closure's dates, reason, and activity. */
   protected duplicate(closure: Closure): void {
     this.openForm(
       null,
@@ -477,8 +477,8 @@ export class Closures {
   }
 
   /**
-   * Le mini-calendrier s'ouvre sur le mois de la date pré-remplie, sinon sur initialMonth ; son année n'est
-   * jamais antérieure à l'année en cours.
+   * The mini calendar opens on the month of the prefilled date or falls back to initialMonth.
+   * It never opens on a year earlier than the current year.
    */
   private openForm(
     id: number | null,
@@ -527,7 +527,7 @@ export class Closures {
     await this.ensureLoaded(years);
   }
 
-  /** Une fermeture à cheval sur deux années est renvoyée pour chacune : on ne la garde qu'une fois. */
+  /** A closure spanning two years is returned for both years and kept only once. */
   private publish(): void {
     const byId = new Map<number, Closure>();
     for (const closures of this.loadedYears.values()) {
