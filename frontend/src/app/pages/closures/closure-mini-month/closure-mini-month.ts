@@ -20,15 +20,15 @@ interface MiniDay {
   today: boolean;
   closures: Closure[];
   mark: DayClosureMark;
-  /** Activités fermées sans fermeture de tout le centre. */
+  /** Closed activities on a day when the centre remains open. */
   activities: Activity[];
   tooltip: string;
   label: string;
 }
 
 /**
- * Un mini-calendrier. Petit (Année) : pastille pleine pour tout le centre, anneau pour certaines activités.
- * Grand (Trimestre) : pastille pleine pour tout le centre, icônes des activités sous le chiffre.
+ * A mini calendar. The small year view uses a filled dot for a centre-wide closure and a ring for activity closures.
+ * The larger quarter view uses a filled dot for a centre-wide closure and activity icons below the day number.
  */
 @Component({
   selector: 'app-closure-mini-month',
@@ -40,10 +40,10 @@ interface MiniDay {
 export class ClosureMiniMonth {
   private readonly locale = inject(LOCALE_ID);
 
-  /** Premier jour du mois affiché. */
+  /** First day of the displayed month. */
   readonly month = input.required<Date>();
   readonly closures = input<Closure[]>([]);
-  /** Rendu agrandi de la vue Trimestre, avec les icônes des activités. */
+  /** Enlarged rendering for the quarter view, with activity icons. */
   readonly large = input(false);
 
   readonly closureSelect = output<ClosureSelection>();

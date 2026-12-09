@@ -19,7 +19,7 @@ import { PersonalSubscriptions } from '../personal-subscriptions/personal-subscr
 
 type EditableField = 'firstName' | 'lastName' | 'birthDate' | 'phoneNumber' | 'address';
 type Draft = Record<EditableField, string> & Record<string, string>;
-/** Son propre profil, ou la fiche d'un client dont l'e-mail peut manquer. */
+/** The user's own profile or a client profile whose email may be absent. */
 type Profile = Omit<AccountProfile, 'email'> & { email: string | null };
 
 interface Field {
@@ -32,7 +32,7 @@ interface Field {
   maxLength?: number;
 }
 
-/** Les champs sans inputType ne sont pas modifiables. */
+/** Fields without an inputType are read-only. */
 const FIELDS: Field[] = [
   { key: 'firstName', label: 'Prénom', empty: 'Non communiqué', inputType: 'text', maxLength: 50 },
   { key: 'lastName', label: 'Nom', empty: 'Non communiqué', inputType: 'text', maxLength: 50 },
@@ -44,9 +44,9 @@ const FIELDS: Field[] = [
 ];
 
 /**
- * UC35 : consultation et modification du profil de l'utilisateur connecté.
- * Sur /clients/:id, la même page montre le profil d'un client : modifiable par un admin,
- * en lecture seule pour un étudiant.
+ * UC35: view and edit the signed-in user's profile.
+ * On /clients/:id, the same page shows a client profile and lets admins edit it.
+ * Students have read-only access.
  */
 @Component({
   imports: [DatePipe, FormsModule, PersonalSubscriptions, RouterLink],
@@ -65,7 +65,7 @@ export class ProfilePage implements OnInit {
 
   protected readonly session = this.accountApi.current;
   protected readonly fields = FIELDS;
-  /** null : son propre profil. */
+  /** Null means the signed-in user's own profile. */
   protected readonly clientId = this.route.snapshot.paramMap.has('id')
     ? Number(this.route.snapshot.paramMap.get('id'))
     : null;
@@ -105,7 +105,7 @@ export class ProfilePage implements OnInit {
     });
   }
 
-  /** Le backend refuse de toute façon la modification d'un client par un non-admin. */
+  /** The backend restricts client profile updates to admins. */
   protected canEdit(): boolean {
     return this.clientId === null || this.session()?.role === 'Admin';
   }
@@ -159,14 +159,14 @@ export class ProfilePage implements OnInit {
     });
   }
 
-  /** Valeur affichée : le brouillon pour les champs modifiables, sinon la valeur du profil. */
+  /** Shows the draft value for editable fields and the profile value otherwise. */
   protected value(profile: Profile, field: Field): string {
     return field.inputType
       ? this.draft[field.key as EditableField]
       : (profile[field.key as 'email' | 'createdAt'] ?? '');
   }
 
-  /** Ouvre ou referme un champ ; à l'ouverture, le curseur est placé dedans. */
+  /** Toggles a field and moves the cursor into it when opened. */
   protected toggle(key: string): void {
     const opening = !this.editing().has(key);
     this.editing.update((current) => {
@@ -175,7 +175,7 @@ export class ProfilePage implements OnInit {
       return next;
     });
     if (opening) {
-      // La saisie n'existe dans la page qu'après le prochain rendu.
+      // The input is added to the DOM on the next render.
       afterNextRender(
         () => this.host.nativeElement.querySelector<HTMLInputElement>(`input[aria-labelledby="label-${key}"]`)?.focus(),
         { injector: this.injector },
@@ -183,7 +183,7 @@ export class ProfilePage implements OnInit {
     }
   }
 
-  /** Vrai dès qu'un champ diffère de ce que le backend a renvoyé. */
+  /** True once any field differs from the value returned by the backend. */
   protected hasChanges(): boolean {
     const original = this.toDraft(this.profile());
     return (Object.keys(original) as EditableField[]).some(
@@ -202,7 +202,7 @@ export class ProfilePage implements OnInit {
     const changes = {
       firstName,
       lastName,
-      // Le backend attend null, et non une chaîne vide, pour une date absente.
+      // The backend expects null for a missing date rather than an empty string.
       birthDate: birthDate || null,
       phoneNumber,
       address,

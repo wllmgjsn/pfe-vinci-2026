@@ -6,8 +6,8 @@ import { TimeSlots } from '../time-slots/time-slots';
 type PlanningTab = 'semaine-type' | 'planning' | 'fermetures';
 
 /**
- * UC13 : un seul onglet pour la semaine type (créneaux) et le planning (séances datées).
- * Les deux écrans restent chargés : changer d'onglet ne perd pas le brouillon du planning.
+ * UC13: one tab for the typical week (time slots) and the schedule (dated sessions).
+ * Both views stay loaded so switching between them preserves the schedule draft.
  */
 @Component({
   imports: [Closures, Planning, TimeSlots],

@@ -21,7 +21,7 @@ const SALE_ERRORS: Record<string, string> = {
   invalid_sessions: 'Une séance choisie n’est plus disponible. Rien n’a été enregistré.',
 };
 
-/** Paiement au comptoir (cash ou carte) : les formules disponibles, toutes activités confondues. */
+/** Counter payment by cash or card. Lists available plans across all activities. */
 @Component({
   imports: [CurrencyPipe, RouterLink],
   templateUrl: './cash-payment.html',
@@ -38,16 +38,16 @@ export class CashPayment implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   private readonly sessions = signal<ScheduleSession[]>([]);
-  /** Dans l'ordre d'ajout, qui est aussi celui des abonnements ; une formule peut y revenir. */
+  /** Uses insertion order, which also determines subscription order. A plan may appear more than once. */
   protected readonly selected = signal<ActivityPlan[]>([]);
-  /** Jour choisi pour les séances uniques, par position dans `selected`. */
+  /** Selected day for one-off sessions, indexed by position in `selected`. */
   private readonly oneOffDates = signal<(string | undefined)[]>([]);
-  /** Séance à réserver pour les séances uniques, par position dans `selected`. */
+  /** Session to book for each one-off, indexed by position in `selected`. */
   private readonly oneOffSessionIds = signal<(number | undefined)[]>([]);
   protected readonly lines = computed(() =>
     orderLines(this.selected(), this.today, this.oneOffDates()),
   );
-  /** Chaque séance unique doit avoir une séance qui a encore une place. */
+  /** Each one-off needs a session with at least one place available. */
   protected readonly sessionsChosen = computed(() =>
     this.lines().every(
       (line, index) => line.plan.validityDuration !== 0 || this.chosenSession(line, index) !== null,
@@ -65,10 +65,10 @@ export class CashPayment implements OnInit {
     return [...groups].map(([name, plans]) => ({ name, plans }));
   });
 
-  /** Carte sur le terminal ; sinon cash. */
+  /** Card payment uses the terminal. The alternative is cash. */
   protected readonly byCard = signal(false);
 
-  /** Mot à recopier pour débloquer l'enregistrement. */
+  /** Word to copy to enable saving. */
   protected readonly confirmation = signal('');
   protected readonly confirmed = computed(() => this.confirmation().trim() === 'VALIDER');
   protected readonly saving = signal(false);
@@ -106,13 +106,13 @@ export class CashPayment implements OnInit {
     this.byCard.set(byCard);
   }
 
-  /** Retire le dernier ajout de cette formule. */
+  /** Removes the most recently added instance of this plan. */
   protected remove(plan: ActivityPlan): void {
     const index = this.selected().lastIndexOf(plan);
     if (index < 0) return;
     this.resetConfirmation();
     const others = <T>(items: T[]) => items.filter((_, position) => position !== index);
-    // Les dates et les séances suivent leur ligne.
+    // Dates and sessions stay with their order line.
     this.oneOffDates.update((dates) => others(Array.from(this.selected(), (_, i) => dates[i])));
     this.oneOffSessionIds.update((ids) => others(Array.from(this.selected(), (_, i) => ids[i])));
     this.selected.update(others);
@@ -125,7 +125,7 @@ export class CashPayment implements OnInit {
       next[index] = date;
       return next;
     });
-    // L'heure choisie appartenait à l'ancien jour.
+    // The selected time belonged to the previous day.
     this.setOneOffSession(index, undefined);
   }
 
@@ -138,7 +138,7 @@ export class CashPayment implements OnInit {
     });
   }
 
-  /** Séances à venir de l'activité, le jour de la ligne. */
+  /** Upcoming sessions for the activity on the order line's date. */
   protected sessionsFor(line: OrderLine): ScheduleSession[] {
     const now = Date.now();
     return this.sessions().filter(
@@ -150,7 +150,7 @@ export class CashPayment implements OnInit {
     );
   }
 
-  /** Complète, ou déjà prise par une autre ligne de la commande. */
+  /** The session is full or already selected on another order line. */
   protected unavailable(session: ScheduleSession, index: number): boolean {
     return (
       session.remainingPlaces <= 0 ||
@@ -193,7 +193,7 @@ export class CashPayment implements OnInit {
           this.oneOffDates.set([]);
           this.oneOffSessionIds.set([]);
           this.confirmation.set('');
-          // La vente suivante repart du mode par défaut.
+          // The next sale starts in the default payment mode.
           this.byCard.set(false);
           this.saving.set(false);
           this.saved.set(true);
@@ -210,7 +210,7 @@ export class CashPayment implements OnInit {
       });
   }
 
-  /** Les places restantes ont pu changer. */
+  /** Available places may have changed. */
   private refreshSessions(): void {
     this.scheduleApi.getSchedule().subscribe({
       next: (sessions) => this.sessions.set(sessions),
@@ -218,7 +218,7 @@ export class CashPayment implements OnInit {
     });
   }
 
-  /** La confirmation vaut pour la commande affichée : la modifier l'annule. */
+  /** Confirmation applies to the order shown. Editing the order invalidates it. */
   private resetConfirmation(): void {
     this.confirmation.set('');
     this.saved.set(false);

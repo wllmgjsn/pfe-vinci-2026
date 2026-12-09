@@ -12,7 +12,7 @@ export type DayOfWeek =
   | 'Saturday'
   | 'Sunday';
 
-/** Créneau de la semaine type renvoyé par /api/timeslots (entité TimeSlot côté backend). */
+/** Typical-week time slot returned by /api/timeslots (TimeSlot in the backend). */
 export interface TimeSlot {
   id: number;
   activityType: Activity;
@@ -20,7 +20,7 @@ export interface TimeSlot {
   startTime: string;
 }
 
-/** Corps de POST et PUT /api/timeslots. startTime au format "HH:mm". */
+/** Request body for POST and PUT /api/timeslots. startTime uses "HH:mm". */
 export interface TimeSlotRequest {
   activityType: Activity;
   dayOfWeek: DayOfWeek;

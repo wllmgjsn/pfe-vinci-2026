@@ -3,7 +3,7 @@ import { Closure } from '../../../core/closure-api.service';
 import { ClosureSelection } from '../../../shared/closures/closure-calendar';
 import { ClosureMiniMonth } from '../closure-mini-month/closure-mini-month';
 
-/** Calendrier annuel sobre : douze mini-mois, 4 × 3 (2 colonnes sur mobile). */
+/** Compact annual calendar with twelve mini months, arranged 4 × 3 with two columns on mobile. */
 @Component({
   selector: 'app-closure-year',
   imports: [ClosureMiniMonth],

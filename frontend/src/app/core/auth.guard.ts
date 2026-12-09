@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { AccountApi } from './account-api.service';
 
-/** Confort d'affichage uniquement : le backend vérifie la session à chaque appel. */
+/** Controls what the UI displays. The backend checks the session on every request. */
 export const authGuard: CanActivateFn = () => {
   const login = inject(Router).parseUrl('/connexion');
   return inject(AccountApi).session().pipe(

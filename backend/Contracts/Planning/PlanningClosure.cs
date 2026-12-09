@@ -2,7 +2,7 @@ using backend.Models;
 
 namespace backend.Contracts.Planning;
 
-/// <summary>Fermeture de la période proposée. ActivityType null = tout le centre.</summary>
+/// <summary>Closure within the proposed period. A null ActivityType means the entire centre.</summary>
 public sealed record PlanningClosure(
     DateOnly StartDate,
     DateOnly EndDate,

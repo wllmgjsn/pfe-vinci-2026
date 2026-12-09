@@ -24,7 +24,7 @@ const brusselsTime = new Intl.DateTimeFormat('fr-BE', {
   minute: '2-digit',
 });
 
-/** UC27 : abonnements en cours, les siens ou ceux d'un client consulté par l'équipe. */
+/** UC27: current subscriptions for the signed-in client or the client whom staff are viewing. */
 @Component({
   selector: 'app-personal-subscriptions',
   imports: [DatePipe],
@@ -36,7 +36,7 @@ export class PersonalSubscriptions implements OnInit {
   private readonly subscriptionApi = inject(SubscriptionApi);
   @ViewChild('extensionDialog') private extensionDialog?: ElementRef<HTMLDialogElement>;
 
-  /** null : le client connecté. */
+  /** A null value means the signed-in client. */
   readonly clientId = input<number | null>(null);
 
   protected readonly subscriptions = signal<Subscription[]>([]);
