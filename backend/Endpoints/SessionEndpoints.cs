@@ -60,8 +60,11 @@ public static class SessionEndpoints
             ? id
             : null;
 
+        var isStaff = context.User.IsInRole(nameof(Role.Admin)) || context.User.IsInRole(nameof(Role.Student));
+
         context.Response.Headers.CacheControl = "private, no-store";
-        return Results.Ok(await sessionService.GetSchedule(clientId, cancellationToken));
+        return Results.Ok(await sessionService.GetSchedule(
+            clientId, limitToBookingHorizon: !isStaff, cancellationToken: cancellationToken));
     }
 
     private static Task<IResult> BookSession(
@@ -135,6 +138,8 @@ public static class SessionEndpoints
             BookingFailure.SessionNotFound => Results.NotFound(new { error = "Séance introuvable." }),
             BookingFailure.SessionCancelled => Refuse("Cette séance est annulée."),
             BookingFailure.DeadlinePassed => Refuse("Le délai de réservation est dépassé."),
+            BookingFailure.TooFarAhead =>
+                Refuse($"Les réservations sont ouvertes jusqu’à {BookingService.MaxMonthsAhead} mois à l’avance."),
             BookingFailure.AlreadyBooked => Refuse("Vous êtes déjà inscrit à cette séance."),
             BookingFailure.SessionFull => Refuse("Cette séance est complète."),
             BookingFailure.NoActiveSubscription => Refuse("Vous n’avez pas d’abonnement pour cette activité."),

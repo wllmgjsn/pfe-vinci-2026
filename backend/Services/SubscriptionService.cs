@@ -73,7 +73,7 @@ public class SubscriptionService
         subscription.Status = SubscriptionStatus.Active;
         await NotificationCenter.NotifyClientAsync(
             _db, clientId,
-            $"Votre abonnement {subscription.Plan.ActivityType} a été prolongé jusqu’au " +
+            $"Votre abonnement {subscription.Plan.Name} a été prolongé jusqu’au " +
                 $"{request.NewEndDate:dd'/'MM'/'yyyy}. Motif : {reason}",
             cancellationToken);
 
@@ -148,10 +148,56 @@ public class SubscriptionService
                 return new(ManageSubscriptionStatus.Invalid,
                     $"Le nombre de séances utilisées doit être compris entre 0 et {subscription.Plan.SessionCount}.");
             }
+            var secondaryUsed = update.SecondarySessionsUsed ?? subscription.SecondarySessionsUsed;
+            var secondaryCapacity = subscription.Plan.SecondarySessionCount;
+            var primaryCapacity = subscription.Plan.SessionCount - secondaryCapacity;
+            if (subscription.Plan.SecondaryActivityType is null && secondaryUsed != 0)
+            {
+                return new(ManageSubscriptionStatus.Invalid,
+                    "Une formule sans activité secondaire ne peut pas avoir de séances secondaires utilisées.");
+            }
+            if (secondaryUsed < 0
+                || secondaryUsed > secondaryCapacity
+                || secondaryUsed > used)
+            {
+                return new(ManageSubscriptionStatus.Invalid,
+                    $"Le nombre de séances utilisées pour {subscription.Plan.SecondaryActivityType} " +
+                    $"doit être compris entre 0 et {Math.Min(secondaryCapacity, used)}.");
+            }
+
+            var primaryUsed = used - secondaryUsed;
+            if (primaryUsed > primaryCapacity)
+            {
+                return new(ManageSubscriptionStatus.Invalid,
+                    $"Le nombre de séances utilisées pour {subscription.Plan.ActivityType} doit être compris entre 0 et {primaryCapacity}.");
+            }
+
             if (used < reserved.Count())
             {
                 return new(ManageSubscriptionStatus.Conflict,
                     "Le nombre de séances utilisées doit couvrir les réservations déjà comptabilisées.");
+            }
+
+            var reservedByActivity = await _db.Reservations
+                .Where(reservation => reservation.SubscriptionId == subscription.Id
+                    && reservation.Status != ReservationStatus.Cancelled)
+                .GroupBy(reservation => reservation.Session.ActivityType)
+                .Select(group => new { ActivityType = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(group => group.ActivityType, group => group.Count, cancellationToken);
+            var reservedSecondary = subscription.Plan.SecondaryActivityType is { } secondaryActivity
+                && reservedByActivity.TryGetValue(secondaryActivity, out var secondaryReservations)
+                    ? secondaryReservations
+                    : 0;
+            if (reservedByActivity.Keys.Any(activity => !subscription.Plan.SupportsActivity(activity)))
+            {
+                return new(ManageSubscriptionStatus.Conflict,
+                    "Une réservation existante concerne une activité absente de cette formule.");
+            }
+            if (secondaryUsed < reservedSecondary
+                || primaryUsed < reservedByActivity.Values.Sum() - reservedSecondary)
+            {
+                return new(ManageSubscriptionStatus.Conflict,
+                    "Les séances utilisées par activité doivent couvrir les réservations déjà comptabilisées.");
             }
             if (reserved.Any(date => start is null || date < start || date > end))
             {
@@ -167,6 +213,7 @@ public class SubscriptionService
                 subscription.ClosureDays = 0;
             }
             subscription.SessionsUsed = used;
+            subscription.SecondarySessionsUsed = secondaryUsed;
             subscription.Status = SubscriptionPeriod.StatusOn(SubscriptionStatus.Inactive,
                 subscription.Plan.ValidityDuration, start, SessionGenerator.TodayInBrussels());
             message = $"Votre abonnement « {subscription.Plan.Name} » a été modifié.";
@@ -272,8 +319,30 @@ public class SubscriptionService
                 oneOffStarts[s.Id].Select(start => (DateTime?)start).FirstOrDefault(),
                 bookable?.From,
                 bookable?.Until,
-                s.ClosureDays);
+                s.ClosureDays,
+                ActivityBalances(s));
         }).ToList();
+    }
+
+    public static IReadOnlyList<SubscriptionActivityBalance> ActivityBalances(Subscription subscription)
+    {
+        var plan = subscription.Plan;
+        var balances = new List<SubscriptionActivityBalance>
+        {
+            new(
+                plan.ActivityType,
+                plan.SessionCountFor(plan.ActivityType),
+                subscription.RemainingSessionsFor(plan.ActivityType))
+        };
+        if (plan.SecondaryActivityType is { } secondary)
+        {
+            balances.Add(new(
+                secondary,
+                plan.SessionCountFor(secondary),
+                subscription.RemainingSessionsFor(secondary)));
+        }
+
+        return balances;
     }
 
     // Called once paid (simulated payment now, Stripe webhook later). Only changes a PendingPayment.

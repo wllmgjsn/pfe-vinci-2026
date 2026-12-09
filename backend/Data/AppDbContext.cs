@@ -57,12 +57,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(p => p.Name).HasMaxLength(100);
             e.Property(p => p.Price).HasPrecision(6, 2);   // up to 9999.99
+            e.ToTable(t => t.HasCheckConstraint("CK_SubscriptionPlan_ActivityCredits",
+                "(\"SecondaryActivityType\" IS NULL AND \"SecondarySessionCount\" = 0) OR " +
+                "(\"SecondaryActivityType\" IS NOT NULL AND \"SecondarySessionCount\" > 0 " +
+                "AND \"SecondarySessionCount\" < \"SessionCount\" " +
+                "AND \"SecondaryActivityType\" <> \"ActivityType\")"));
         });
 
         // ---------- Subscriptions ----------
         mb.Entity<Subscription>(e =>
         {
             e.Property(s => s.PricePaid).HasPrecision(6, 2);
+            e.ToTable(t => t.HasCheckConstraint("CK_Subscription_SecondarySessionsUsed",
+                "\"SecondarySessionsUsed\" >= 0 AND \"SecondarySessionsUsed\" <= \"SessionsUsed\""));
 
             // Restrict: a client or a plan with subscriptions cannot be deleted (keeps history)
             e.HasOne(s => s.Client).WithMany(u => u.Subscriptions)

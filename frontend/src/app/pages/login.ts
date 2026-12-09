@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
 import { AccountApi } from '../core/account-api.service';
 import { Welcome } from '../shared/welcome/welcome';
@@ -15,7 +15,12 @@ import { Welcome } from '../shared/welcome/welcome';
 export class Login implements OnInit {
   private readonly accountApi = inject(AccountApi);
 
-  protected email = '';
+  // Set when the client comes straight from the registration page.
+  private readonly registeredEmail: unknown =
+    inject(Router).currentNavigation()?.extras.state?.['registeredEmail'];
+
+  protected email = typeof this.registeredEmail === 'string' ? this.registeredEmail : '';
+  protected readonly registered = signal(typeof this.registeredEmail === 'string');
   protected password = '';
   protected newPassword = '';
   protected confirmNewPassword = '';
@@ -42,6 +47,7 @@ export class Login implements OnInit {
 
     this.pending.set(true);
     this.error.set('');
+    this.registered.set(false);
     this.passwordChangeMessage.set('');
     try {
       await firstValueFrom(this.accountApi.login({

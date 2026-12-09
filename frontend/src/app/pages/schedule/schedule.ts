@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, finalize, firstValueFrom, of, Subject, switchMap, tap, timer } from 'rxjs';
@@ -34,8 +34,10 @@ interface CalendarDay {
   date: Date;
   /** A day without sessions or in a past week cannot be clicked. */
   empty: boolean;
-  /** All sessions that day are full or cancelled. */
+  /** All sessions that day are full and none is cancelled. */
   full: boolean;
+  /** No session can be booked that day and at least one is cancelled. */
+  unavailable: boolean;
 }
 
 const SUBSCRIPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -102,6 +104,7 @@ function dateInSessionTimeZone(value: Date): number {
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);
   private readonly accountApi = inject(AccountApi);
+  private readonly route = inject(ActivatedRoute);
   private readonly participantsDialog =
     viewChild<ElementRef<HTMLDialogElement>>('participantsDialog');
   private readonly cancellationDialog =
@@ -274,11 +277,14 @@ export class Schedule implements OnInit {
     const days = Array.from({ length }, (_, i) => {
       const date = addDays(first, i);
       const sessions = this.sessionsByDay().get(date.getTime()) ?? [];
+      const closed = sessions.length > 0 && sessions.every(isUnavailable);
+      const cancelled = sessions.some((s) => s.status === 'Cancelled');
       return {
         key: date.getTime(),
         date,
         empty: sessions.length === 0,
-        full: sessions.length > 0 && sessions.every(isUnavailable),
+        full: closed && !cancelled,
+        unavailable: closed && cancelled,
       };
     });
     return [...Array<null>((first.getDay() + 6) % 7).fill(null), ...days];
@@ -303,13 +309,31 @@ export class Schedule implements OnInit {
       });
     }
 
+    const requestedActivity = this.route.snapshot.queryParamMap.get('activite');
+    const activity = this.activities.find((a) => a === requestedActivity);
+    if (activity) this.activity.set(activity);
+
     try {
       this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+      this.showRequestedSession();
     } catch {
       this.error.set("Impossible de charger l'horaire. Réessayez dans un instant.");
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** `?seance=ID` opens that session's activity, month and day, for example after paying for it. */
+  private showRequestedSession(): void {
+    const id = Number(this.route.snapshot.queryParamMap.get('seance'));
+    const session = this.sessions().find((s) => s.id === id);
+    if (!session) return;
+
+    const date = new Date(session.startsAt);
+    this.activity.set(session.activityType);
+    this.pickedMonth.set(startOfMonth(date));
+    this.pickedDay.set(dayKey(date));
+    this.pickedSessionId.set(session.id);
   }
 
   protected async book(session: ScheduleSession): Promise<void> {
@@ -354,6 +378,7 @@ export class Schedule implements OnInit {
   }
 
   private async submitBooking(sessionId: number, subscriptionId?: number): Promise<void> {
+    const activity = this.sessions().find((session) => session.id === sessionId)?.activityType;
     this.bookingId.set(sessionId);
     this.bookingFeedback.set(null);
     const usesSingleSession = subscriptionId !== undefined
@@ -373,7 +398,8 @@ export class Schedule implements OnInit {
         sessionId,
         text: usesSingleSession
           ? confirmation
-          : `${confirmation} Il vous reste ${credits} séance${credits > 1 ? 's' : ''}.`,
+          : `${confirmation} Il vous reste ${credits} séance${credits > 1 ? 's' : ''}` +
+            `${activity ? ` ${activity}` : ''}.`,
         error: false,
       });
       await this.refreshAfterBooking();

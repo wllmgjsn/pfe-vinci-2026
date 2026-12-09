@@ -13,7 +13,7 @@ import { ScheduleApi, SingleSessionSummary } from '../../core/schedule-api.servi
 export class SingleSessionPayment implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ScheduleApi);
-  private readonly sessionId = Number(this.route.snapshot.paramMap.get('sessionId'));
+  protected readonly sessionId = Number(this.route.snapshot.paramMap.get('sessionId'));
 
   protected readonly summary = signal<SingleSessionSummary | null>(null);
   protected readonly loading = signal(true);

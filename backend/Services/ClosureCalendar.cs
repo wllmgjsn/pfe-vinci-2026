@@ -14,9 +14,15 @@ public sealed class ClosureCalendar(IReadOnlyCollection<Closure> closures)
         new(await db.Closures.AsNoTracking().ToListAsync(cancellationToken));
 
     // Every closed day of the period pushes its end by one day, including the days thus added.
-    public DateOnly Extend(ActivityType activity, DateOnly startDate, DateOnly endDate)
+    public DateOnly Extend(ActivityType activity, DateOnly startDate, DateOnly endDate) =>
+        Extend([activity], startDate, endDate);
+
+    public DateOnly Extend(
+        IReadOnlyCollection<ActivityType> activities, DateOnly startDate, DateOnly endDate)
     {
-        var closed = closures.Where(c => c.ActivityType is null || c.ActivityType == activity).ToList();
+        var closed = closures
+            .Where(c => c.ActivityType is null || activities.Contains(c.ActivityType.Value))
+            .ToList();
         var extended = endDate;
         while (true)
         {
