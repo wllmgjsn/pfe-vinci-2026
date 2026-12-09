@@ -5,6 +5,9 @@
 } @else if (error()) {
   <p class="feedback error" role="alert">{{ error() }}</p>
 } @else {
+  @if (managementNotice()) {
+    <p class="feedback success" role="status">{{ managementNotice() }}</p>
+  }
   @if (extensionNotice()) {
     <p class="feedback success extension-notice" role="status">
       <svg
@@ -113,6 +116,16 @@
             Prolonger
           </button>
         }
+        @if (isAdmin()) {
+          <div class="ligne">
+            <button type="button" class="secondaire" (click)="openManageDialog(subscription, false)">
+              Modifier
+            </button>
+            <button type="button" class="secondaire" (click)="openManageDialog(subscription, true)">
+              Supprimer
+            </button>
+          </div>
+        }
       </article>
     } @empty {
       <p>Aucun abonnement en cours.</p>
@@ -123,7 +136,12 @@
   <div class="grille">
     @for (session of oneOffs(); track session.id) {
       <article class="carte">
-        <h2>{{ session.activityType }} · {{ session.planName }}</h2>
+        <div class="ligne entre entete-unique">
+          <h2>{{ session.activityType }} · {{ session.planName }}</h2>
+          @if (session.status === 'Expired') {
+            <span class="badge non">{{ statusLabels[session.status] }}</span>
+          }
+        </div>
 
         <dl>
           <div>
@@ -149,6 +167,19 @@
         </dl>
         @if (session.remainingSessions > 0) {
           <p class="discret">Vous pouvez l’utiliser pour réserver une autre séance depuis l’horaire.</p>
+        }
+        @if (session.status === 'Expired') {
+          <p class="discret">
+            Cette séance unique a été utilisée : la réservation a été annulée hors délai.
+            @if (clientId() === null) {
+              Si vous avez envoyé un justificatif et qu’il est accepté, elle vous sera rendue.
+            }
+          </p>
+        }
+        @if (isAdmin() && session.status !== 'Expired') {
+          <button type="button" class="secondaire" (click)="openManageDialog(session, true)">
+            Supprimer
+          </button>
         }
       </article>
     } @empty {
@@ -236,5 +267,53 @@
         </button>
       </div>
     </div>
+  }
+</dialog>
+
+<dialog #manageDialog class="extension-dialog" aria-labelledby="manage-title"
+        (close)="resetManagement()" (cancel)="managing() && $event.preventDefault()">
+  @if (management(); as action) {
+    <header class="dialog-header">
+      <div>
+        <h2 id="manage-title">{{ action.remove ? 'Supprimer l’abonnement' : 'Modifier l’abonnement' }}</h2>
+        <p class="dialog-meta">{{ action.subscription.activityType }} · {{ action.subscription.planName }}</p>
+      </div>
+    </header>
+    <form class="extension-content" (submit)="saveManagement($event)">
+      @if (action.remove) {
+        <p>Les crédits restants seront retirés. Les anciennes réservations restent dans l’historique.</p>
+      } @else {
+        <label>
+          Séances utilisées
+          <input type="number" name="sessionsUsed" min="0" [max]="action.subscription.sessionCount"
+                 [value]="action.subscription.sessionCount - action.subscription.remainingSessions"
+                 [disabled]="managing()" required />
+        </label>
+        <label>
+          Date de début
+          <input #startDate type="date" name="startDate" [value]="action.subscription.startDate ?? ''"
+                 [disabled]="managing()" />
+        </label>
+        <label>
+          Date de fin
+          <input type="date" name="endDate" [min]="startDate.value" [value]="action.subscription.endDate ?? ''"
+                 [disabled]="managing()" />
+        </label>
+        <p class="discret">Pour une période à déterminer, laissez les deux dates vides.</p>
+      }
+      <label>
+        Motif (facultatif)
+        <textarea name="reason" rows="3" maxlength="400" [disabled]="managing()"></textarea>
+      </label>
+      @if (managementError()) {
+        <p class="feedback feedback-error" role="alert">{{ managementError() }}</p>
+      }
+      <div class="extension-actions">
+        <button type="button" class="secondaire" [disabled]="managing()" (click)="closeManageDialog()">Annuler</button>
+        <button type="submit" class="accent" [disabled]="managing()">
+          {{ action.remove ? 'Confirmer la suppression' : 'Enregistrer la modification' }}
+        </button>
+      </div>
+    </form>
   }
 </dialog>

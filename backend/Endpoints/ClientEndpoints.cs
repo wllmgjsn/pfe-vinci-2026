@@ -36,6 +36,13 @@ public static class ClientEndpoints
             .WithName("ExtendClientSubscription")
             .WithTags("Clients");
 
+        var adminSubscriptions = endpoints.MapGroup("/api/clients/{clientId:int}/subscriptions/{subscriptionId:int}")
+            .RequireAuthorization(new AuthorizeAttribute { Roles = nameof(Role.Admin) })
+            .WithTags("Clients");
+
+        adminSubscriptions.MapPut("", UpdateClientSubscription).WithName("UpdateClientSubscription");
+        adminSubscriptions.MapPost("/remove", RemoveClientSubscription).WithName("RemoveClientSubscription");
+
         endpoints.MapPut("/api/clients/{id:int}", UpdateClient)
             .RequireAuthorization(new AuthorizeAttribute { Roles = Role.Admin.ToString() })
             .WithName("UpdateClient")
@@ -76,8 +83,29 @@ public static class ClientEndpoints
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(await subscriptionService.GetCurrentAsync(id, cancellationToken));
+        return Results.Ok(await subscriptionService.GetCurrentAsync(
+            id, cancellationToken, includePastPacks: context.User.IsInRole(nameof(Role.Admin))));
     }
+
+    private static async Task<IResult> UpdateClientSubscription(
+        int clientId, int subscriptionId, UpdateSubscriptionRequest request,
+        SubscriptionService subscriptionService, CancellationToken cancellationToken) =>
+        ManageResult(await subscriptionService.ManageAsync(
+            clientId, subscriptionId, request.Reason, request, cancellationToken));
+
+    private static async Task<IResult> RemoveClientSubscription(
+        int clientId, int subscriptionId, RemoveSubscriptionRequest request,
+        SubscriptionService subscriptionService, CancellationToken cancellationToken) =>
+        ManageResult(await subscriptionService.ManageAsync(
+            clientId, subscriptionId, request.Reason, null, cancellationToken));
+
+    private static IResult ManageResult(ManageSubscriptionResult result) => result.Status switch
+    {
+        ManageSubscriptionStatus.Saved => Results.NoContent(),
+        ManageSubscriptionStatus.NotFound => Results.NotFound(),
+        ManageSubscriptionStatus.Invalid => Results.BadRequest(new { error = result.Error }),
+        _ => Results.Conflict(new { error = result.Error }),
+    };
 
     private static async Task<IResult> ExtendClientSubscription(
         int clientId,

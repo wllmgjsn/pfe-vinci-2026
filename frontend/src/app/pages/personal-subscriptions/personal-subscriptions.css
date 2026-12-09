@@ -7,7 +7,8 @@
   margin-top: 2.5rem;
 }
 
-h2 + dl {
+h2 + dl,
+.entete-unique + dl {
   margin-top: 0.6rem;
 }
 

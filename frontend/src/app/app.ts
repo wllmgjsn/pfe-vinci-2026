@@ -54,6 +54,7 @@ export class App {
           ...(role === 'Admin'
             ? [
                 { url: '/gestion/planning', texte: 'Planning' },
+                { url: '/justificatifs', texte: 'Justificatifs' },
                 { url: '/gestion/comptes', texte: 'Gestion des comptes' },
               ]
             : []),
