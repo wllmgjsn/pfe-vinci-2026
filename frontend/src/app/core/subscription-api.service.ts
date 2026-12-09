@@ -61,6 +61,17 @@ export class SubscriptionApi {
     return this.http.get<Subscription[]>(`/api/clients/${clientId}/subscriptions`);
   }
 
+  updateForClient(clientId: number, subscriptionId: number, baseEndDate: string, reason: string): Observable<void> {
+    return this.http.put<void>(`/api/clients/${clientId}/subscriptions/${subscriptionId}`, {
+      baseEndDate,
+      reason,
+    });
+  }
+
+  removeForClient(clientId: number, subscriptionId: number, reason: string): Observable<void> {
+    return this.http.post<void>(`/api/clients/${clientId}/subscriptions/${subscriptionId}/remove`, { reason });
+  }
+
   /** Réservé aux admins ; l'abonnement doit être un pack actif prolongeable. */
   extendForClient(
     clientId: number,

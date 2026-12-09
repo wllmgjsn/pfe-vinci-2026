@@ -13,6 +13,10 @@ public enum ExtendSubscriptionStatus { NotFound, NotExtendable, InvalidEndDate, 
 
 public sealed record ExtendSubscriptionResult(ExtendSubscriptionStatus Status, Subscription? Subscription = null);
 
+public enum ManageSubscriptionStatus { NotFound, Invalid, Conflict, Saved }
+
+public sealed record ManageSubscriptionResult(ManageSubscriptionStatus Status, string? Error = null);
+
 public class SubscriptionService
 {
     private const int MaxExtensionReasonLength = 400;
@@ -29,25 +33,7 @@ public class SubscriptionService
             ? await _db.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
-        Subscription? subscription;
-        if (_db.Database.IsRelational())
-        {
-            subscription = await _db.Subscriptions
-                .FromSqlInterpolated(
-                    $"SELECT * FROM \"Subscriptions\" WHERE \"Id\" = {subscriptionId} AND \"ClientId\" = {clientId} FOR UPDATE")
-                .SingleOrDefaultAsync(cancellationToken);
-            if (subscription is not null)
-            {
-                await _db.Entry(subscription).Reference(item => item.Plan).LoadAsync(cancellationToken);
-            }
-        }
-        else
-        {
-            subscription = await _db.Subscriptions
-                .Where(item => item.Id == subscriptionId && item.ClientId == clientId)
-                .Include(item => item.Plan)
-                .SingleOrDefaultAsync(cancellationToken);
-        }
+        var subscription = await LockForClientAsync(clientId, subscriptionId, cancellationToken);
 
         if (subscription is null)
         {
@@ -96,10 +82,112 @@ public class SubscriptionService
         return new(ExtendSubscriptionStatus.Extended, subscription);
     }
 
+    public async Task<ManageSubscriptionResult> ManageAsync(
+        int clientId, int subscriptionId, string? reason, bool remove, DateOnly? baseEndDate,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var subscription = await LockForClientAsync(clientId, subscriptionId, cancellationToken);
+        if (subscription is null || subscription.Status == SubscriptionStatus.Removed)
+        {
+            return new(ManageSubscriptionStatus.NotFound);
+        }
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > MaxExtensionReasonLength)
+        {
+            return new(ManageSubscriptionStatus.Invalid, "Le motif est obligatoire et ne peut pas dépasser 400 caractères.");
+        }
+        if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.Inactive))
+        {
+            return new(ManageSubscriptionStatus.Conflict, "Cet abonnement ne peut plus être modifié ou supprimé.");
+        }
+
+        string message;
+        if (remove)
+        {
+            var now = DateTime.UtcNow;
+            if (await _db.Reservations.AnyAsync(r => r.SubscriptionId == subscription.Id
+                && r.Status == ReservationStatus.Confirmed && r.Session.StartsAt > now, cancellationToken))
+            {
+                return new(ManageSubscriptionStatus.Conflict,
+                    "Annulez d’abord les réservations à venir liées à cet abonnement.");
+            }
+
+            subscription.Status = SubscriptionStatus.Removed;
+            message = $"Votre abonnement « {subscription.Plan.Name} » a été supprimé.";
+        }
+        else
+        {
+            var today = SessionGenerator.TodayInBrussels();
+            if (subscription.Plan.ValidityDuration == 0 || subscription.StartDate is not { } start
+                || start > today || subscription.EndDate is null)
+            {
+                return new(ManageSubscriptionStatus.Conflict, "Seul un abonnement déjà commencé peut être modifié.");
+            }
+            if (baseEndDate is not { } baseEnd || baseEnd < start)
+            {
+                return new(ManageSubscriptionStatus.Invalid,
+                    "La date de fin doit être égale ou postérieure à la date de début.");
+            }
+
+            var closures = await ClosureCalendar.LoadAsync(_db, cancellationToken);
+            DateOnly end;
+            try
+            {
+                end = closures.Extend(subscription.Plan.ActivityType, start, baseEnd);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return new(ManageSubscriptionStatus.Invalid, "La date de fin dépasse la plage autorisée.");
+            }
+
+            var dates = await SubscriptionPeriod.LoadReservedDatesAsync(_db, [subscription.Id], cancellationToken);
+            if (dates[subscription.Id].Any(date => date > end))
+            {
+                return new(ManageSubscriptionStatus.Conflict,
+                    "La date de fin doit couvrir les séances déjà réservées avec cet abonnement.");
+            }
+
+            subscription.EndDate = end;
+            subscription.ClosureDays = end.DayNumber - baseEnd.DayNumber;
+            message = $"La date de fin de votre abonnement « {subscription.Plan.Name} » a été modifiée au {end:dd'/'MM'/'yyyy}.";
+        }
+
+        _db.Notifications.Add(new Notification { RecipientId = clientId, Message = $"{message} Motif : {reason.Trim()}" });
+        await _db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        return new(ManageSubscriptionStatus.Saved);
+    }
+
+    private async Task<Subscription?> LockForClientAsync(
+        int clientId, int subscriptionId, CancellationToken cancellationToken)
+    {
+        if (!_db.Database.IsRelational())
+        {
+            return await _db.Subscriptions.Include(s => s.Plan).SingleOrDefaultAsync(
+                s => s.Id == subscriptionId && s.ClientId == clientId, cancellationToken);
+        }
+
+        var subscription = await _db.Subscriptions
+            .FromSqlInterpolated(
+                $"SELECT * FROM \"Subscriptions\" WHERE \"Id\" = {subscriptionId} AND \"ClientId\" = {clientId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (subscription is not null)
+        {
+            await _db.Entry(subscription).Reference(s => s.Plan).LoadAsync(cancellationToken);
+        }
+        return subscription;
+    }
+
     // Current subscriptions only: not past their end date, with sessions left or not started yet.
     // A one-off session stays listed once booked, until its day has passed.
     // Unused again after a cancellation, it stays listed without a date.
-    public async Task<List<SubscriptionResponse>> GetCurrentAsync(int clientId, CancellationToken cancellationToken = default)
+    public async Task<List<SubscriptionResponse>> GetCurrentAsync(
+        int clientId, CancellationToken cancellationToken = default, bool includePastPacks = false)
     {
         var today = SessionGenerator.TodayInBrussels();
 
@@ -108,9 +196,9 @@ public class SubscriptionService
             .Include(s => s.Plan)
             .Where(s => s.ClientId == clientId
                 && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Inactive)
-                && (s.EndDate == null || s.EndDate >= today
+                && ((includePastPacks && s.Plan.ValidityDuration > 0) || s.EndDate == null || s.EndDate >= today
                     || (s.Plan.ValidityDuration == 0 && s.SessionsUsed < s.Plan.SessionCount))
-                && (s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount
+                && (includePastPacks || s.Plan.ValidityDuration == 0 || s.SessionsUsed < s.Plan.SessionCount
                     || s.StartDate == null || s.StartDate > today))
             .OrderBy(s => s.StartDate == null)
             .ThenBy(s => s.StartDate)
@@ -140,7 +228,9 @@ public class SubscriptionService
                 s.Id,
                 s.Plan.ActivityType,
                 s.Plan.Name,
-                SubscriptionPeriod.StatusOn(s.Status, s.Plan.ValidityDuration, s.StartDate, today),
+                includePastPacks && s.Plan.ValidityDuration > 0 && s.EndDate < today
+                    ? SubscriptionStatus.Expired
+                    : SubscriptionPeriod.StatusOn(s.Status, s.Plan.ValidityDuration, s.StartDate, today),
                 unusedOneOff ? null : s.StartDate,
                 unusedOneOff ? null : s.EndDate,
                 s.Plan.SessionCount,

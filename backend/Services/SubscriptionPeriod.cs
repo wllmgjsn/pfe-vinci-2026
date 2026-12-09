@@ -65,7 +65,8 @@ public static class SubscriptionPeriod
     {
         var subscription = candidate.Subscription;
         var plan = subscription.Plan;
-        if (subscription.SessionsUsed >= plan.SessionCount)
+        if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.Inactive)
+            || subscription.SessionsUsed >= plan.SessionCount)
         {
             return null;
         }
@@ -191,7 +192,8 @@ public static class SubscriptionPeriod
         await db.Entry(subscription).Reference(s => s.Plan).LoadAsync(cancellationToken);
         var plan = subscription.Plan;
         var today = SessionGenerator.TodayInBrussels();
-        if (plan.ValidityDuration == 0
+        if (subscription.Status == SubscriptionStatus.Removed
+            || plan.ValidityDuration == 0
             || subscription.StartDate is not { } startDate
             || startDate < today
             // An end date changed by an admin is kept.

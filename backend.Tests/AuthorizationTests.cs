@@ -141,6 +141,37 @@ public sealed class AuthorizationTests
             await temporarySessionResponse.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData(Role.Client, HttpStatusCode.Forbidden)]
+    [InlineData(Role.Student, HttpStatusCode.Forbidden)]
+    [InlineData(Role.Admin, HttpStatusCode.NotFound)]
+    public async Task OnlyAdminsCanManageClientSubscriptions(Role? role, HttpStatusCode expected)
+    {
+        using var server = CreateServer();
+        using var client = server.CreateClient();
+        const string path = "/api/clients/1/subscriptions/42";
+
+        using var update = new HttpRequestMessage(HttpMethod.Put, path)
+        {
+            Content = JsonContent.Create(new { baseEndDate = "2026-12-20", reason = "Correction" })
+        };
+        using var removal = new HttpRequestMessage(HttpMethod.Post, path + "/remove")
+        {
+            Content = JsonContent.Create(new { reason = "Doublon" })
+        };
+        if (role is { } authenticatedRole)
+        {
+            update.Headers.Add("X-Test-Role", authenticatedRole.ToString());
+            removal.Headers.Add("X-Test-Role", authenticatedRole.ToString());
+        }
+
+        using var updateResponse = await client.SendAsync(update);
+        using var removalResponse = await client.SendAsync(removal);
+        Assert.Equal(expected, updateResponse.StatusCode);
+        Assert.Equal(expected, removalResponse.StatusCode);
+    }
+
     [Fact]
     public async Task ClientProfileReadsAndUpdatesUseOnlyTheAuthenticatedClientsId()
     {

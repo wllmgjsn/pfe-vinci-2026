@@ -5,6 +5,9 @@
 } @else if (error()) {
   <p class="feedback error" role="alert">{{ error() }}</p>
 } @else {
+  @if (managementNotice()) {
+    <p class="feedback success" role="status">{{ managementNotice() }}</p>
+  }
   @if (extensionNotice()) {
     <p class="feedback success extension-notice" role="status">
       <svg
@@ -113,6 +116,18 @@
             Prolonger
           </button>
         }
+        @if (isAdmin()) {
+          <div class="ligne">
+            @if (canEdit(subscription)) {
+              <button type="button" class="secondaire" (click)="openManageDialog(subscription, false)">
+                Modifier la date de fin
+              </button>
+            }
+            <button type="button" class="secondaire" (click)="openManageDialog(subscription, true)">
+              Supprimer
+            </button>
+          </div>
+        }
       </article>
     } @empty {
       <p>Aucun abonnement en cours.</p>
@@ -149,6 +164,11 @@
         </dl>
         @if (session.remainingSessions > 0) {
           <p class="discret">Vous pouvez l’utiliser pour réserver une autre séance depuis l’horaire.</p>
+        }
+        @if (isAdmin()) {
+          <button type="button" class="secondaire" (click)="openManageDialog(session, true)">
+            Supprimer
+          </button>
         }
       </article>
     } @empty {
@@ -236,5 +256,40 @@
         </button>
       </div>
     </div>
+  }
+</dialog>
+
+<dialog #manageDialog class="extension-dialog" aria-labelledby="manage-title"
+        (close)="resetManagement()" (cancel)="managing() && $event.preventDefault()">
+  @if (management(); as action) {
+    <header class="dialog-header">
+      <div>
+        <h2 id="manage-title">{{ action.remove ? 'Supprimer l’abonnement' : 'Modifier la date de fin' }}</h2>
+        <p class="dialog-meta">{{ action.subscription.activityType }} · {{ action.subscription.planName }}</p>
+      </div>
+    </header>
+    <form class="extension-content" (submit)="saveManagement($event, reason.value, endDate.value)">
+      <label [hidden]="action.remove">
+        Nouvelle date de fin hors jours de fermeture
+        <input #endDate type="date" [required]="!action.remove" [disabled]="action.remove || managing()"
+               [min]="action.subscription.startDate ?? ''" [value]="action.baseEndDate" />
+      </label>
+      @if (action.remove) {
+        <p>Les crédits restants seront retirés. Les anciennes réservations restent dans l’historique.</p>
+      }
+      <label>
+        Motif (obligatoire)
+        <textarea #reason rows="3" maxlength="400" required [disabled]="managing()"></textarea>
+      </label>
+      @if (managementError()) {
+        <p class="feedback feedback-error" role="alert">{{ managementError() }}</p>
+      }
+      <div class="extension-actions">
+        <button type="button" class="secondaire" [disabled]="managing()" (click)="closeManageDialog()">Annuler</button>
+        <button type="submit" class="accent" [disabled]="managing()">
+          {{ action.remove ? 'Confirmer la suppression' : 'Enregistrer la modification' }}
+        </button>
+      </div>
+    </form>
   }
 </dialog>

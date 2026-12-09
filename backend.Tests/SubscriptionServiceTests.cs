@@ -13,6 +13,68 @@ public sealed class SubscriptionServiceTests
     private static readonly DateOnly Today = SessionGenerator.TodayInBrussels();
 
     [Fact]
+    public async Task AdminCanShortenPackThenRemoveItWithoutDeletingItsHistory()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var pack = await AddActiveAsync(db, client, plan, sessionsUsed: 1);
+        var reservation = new Reservation
+        {
+            Client = client,
+            Subscription = pack,
+            Session = new Session { ActivityType = plan.ActivityType, StartsAt = DateTime.UtcNow.AddDays(-1) },
+            Status = ReservationStatus.Present
+        };
+        db.Reservations.Add(reservation);
+        await db.SaveChangesAsync();
+
+        var service = new SubscriptionService(db);
+        var wrongClient = await service.ManageAsync(client.Id + 1, pack.Id, "Correction", false, Today, default);
+        Assert.Equal(ManageSubscriptionStatus.NotFound, wrongClient.Status);
+
+        var edit = await service.ManageAsync(client.Id, pack.Id, "Correction", false, Today, default);
+        Assert.Equal(ManageSubscriptionStatus.Saved, edit.Status);
+        Assert.Equal(Today, pack.EndDate);
+
+        var removal = await service.ManageAsync(client.Id, pack.Id, "Doublon", true, null, default);
+        Assert.Equal(ManageSubscriptionStatus.Saved, removal.Status);
+        Assert.Empty(await service.GetCurrentAsync(client.Id));
+        Assert.Empty(await SubscriptionPeriod.LoadCandidatesAsync(db, client.Id, Today, default));
+        Assert.Equal(ReservationStatus.Present, (await db.Reservations.SingleAsync()).Status);
+        Assert.Equal(SubscriptionStatus.Removed, (await db.Subscriptions.SingleAsync()).Status);
+        Assert.Equal(2, await db.Notifications.CountAsync());
+    }
+
+    [Fact]
+    public async Task AdminCannotInvalidateUpcomingReservationsByEditingOrRemovingTheirPack()
+    {
+        await using var db = CreateDatabase();
+        var client = await AddClientAsync(db);
+        var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
+        var pack = await AddActiveAsync(db, client, plan, sessionsUsed: 1);
+        var originalEnd = pack.EndDate;
+        db.Reservations.Add(new Reservation
+        {
+            Client = client,
+            Subscription = pack,
+            Session = new Session { ActivityType = plan.ActivityType, StartsAt = DateTime.UtcNow.AddDays(3) },
+            Status = ReservationStatus.Confirmed
+        });
+        await db.SaveChangesAsync();
+
+        var service = new SubscriptionService(db);
+        var edit = await service.ManageAsync(client.Id, pack.Id, "Correction", false, Today, default);
+        var removal = await service.ManageAsync(client.Id, pack.Id, "Doublon", true, null, default);
+
+        Assert.Equal(ManageSubscriptionStatus.Conflict, edit.Status);
+        Assert.Equal(ManageSubscriptionStatus.Conflict, removal.Status);
+        Assert.Equal(originalEnd, pack.EndDate);
+        Assert.Equal(SubscriptionStatus.Active, pack.Status);
+        Assert.Empty(db.Notifications);
+    }
+
+    [Fact]
     public async Task PaidPackStaysInactiveWithoutDates()
     {
         await using var db = CreateDatabase();
