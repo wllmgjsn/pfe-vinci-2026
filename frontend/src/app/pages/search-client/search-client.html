@@ -21,7 +21,8 @@
         <div class="discret">
           {{ client.email }}
           @if (client.phoneNumber) {
-            · {{ client.phoneNumber }}
+            @if (client.email) { · }
+            {{ client.phoneNumber }}
           }
         </div>
       </a>

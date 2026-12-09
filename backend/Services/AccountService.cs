@@ -100,7 +100,14 @@ public sealed class AccountService(
         var errors = new Dictionary<string, string[]>();
         AddRequiredAndLengthError(errors, "firstName", firstName, 50, "Le prénom");
         AddRequiredAndLengthError(errors, "lastName", lastName, 50, "Le nom");
-        AddEmailError(errors, email);
+        if (!string.IsNullOrEmpty(email))
+        {
+            AddEmailError(errors, email);
+        }
+        else if (string.IsNullOrEmpty(phoneNumber))
+        {
+            errors["phoneNumber"] = ["Renseignez une adresse e-mail ou un numéro de téléphone."];
+        }
         AddPhoneError(errors, phoneNumber);
 
         if (address?.Length > 255)
@@ -118,7 +125,7 @@ public sealed class AccountService(
             return new CreateClientProfileResult(Errors: errors);
         }
 
-        var existing = await FindByEmailAsync(email!, cancellationToken);
+        var existing = string.IsNullOrEmpty(email) ? null : await FindByEmailAsync(email, cancellationToken);
         if (existing is not null)
         {
             return ExistingProfile(existing);
@@ -130,7 +137,7 @@ public sealed class AccountService(
             Role = Role.Client,
             FirstName = firstName!,
             LastName = lastName!,
-            Email = email,
+            Email = string.IsNullOrEmpty(email) ? null : email,
             PhoneNumber = string.IsNullOrEmpty(phoneNumber) ? null : phoneNumber,
             BirthDate = request.BirthDate,
             Address = string.IsNullOrEmpty(address) ? null : address
@@ -141,14 +148,20 @@ public sealed class AccountService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        catch (DbUpdateException exception) when (!string.IsNullOrEmpty(email) && exception.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation
         })
         {
             // Created by someone else between the lookup and the insert.
             db.Entry(user).State = EntityState.Detached;
-            return ExistingProfile((await FindByEmailAsync(email!, cancellationToken))!);
+            var concurrentProfile = await FindByEmailAsync(email, cancellationToken);
+            if (concurrentProfile is null)
+            {
+                throw;
+            }
+
+            return ExistingProfile(concurrentProfile);
         }
 
         return new CreateClientProfileResult(Client: ToProfile(user));
@@ -648,7 +661,7 @@ public sealed class AccountService(
             : new CreateClientProfileResult(EmailBelongsToStaff: true);
 
     private static ClientProfileResponse ToProfile(User user) =>
-        new(user.Id, user.FirstName, user.LastName, user.Email!);
+        new(user.Id, user.FirstName, user.LastName, user.Email);
 
     private static ClientDetailsResponse ToDetails(User user) =>
         new(user.Id, user.FirstName, user.LastName, user.Email,

@@ -404,10 +404,10 @@ public class SessionService
 
         SubscriptionPeriod.Apply(eligibleSubscription, fit!, today);
         eligibleSubscription.SessionsUsed++;
-        NotificationCenter.Notify(
-            _db,
-            clientId,
-            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.");
+        await NotificationCenter.NotifyClientAsync(
+            _db, clientId,
+            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.",
+            cancellationToken);
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -553,7 +553,7 @@ public class SessionService
         NotificationCenter.NotifyStaffAsync(
             _db,
             $"La séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm} a été annulée " +
-            $"({notified} inscrit(s) prévenu(s)). Motif : {reason}",
+            $"({notified} inscrit(s) concerné(s)). Motif : {reason}",
             cancellationToken);
 
     /// <summary>
@@ -607,7 +607,7 @@ public class SessionService
                 }
             }
 
-            AddCancellationNotification(reservation.ClientId, message);
+            NotificationCenter.Notify(_db, reservation.ClientId, message);
             await InformClientAsync(
                 clients[reservation.ClientId],
                 $"Séance annulée : {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}",
@@ -669,7 +669,7 @@ public class SessionService
         var message =
             $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} " +
             "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.";
-        AddCancellationNotification(reservation.ClientId, message);
+        NotificationCenter.Notify(_db, reservation.ClientId, message);
         var clients = await LoadClientsAsync([reservation], cancellationToken);
         await InformClientAsync(
             clients[reservation.ClientId],
@@ -832,13 +832,6 @@ public class SessionService
             }
         }
     }
-
-    private void AddCancellationNotification(int recipientId, string message) =>
-        _db.Notifications.Add(new Notification
-        {
-            RecipientId = recipientId,
-            Message = message
-        });
 
     // Locks the subscription to debit. Without a requested one, a covering pack is taken;
     // a one-off or a pack whose dates would change is only taken when allowed.

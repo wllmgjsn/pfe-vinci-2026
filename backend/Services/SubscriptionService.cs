@@ -71,12 +71,11 @@ public class SubscriptionService
 
         subscription.EndDate = request.NewEndDate;
         subscription.Status = SubscriptionStatus.Active;
-        _db.Notifications.Add(new Notification
-        {
-            RecipientId = clientId,
-            Message = $"Votre abonnement {subscription.Plan.ActivityType} a été prolongé jusqu’au " +
-                $"{request.NewEndDate:dd'/'MM'/'yyyy}. Motif : {reason}"
-        });
+        await NotificationCenter.NotifyClientAsync(
+            _db, clientId,
+            $"Votre abonnement {subscription.Plan.ActivityType} a été prolongé jusqu’au " +
+                $"{request.NewEndDate:dd'/'MM'/'yyyy}. Motif : {reason}",
+            cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         if (transaction is not null)
@@ -173,11 +172,9 @@ public class SubscriptionService
             message = $"Votre abonnement « {subscription.Plan.Name} » a été modifié.";
         }
 
-        _db.Notifications.Add(new Notification
-        {
-            RecipientId = clientId,
-            Message = trimmedReason.Length == 0 ? message : $"{message} Motif : {trimmedReason}"
-        });
+        await NotificationCenter.NotifyClientAsync(
+            _db, clientId, trimmedReason.Length == 0 ? message : $"{message} Motif : {trimmedReason}",
+            cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         if (transaction is not null)
         {

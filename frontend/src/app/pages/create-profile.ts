@@ -25,12 +25,21 @@ export class UserProfileCreationForm {
   protected readonly message = signal('');
   protected readonly isError = signal(false);
 
+  protected hasContact(): boolean {
+    return !!(this.profile.email.trim() || this.profile.phoneNumber.trim());
+  }
+
   protected create(): void {
-    if (this.pending()) return;
+    if (this.pending() || !this.hasContact()) return;
 
     this.pending.set(true);
     this.message.set('');
-    const request = { ...this.profile, birthDate: this.profile.birthDate || null };
+    const request = {
+      ...this.profile,
+      email: this.profile.email.trim() || null,
+      phoneNumber: this.profile.phoneNumber.trim(),
+      birthDate: this.profile.birthDate || null,
+    };
     this.clientApi.createProfile(request).subscribe({
       next: (response) => {
         const client = response.body!;
