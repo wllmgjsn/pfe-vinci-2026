@@ -9,9 +9,10 @@ import { RouterLink } from '@angular/router';
 })
 export class SubscriptionActivities {
   protected readonly activities = [
-    { name: 'Aquabike', path: 'aquabike' },
-    { name: 'Aquapower', path: 'aquapower' },
-    { name: 'Aquagym', path: 'aquagym' },
-    { name: 'Packs mixtes', path: 'mixtes' },
+    // Same illustrations as the public home page.
+    { name: 'Aquabike', path: 'aquabike', images: ['accueil/aquabike.svg'] },
+    { name: 'Aquapower', path: 'aquapower', images: ['accueil/aquapower.svg'] },
+    { name: 'Aquagym', path: 'aquagym', images: ['accueil/aquagym.svg'] },
+    { name: 'Packs mixtes', path: 'mixtes', images: ['accueil/packs.svg'] },
   ];
 }

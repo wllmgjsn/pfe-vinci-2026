@@ -5,6 +5,11 @@
   <div class="activities-grid">
     @for (activity of activities; track activity.path) {
       <a class="activity-card" [routerLink]="['/formules', activity.path]">
+        <span class="activity-images" aria-hidden="true">
+          @for (image of activity.images; track image) {
+            <img [src]="image" alt="" loading="lazy" />
+          }
+        </span>
         <span class="activity-name">{{ activity.name }}</span>
         <span class="activity-action">Voir les formules <span aria-hidden="true">→</span></span>
       </a>

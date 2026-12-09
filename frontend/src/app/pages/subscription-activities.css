@@ -19,18 +19,36 @@ h1 {
   line-height: 1.55;
 }
 
+/* Three cards per row; flex rather than grid so the last row (Packs mixtes) is centred. */
 .activities-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  --colonnes: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 1rem;
 }
 
+@media (max-width: 52rem) {
+  .activities-grid {
+    --colonnes: 2;
+  }
+}
+
+@media (max-width: 34rem) {
+  .activities-grid {
+    --colonnes: 1;
+  }
+}
+
+/* Text on the left, illustration in its own column on the right so it never sits under the text. */
 .activity-card {
-  display: flex;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  grid-template-rows: 1fr auto;
+  gap: 1.5rem 0.75rem;
+  flex: 0 0 calc((100% - (var(--colonnes) - 1) * 1rem) / var(--colonnes));
   min-height: 180px;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 1.5rem;
   padding: var(--padding-carte);
   border: 1px solid #d6e8e8;
   border-top: 4px solid #a8ea08;
@@ -47,6 +65,34 @@ h1 {
 .activity-card:focus-visible {
   transform: translateY(-3px);
   box-shadow: 0 14px 32px rgb(23 58 69 / 12%);
+}
+
+/* Reaches the card's edges and fades into the white towards the text. */
+.activity-images {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  margin: calc(-1 * var(--padding-carte)) calc(-1 * var(--padding-carte)) calc(-1 * var(--padding-carte)) 0;
+  mask-image: linear-gradient(to right, transparent, #000 45%);
+  pointer-events: none;
+}
+
+.activity-images img {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.activity-name {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.activity-action {
+  grid-column: 1;
+  grid-row: 2;
 }
 
 .activity-name {
