@@ -192,6 +192,7 @@ public class ClosureService
         await SubscriptionPeriod.RefreshClosureDaysAsync(_db, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await _sessionService.SendPendingEmailsAsync();
 
         return new SaveClosureResult(SaveClosureStatus.Saved, closures, cancelled, notified);
     }
