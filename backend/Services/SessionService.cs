@@ -4,6 +4,7 @@ using backend.Contracts.ScheduledSessions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System.Data;
+using System.Net;
 
 namespace backend.Services;
 
@@ -23,11 +24,22 @@ public class SessionService
 
     private readonly AppDbContext _db;
     private readonly TimeProvider _timeProvider;
+    private readonly IEmailSender? _emailSender;
+    private readonly ILogger<SessionService>? _logger;
 
-    public SessionService(AppDbContext db, TimeProvider? timeProvider = null)
+    // emails are only sent once the cancellation is committed.
+    private readonly List<EmailMessage> _pendingEmails = [];
+
+    public SessionService(
+        AppDbContext db,
+        TimeProvider? timeProvider = null,
+        IEmailSender? emailSender = null,
+        ILogger<SessionService>? logger = null)
     {
         _db = db;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _emailSender = emailSender;
+        _logger = logger;
     }
 
     public async Task<CancelClientReservationResult> CancelClientReservationAsync(
@@ -460,6 +472,7 @@ public class SessionService
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await SendPendingEmailsAsync();
 
         return new CancelSessionResult(CancelSessionStatus.Cancelled);
     }
@@ -528,6 +541,7 @@ public class SessionService
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await SendPendingEmailsAsync();
         return true;
     }
 
@@ -570,6 +584,8 @@ public class SessionService
         session.Status = SessionStatus.Cancelled;
         session.CancellationReason = reason;
 
+        var clients = await LoadClientsAsync(reservations, cancellationToken);
+        var sessionStart = GetSessionDateTime(session.StartsAt);
         var closures = extendSubscriptions
             ? await ClosureCalendar.LoadAsync(_db, cancellationToken)
             : null;
@@ -592,6 +608,12 @@ public class SessionService
             }
 
             AddCancellationNotification(reservation.ClientId, message);
+            await InformClientAsync(
+                clients[reservation.ClientId],
+                $"Séance annulée : {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}",
+                message,
+                $"sa séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} est annulée. Motif : {reason}",
+                cancellationToken);
         }
 
         return reservations.Count;
@@ -644,13 +666,22 @@ public class SessionService
 
         await RefundAndCancelReservationsAsync([reservation], centreCancellation: false, cancellationToken);
         var sessionStart = GetSessionDateTime(session.StartsAt);
-        AddCancellationNotification(
-            reservation.ClientId,
+        var message =
             $"Votre inscription à la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} " +
-            "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.");
+            "a été retirée par l’administrateur. Une séance a été restituée à votre abonnement.";
+        AddCancellationNotification(reservation.ClientId, message);
+        var clients = await LoadClientsAsync([reservation], cancellationToken);
+        await InformClientAsync(
+            clients[reservation.ClientId],
+            $"Inscription retirée : {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm}",
+            message,
+            $"son inscription à la séance de {session.ActivityType} du {sessionStart:dd'/'MM'/'yyyy HH:mm} " +
+            "a été retirée par l’administrateur (séance restituée à son abonnement).",
+            cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await SendPendingEmailsAsync();
 
         return new RemoveClientFromSessionResult(RemoveClientFromSessionStatus.Removed);
     }
@@ -718,6 +749,88 @@ public class SessionService
         }
 
         return refunded;
+    }
+
+    private Task<Dictionary<int, User>> LoadClientsAsync(
+        IReadOnlyCollection<Reservation> reservations,
+        CancellationToken cancellationToken)
+    {
+        var clientIds = reservations.Select(reservation => reservation.ClientId).Distinct().ToList();
+        return _db.Users
+            .Where(user => clientIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// UC51 : un client avec une adresse e-mail reçoit un mail (envoyé après le commit) ;
+    /// un client sans e-mail ne peut pas être prévenu autrement que par téléphone,
+    /// les students reçoivent donc une notification pour l'appeler.
+    /// </summary>
+    private async Task InformClientAsync(
+        User client,
+        string subject,
+        string message,
+        string reasonToCall,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(client.Email))
+        {
+            _pendingEmails.Add(BuildCancellationEmail(client, subject, message));
+            return;
+        }
+
+        var phone = string.IsNullOrWhiteSpace(client.PhoneNumber) ? "pas de numéro" : client.PhoneNumber;
+        var callMessage = $"À appeler : {client.FirstName} {client.LastName} ({phone}), {reasonToCall}";
+        if (callMessage.Length > NotificationMaxLength)
+        {
+            callMessage = callMessage[..(NotificationMaxLength - 1)] + "…";
+        }
+
+        await NotificationCenter.NotifyStudentsAsync(_db, callMessage, cancellationToken);
+    }
+
+    private const int NotificationMaxLength = 500;
+
+    private static EmailMessage BuildCancellationEmail(User client, string subject, string message)
+    {
+        var greeting = $"Bonjour {client.FirstName},";
+        const string closing = "Vous pouvez réserver une autre séance depuis votre espace Kineline ou en contactant le centre.";
+        const string signature = "L’équipe Kineline";
+        return new EmailMessage(
+            client.Email!,
+            subject,
+            $"{greeting}\n\n{message}\n\n{closing}\n\n{signature}",
+            $"<p>{WebUtility.HtmlEncode(greeting)}</p>"
+                + $"<p>{WebUtility.HtmlEncode(message)}</p>"
+                + $"<p>{WebUtility.HtmlEncode(closing)}</p>"
+                + $"<p>{WebUtility.HtmlEncode(signature)}</p>");
+    }
+
+    /// <summary>
+    /// UC51 : envoie les e-mails préparés par les annulations, à appeler après le commit.
+    /// Un échec d'envoi est journalisé sans annuler l'annulation déjà enregistrée.
+    /// </summary>
+    public async Task SendPendingEmailsAsync()
+    {
+        var emails = _pendingEmails.ToList();
+        _pendingEmails.Clear();
+        if (_emailSender is null)
+        {
+            return;
+        }
+
+        foreach (var email in emails)
+        {
+            try
+            {
+                // Not the request token: the cancellation is already committed.
+                await _emailSender.SendAsync(email, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                _logger?.LogError(exception, "Could not send the cancellation email to {Recipient}.", email.Recipient);
+            }
+        }
     }
 
     private void AddCancellationNotification(int recipientId, string message) =>
