@@ -78,11 +78,9 @@ export class PersonalSubscriptions implements OnInit {
     return brusselsTime.format(new Date(startsAt));
   }
 
+  /** A mixed pack is named « Pack mixte »: its plan name already lists both activities. */
   protected activityLabel(subscription: Subscription): string {
-    const activities = subscription.activityBalances?.map((balance) => balance.activityType);
-    return activities && activities.length > 1
-      ? activities.join(' + ')
-      : subscription.activityType;
+    return this.isMixed(subscription) ? 'Pack mixte' : subscription.activityType;
   }
 
   protected isMixed(subscription: Subscription): boolean {
