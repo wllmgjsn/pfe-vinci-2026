@@ -246,7 +246,7 @@ export class StaffAccounts implements OnInit {
   }
 
   protected accountRoleLabel(role: StaffAccountRole): string {
-    return role === 'Admin' ? 'Admin' : 'Student';
+    return role === 'Admin' ? 'Admin' : 'Étudiant';
   }
 
   private errorMessage(error: unknown, fallback: string): string {
