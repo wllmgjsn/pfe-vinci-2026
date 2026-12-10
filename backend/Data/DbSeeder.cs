@@ -50,6 +50,13 @@ public sealed class SeedAttendanceReservation
     public string ClientEmail { get; set; } = "";
 }
 
+public sealed class SeedFullSession
+{
+    public ActivityType ActivityType { get; set; } = ActivityType.Aquabike;
+    public DayOfWeek DayOfWeek { get; set; } = DayOfWeek.Wednesday;
+    public string StartTime { get; set; } = "";   // "18:30"
+}
+
 public static class DbSeeder
 {
     public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
@@ -64,15 +71,31 @@ public static class DbSeeder
 
         foreach (var seed in seedUsers)
         {
-            var email = seed.Email.Trim().ToLowerInvariant();
+            var email = seed.Email?.Trim().ToLowerInvariant() ?? "";
+            var phoneNumber = seed.PhoneNumber?.Trim() ?? "";
+            var password = seed.Password ?? "";
+            var firstName = seed.FirstName.Trim();
+            var lastName = seed.LastName.Trim();
 
-            if (email.Length == 0 || seed.Password.Length < 8)
+            // Staff need an e-mail and a password to log in. A client only needs an e-mail or a
+            // phone number: without a password, the profile exists but cannot log in.
+            var hasContact = email.Length > 0 || phoneNumber.Length > 0;
+            var needsLogin = seed.Role != Role.Client;
+            if (!hasContact
+                || (needsLogin && (email.Length == 0 || password.Length == 0))
+                || (password.Length > 0 && (password.Length < 8 || email.Length == 0)))
             {
-                logger.LogWarning("Utilisateur par défaut ignoré : email vide ou mot de passe de moins de 8 caractères.");
+                logger.LogWarning("Utilisateur par défaut ignoré : contact manquant ou mot de passe invalide ({FirstName} {LastName}).", firstName, lastName);
                 continue;
             }
 
-            if (await db.Users.AnyAsync(user => user.Email == email, cancellationToken))
+            var exists = email.Length > 0
+                ? await db.Users.AnyAsync(user => user.Email == email, cancellationToken)
+                : await db.Users.AnyAsync(
+                    user => user.Email == null && user.PhoneNumber == phoneNumber
+                        && user.FirstName == firstName && user.LastName == lastName,
+                    cancellationToken);
+            if (exists)
             {
                 continue;
             }
@@ -80,16 +103,18 @@ public static class DbSeeder
             var user = new User
             {
                 Role = seed.Role,
-                FirstName = seed.FirstName.Trim(),
-                LastName = seed.LastName.Trim(),
-                Email = email,
-                PasswordHash = "",
-                PhoneNumber = seed.PhoneNumber?.Trim(),
+                FirstName = firstName,
+                LastName = lastName,
+                Email = email.Length == 0 ? null : email,
+                PhoneNumber = phoneNumber.Length == 0 ? null : phoneNumber,
             };
-            user.PasswordHash = passwordHasher.HashPassword(user, seed.Password);
+            if (password.Length > 0)
+            {
+                user.PasswordHash = passwordHasher.HashPassword(user, password);
+            }
             db.Users.Add(user);
 
-            logger.LogInformation("Utilisateur par défaut créé : {Email} ({Role})", email, seed.Role);
+            logger.LogInformation("Utilisateur par défaut créé : {Contact} ({Role})", email.Length > 0 ? email : phoneNumber, seed.Role);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -330,5 +355,96 @@ public static class DbSeeder
             "Attendance test reservation created for {Email} in session {SessionId}.",
             clientEmail,
             session.Id);
+    }
+
+    // Fills the next session of the configured time slot up to its capacity, each client paying
+    // with a single-session subscription. Skipped while an upcoming session of that slot is already full.
+    public static async Task SeedFullSessionAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
+
+        var seed = configuration.GetSection("Seed:FullSession").Get<SeedFullSession>();
+        if (seed is null)
+        {
+            return;
+        }
+
+        if (!TimeOnly.TryParseExact(seed.StartTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var startTime))
+        {
+            logger.LogWarning("Séance complète par défaut ignorée : heure invalide « {Time} ».", seed.StartTime);
+            return;
+        }
+
+        var slot = await db.TimeSlots.FirstOrDefaultAsync(
+            s => s.ActivityType == seed.ActivityType && s.DayOfWeek == seed.DayOfWeek && s.StartTime == startTime,
+            cancellationToken);
+        if (slot is null)
+        {
+            logger.LogWarning("Séance complète par défaut ignorée : créneau introuvable ({ActivityType}, {Day} {Time}).",
+                seed.ActivityType, seed.DayOfWeek, seed.StartTime);
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var upcoming = db.Sessions.Where(s => s.TimeSlotId == slot.Id && s.Status == SessionStatus.Scheduled && s.StartsAt > now);
+        var occupied = SessionService.OccupiedPlaces(db.Reservations);
+
+        if (await upcoming.AnyAsync(s => occupied.Count(r => r.SessionId == s.Id) >= s.MaxParticipants, cancellationToken))
+        {
+            return;
+        }
+
+        var session = await upcoming.OrderBy(s => s.StartsAt).FirstOrDefaultAsync(cancellationToken);
+        var plan = await BookingService.SingleSessionPlans(db)
+            .FirstOrDefaultAsync(p => p.ActivityType == seed.ActivityType, cancellationToken);
+        if (session is null || plan is null)
+        {
+            logger.LogWarning("Séance complète par défaut ignorée : aucune séance à venir ou formule « 1 séance » introuvable.");
+            return;
+        }
+
+        var missing = session.MaxParticipants - await occupied.CountAsync(r => r.SessionId == session.Id, cancellationToken);
+        var clients = await db.Users
+            .Where(u => u.Role == Role.Client && u.IsActive && !u.IsAnonymized
+                && !db.Reservations.Any(r => r.ClientId == u.Id && r.SessionId == session.Id))
+            .OrderBy(u => u.Id)
+            .Take(missing)
+            .ToListAsync(cancellationToken);
+
+        if (clients.Count < missing)
+        {
+            logger.LogWarning("Séance complète par défaut : seulement {Count} clients disponibles pour {Missing} places.", clients.Count, missing);
+        }
+
+        var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
+        foreach (var client in clients)
+        {
+            var subscription = new Subscription
+            {
+                ClientId = client.Id,
+                PlanId = plan.Id,
+                PricePaid = plan.Price,
+                StartDate = sessionDate,
+                EndDate = sessionDate,
+                SessionsUsed = 1,
+                Status = SubscriptionStatus.Active,
+                PaymentMethod = PaymentMethod.Online
+            };
+            db.Subscriptions.Add(subscription);
+            db.Reservations.Add(new Reservation
+            {
+                ClientId = client.Id,
+                SessionId = session.Id,
+                Subscription = subscription,
+                Status = ReservationStatus.Confirmed
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Séance complète par défaut : {Count} réservations ajoutées à la séance {SessionId} ({StartsAt}).",
+            clients.Count, session.Id, session.StartsAt);
     }
 }
