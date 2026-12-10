@@ -57,6 +57,11 @@ public sealed class SeedFullSession
     public string StartTime { get; set; } = "";   // "18:30"
 }
 
+public sealed class SeedPlanningReminder
+{
+    public string Time { get; set; } = "08:00";   // Brussels time shown on the notification
+}
+
 public static class DbSeeder
 {
     public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
@@ -452,5 +457,61 @@ public static class DbSeeder
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Séance complète par défaut : {Count} réservations ajoutées à la séance {SessionId} ({StartsAt}).",
             clients.Count, session.Id, session.StartsAt);
+    }
+
+    // Adds today's planning reminder for the admins, dated at the configured time, as if the daily check
+    // had run (PlanningReminderWorker only runs at 08:00 while the app is up). Skipped when the planning is
+    // long enough, when today's reminder already exists, or before that time.
+    public static async Task SeedPlanningReminderAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
+
+        var seed = configuration.GetSection("Seed:PlanningReminder").Get<SeedPlanningReminder>();
+        if (seed is null)
+        {
+            return;
+        }
+
+        if (!TimeOnly.TryParseExact(seed.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            logger.LogWarning("Rappel de planning par défaut ignoré : heure invalide « {Time} ».", seed.Time);
+            return;
+        }
+
+        var today = SessionGenerator.TodayInBrussels();
+        var sentAt = SessionGenerator.ToUtc(today, time);
+        if (DateTime.UtcNow < sentAt)
+        {
+            return;
+        }
+
+        var coverage = await scope.ServiceProvider.GetRequiredService<PlanningCoverageService>()
+            .GetCoverageAsync(cancellationToken);
+        if (coverage.IsSufficient)
+        {
+            return;
+        }
+
+        var dayStart = SessionGenerator.ToUtc(today, TimeOnly.MinValue);
+        var dayEnd = SessionGenerator.ToUtc(today.AddDays(1), TimeOnly.MinValue);
+        if (await db.Notifications.AnyAsync(
+                n => n.Message.EndsWith(PlanningCoverageService.ReminderEnding) && n.CreatedAt >= dayStart && n.CreatedAt < dayEnd,
+                cancellationToken))
+        {
+            return;
+        }
+
+        await NotificationCenter.NotifyAdminsAsync(
+            db, PlanningCoverageService.ReminderMessage(coverage.CoveredUntil), cancellationToken);
+        foreach (var added in db.ChangeTracker.Entries<Notification>().Where(e => e.State == EntityState.Added))
+        {
+            added.Entity.CreatedAt = sentAt;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Rappel de planning par défaut ajouté pour les admins, daté du {SentAt}.", sentAt);
     }
 }
