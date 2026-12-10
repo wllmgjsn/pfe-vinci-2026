@@ -259,15 +259,21 @@ public static class DbSeeder
         logger.LogInformation("{Count} créneaux par défaut créés.", count);
     }
 
-    // Generates the sessions of the next 12 months from the time slots.
-    // Safe to run at every startup: existing sessions are skipped, only missing days are added.
+    // Generates the first sessions from the time slots, over 2 months and 25 days: slightly less than
+    // the 3-month booking horizon, so the admin is reminded to extend the schedule.
+    // Runs only on an empty database: afterwards, the admin extends the schedule from the planning page.
     public static async Task SeedSessionsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         using var scope = services.CreateScope();
-        var generator = scope.ServiceProvider.GetRequiredService<SessionGenerator>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.Sessions.AnyAsync(cancellationToken))
+        {
+            return;
+        }
 
+        var generator = scope.ServiceProvider.GetRequiredService<SessionGenerator>();
         var today = SessionGenerator.TodayInBrussels();
-        await generator.GenerateAsync(today, today.AddYears(1).AddDays(-1), cancellationToken);
+        await generator.GenerateAsync(today, today.AddMonths(2).AddDays(25), cancellationToken);
     }
 
     public static async Task SeedAttendanceReservationAsync(
