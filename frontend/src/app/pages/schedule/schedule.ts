@@ -186,6 +186,8 @@ export class Schedule implements OnInit {
   protected readonly cancellationLoading = signal(false);
   protected readonly cancellationError = signal('');
   protected readonly cancellationNotice = signal('');
+  protected readonly cancellationNoticeIsError = signal(false);
+  private cancellationRequestSequence = 0;
   private readonly clientSearchTerms = new Subject<string>();
 
   constructor() {
@@ -567,9 +569,20 @@ export class Schedule implements OnInit {
   }
 
   protected closeCancellationOnBackdrop(event: MouseEvent): void {
+    if (this.cancellationLoading()) return;
     if (event.target === this.cancellationDialog()?.nativeElement) {
       this.cancelSessionCancellation();
     }
+  }
+
+  /** Escape must not close the dialog while the cancellation request is running. */
+  protected preventCancellationCloseWhileLoading(event: Event): void {
+    if (this.cancellationLoading()) event.preventDefault();
+  }
+
+  /** « 0 participant », « 1 participant », « 2 participants ». */
+  protected participantCount(count: number): string {
+    return `${count} participant${count > 1 ? 's' : ''}`;
   }
 
   protected onCancellationDialogClosed(): void {
@@ -594,11 +607,15 @@ export class Schedule implements OnInit {
       return;
     }
 
+    const request = ++this.cancellationRequestSequence;
+    const concerned = this.cancellationParticipants().length;
     this.cancellationLoading.set(true);
     this.cancellationError.set('');
     this.cancellationNotice.set('');
+    this.cancellationNoticeIsError.set(false);
     try {
       await firstValueFrom(this.scheduleApi.cancelSession(session.id, { reason }));
+      if (request !== this.cancellationRequestSequence) return;
       this.sessions.update((sessions) =>
         sessions.map((item) =>
           item.id === session.id
@@ -607,20 +624,19 @@ export class Schedule implements OnInit {
         ),
       );
       this.cancellationCompleted.set(true);
-      this.cancellationParticipants.set([]);
       this.cancellationReason.set('');
       this.cancellationNotice.set(
-        'La séance a été annulée et les crédits correspondants ont été restitués.',
+        concerned > 0
+          ? `La séance a été annulée. ${this.participantCount(concerned)} prévenu${concerned > 1 ? 's' : ''}.`
+          : 'La séance a été annulée.',
       );
       this.cancellationLoading.set(false);
-      await Promise.all([
-        this.loadCancellationParticipants(session),
-        this.refreshScheduleAfterCancellation(),
-      ]);
+      await this.refreshScheduleAfterCancellation(request);
     } catch (error) {
-      this.handleSessionCancellationError(error);
+      if (request !== this.cancellationRequestSequence) return;
+      await this.handleSessionCancellationError(error, request);
     } finally {
-      this.cancellationLoading.set(false);
+      if (request === this.cancellationRequestSequence) this.cancellationLoading.set(false);
     }
   }
 
@@ -868,13 +884,16 @@ export class Schedule implements OnInit {
     }
   }
 
-  private async refreshScheduleAfterCancellation(): Promise<void> {
+  private async refreshScheduleAfterCancellation(request: number): Promise<void> {
     try {
-      this.sessions.set(await firstValueFrom(this.scheduleApi.getSchedule()));
+      const sessions = await firstValueFrom(this.scheduleApi.getSchedule());
+      this.sessions.set(sessions);
     } catch {
-      this.cancellationNotice.set(
-        'La séance a été annulée, mais l’horaire n’a pas pu être actualisé.',
-      );
+      if (request === this.cancellationRequestSequence && !this.cancellationNoticeIsError()) {
+        this.cancellationNotice.set(
+          'La séance a été annulée, mais l’horaire n’a pas pu être actualisé.',
+        );
+      }
     }
   }
 
@@ -911,7 +930,11 @@ export class Schedule implements OnInit {
     );
   }
 
-  private handleSessionCancellationError(error: unknown): void {
+  /**
+   * A session already cancelled or started cannot be cancelled again: the schedule is reloaded and the form
+   * gives way to the message. Other errors stay under the form so the admin can try again.
+   */
+  private async handleSessionCancellationError(error: unknown, request: number): Promise<void> {
     if (!(error instanceof HttpErrorResponse)) {
       this.cancellationError.set('L’annulation de la séance a échoué. Réessayez.');
       return;
@@ -919,6 +942,19 @@ export class Schedule implements OnInit {
 
     const body = error.error as { code?: unknown };
     const code = typeof body?.code === 'string' ? body.code : '';
+    if (code === 'session_started' || code === 'session_already_cancelled') {
+      this.cancellationCompleted.set(true);
+      this.cancellationNoticeIsError.set(true);
+      this.cancellationNotice.set(
+        code === 'session_started'
+          ? 'Cette séance a déjà commencé et ne peut pas être annulée.'
+          : 'Cette séance est déjà annulée.',
+      );
+      this.cancellationLoading.set(false);
+      await this.refreshScheduleAfterCancellation(request);
+      return;
+    }
+
     this.cancellationError.set(
       code === 'session_started'
         ? 'Cette séance a déjà commencé et ne peut pas être annulée.'
@@ -1006,6 +1042,8 @@ export class Schedule implements OnInit {
 
   private clearCancellationDialog(): void {
     this.cancellationParticipantRequestSequence++;
+    this.cancellationRequestSequence++;
+    this.cancellationNoticeIsError.set(false);
     this.cancellationSession.set(null);
     this.cancellationParticipants.set([]);
     this.cancellationParticipantsLoading.set(false);
