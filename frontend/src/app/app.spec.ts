@@ -121,7 +121,7 @@ describe('Parcours du compte', () => {
 
   it('refuse un mauvais mot de passe puis ouvre et ferme la session client', async () => {
     const { fixture, page, form } = await ouvrir('/connexion');
-    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
+    expect(Array.from(page.querySelectorAll('header nav a'), (link) => link.getAttribute('href'))).toEqual(
       ['/formules', '/horaires', '/connexion', '/inscription'],
     );
 
@@ -136,12 +136,24 @@ describe('Parcours du compte', () => {
     const connexion = soumettre(form, '/api/auth/login');
     expect(connexion.request.body).toEqual({ email, password });
     connexion.flush({ firstName: 'Camille', role: 'Admin' });
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Admin' });
     await fixture.whenStable();
+    expect(router.url).toBe('/dashboard');
     expect(page.querySelector('h1')?.textContent).toContain('Bienvenue, Camille');
 
-    expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
-      ['/formules', '/horaires', '/search-client', '/create-client-profile', '/gestion/planning', '/gestion/comptes'],
+    expect(Array.from(page.querySelectorAll('header nav a'), (link) => link.getAttribute('href'))).toEqual(
+      ['/dashboard'],
     );
+    expect(Array.from(page.querySelectorAll('app-dashboard a'), (link) => link.getAttribute('href'))).toEqual([
+      '/search-client',
+      '/create-client-profile',
+      '/gestion/planning',
+      '/justificatifs',
+      '/gestion/comptes',
+      '/horaires',
+      '/formules',
+    ]);
     expect(page.querySelector('.compte')?.textContent).toContain('Camille');
 
     page.querySelector<HTMLButtonElement>('.deconnexion')!.click();
@@ -153,7 +165,7 @@ describe('Parcours du compte', () => {
     expect(page.querySelector('.deconnexion')).toBeNull();
   });
 
-  it('présente les activités au visiteur et renvoie un utilisateur connecté vers sa bienvenue', async () => {
+  it('présente les activités au visiteur et renvoie un utilisateur connecté vers son tableau de bord', async () => {
     const fixture = TestBed.createComponent(App);
     const aller = async (reponse: (requete: TestRequest) => void) => {
       const navigation = router.navigateByUrl('/');
@@ -171,23 +183,35 @@ describe('Parcours du compte', () => {
     );
 
     await router.navigateByUrl('/inscription');
-    await aller((requete) => requete.flush({ firstName: 'Camille', role: 'Client' }));
-    expect(router.url).toBe('/connexion');
+    const navigation = router.navigateByUrl('/');
+    await new Promise((resolve) => setTimeout(resolve));
     http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    // The dashboard guard checks the session again.
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
+    expect(router.url).toBe('/dashboard');
   });
 
-  it('affiche le lien vers les séances dans la navigation du client', async () => {
+  it('limite le tableau de bord du client à ses propres pages', async () => {
     const fixture = TestBed.createComponent(App);
     const login = firstValueFrom(TestBed.inject(AccountApi).login({ email, password }));
     http.expectOne({ method: 'POST', url: '/api/auth/login' })
       .flush({ firstName: 'Camille', role: 'Client' });
     await login;
+
+    const navigation = router.navigateByUrl('/dashboard');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/session').flush({ firstName: 'Camille', role: 'Client' });
+    await navigation;
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
-    const link = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
-      .find((anchor) => anchor.getAttribute('href') === '/historique-reservations');
-    expect(link?.textContent).toContain('Mes séances');
+    const liens = Array.from(page.querySelectorAll<HTMLAnchorElement>('app-dashboard a'));
+    expect(liens.map((anchor) => anchor.getAttribute('href'))).toEqual(
+      ['/horaires', '/historique-reservations', '/formules'],
+    );
+    expect(liens[1].textContent).toContain('Mes séances');
   });
 
   it('propose les activités sur la page des formules sans charger leurs plans', async () => {
@@ -220,7 +244,7 @@ describe('Parcours du compte', () => {
       .flush({ firstName: 'Camille', role: 'Client' });
     await login;
 
-    await router.navigateByUrl('/formules/aquagym');
+    await router.navigateByUrl('/formules/aquabike');
     fixture.detectChanges();
 
     http.expectNone('/api/auth/session');
@@ -236,6 +260,17 @@ describe('Parcours du compte', () => {
       },
       {
         id: 2,
+        name: '5 Aquabike + 5 Aquapower - 15 semaines',
+        activityType: 'Aquabike',
+        secondaryActivityType: 'Aquapower',
+        secondarySessionCount: 5,
+        sessionCount: 10,
+        validityDuration: 15,
+        durationUnit: 'Week',
+        price: 130,
+      },
+      {
+        id: 3,
         name: 'Aquagym - 10 séances',
         activityType: 'Aquagym',
         sessionCount: 10,
@@ -244,7 +279,7 @@ describe('Parcours du compte', () => {
         price: 100,
       },
       {
-        id: 3,
+        id: 4,
         name: 'Aquapower - 10 séances',
         activityType: 'Aquapower',
         sessionCount: 10,
@@ -258,14 +293,15 @@ describe('Parcours du compte', () => {
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquagym');
-    expect(page.querySelector('h1')?.textContent).toContain('Les formules Aquagym');
+    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquabike');
+    expect(page.querySelector('h1')?.textContent).toContain('Les formules Aquabike');
     expect(page.querySelector<HTMLAnchorElement>('.back-link')?.getAttribute('href')).toBe('/formules');
     expect(page.querySelectorAll('.plan-card')).toHaveLength(1);
-    expect(page.textContent).toContain('Aquagym - 10 séances');
-    expect(page.textContent).not.toContain('Aquabike - 10 séances');
+    expect(page.textContent).toContain('Aquabike - 10 séances');
+    expect(page.textContent).not.toContain('5 Aquabike + 5 Aquapower');
+    expect(page.textContent).not.toContain('Aquagym - 10 séances');
     expect(page.textContent).not.toContain('Aquapower - 10 séances');
-    expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/2/achat');
+    expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/1/achat');
   });
 
   it('affiche les packs mixtes dans leur rubrique dédiée avec leur répartition', async () => {

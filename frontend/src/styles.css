@@ -19,6 +19,16 @@
   --fermeture-rayon-carte: 0.75rem;
   --fermeture-jour-clair: #a7b0ae;
   --titres: Kanit, Poppins, system-ui, sans-serif;
+  /* Frosted panel shared by the page frame and the dashboard. */
+  --verre-fond: rgb(255 255 255 / 0.55);
+  /* Pages hold more text, so their panels are a little more opaque than the dashboard's. */
+  --verre-fond-page: rgb(255 255 255 / 0.72);
+  --verre-bord: 1px solid rgb(255 255 255 / 0.8);
+  --verre-ombre: 0 10px 30px rgb(0 80 87 / 0.08);
+  /* Shared inner spacing: page panels, white cards, then list rows. The dashboard keeps its own. */
+  --padding-panneau: clamp(1.25rem, 3vw, 2rem);
+  --padding-carte: clamp(1rem, 2.5vw, 1.5rem);
+  --padding-ligne: 0.9rem 1.1rem;
   color-scheme: light;
 }
 
@@ -39,7 +49,17 @@ body {
 /* A page with a single card containing its title has no surrounding panel.
    This rule lives here because the card belongs to the page component. */
 main:has(> * > section.card:only-child) {
+  border-color: transparent;
   background: transparent;
+  box-shadow: none;
+}
+
+/* That standalone card takes the frosted look of the page frame instead. */
+main > * > section.card:only-child {
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond-page);
+  box-shadow: var(--verre-ombre);
 }
 
 /* The signed-in welcome screen appears directly on the shared background. */
@@ -48,8 +68,29 @@ app-root main:has(.accueil) {
   max-width: none;
   margin: 0;
   padding: 0;
+  border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
+}
+
+/* The schedule needs room for the month and the day side by side. */
+app-root main:has(> .schedule-page) {
+  max-width: 80rem;
+}
+
+/* The public home and the subscription catalogue also use .accueil to go wide,
+   but keep the frosted page panel over the shared background. */
+.accueil-public,
+.accueil.catalogue {
+  box-sizing: border-box;
+  width: calc(100% - 1.5rem);
+  max-width: 85rem;
+  margin: 1.5rem auto;
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond-page);
+  box-shadow: var(--verre-ombre);
 }
 
 h1,
@@ -166,7 +207,7 @@ input[type='radio'] {
   background: #fff;
   border: 1px solid var(--bord);
   border-radius: 1rem;
-  padding: 1rem 1.25rem;
+  padding: var(--padding-carte);
   margin-bottom: 0.75rem;
 }
 
@@ -318,7 +359,7 @@ th {
 
 .card {
   box-sizing: border-box;
-  padding: clamp(24px, 5vw, 44px);
+  padding: var(--padding-panneau);
   border: 1px solid #d6e8e8;
   border-radius: 20px;
   background: #fff;

@@ -9,8 +9,9 @@ h2::first-letter {
 
 .session-card {
   display: grid;
-  gap: 0.75rem;
-  padding: 1rem 1.1rem;
+  gap: 0.9rem;
+  padding: 1.25rem 1.4rem;
+  font-size: 1.05rem;
 }
 
 .session-card-header {
@@ -21,7 +22,7 @@ h2::first-letter {
 }
 
 .session-card-header .prix {
-  font-size: 1.4rem;
+  font-size: 1.65rem;
 }
 
 .session-card-header .badge {

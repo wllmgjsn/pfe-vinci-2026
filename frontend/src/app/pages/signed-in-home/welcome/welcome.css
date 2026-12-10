@@ -1,0 +1,199 @@
+:host {
+  /* Gentle start and finish for the sweep to the left. */
+  --courbe-glisse: cubic-bezier(0.65, 0, 0.35, 1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem 4rem;
+  width: 100%;
+  /* Fills the space between the header and the footer so the content sits in its middle. */
+  min-height: calc(100dvh - 7.5rem);
+  padding: 1.5rem 1rem;
+  position: relative;
+  overflow: hidden;
+  color: var(--petrole);
+}
+
+/* Outside the intro so the bubbles stay where the logo started while it sweeps left.
+   --centre-x and --centre-y are measured by the component. */
+.bulles {
+  position: absolute;
+  top: var(--centre-y, 50%);
+  left: var(--centre-x, 50%);
+  pointer-events: none;
+}
+
+/* Greeting, logo and bubbles: first centred, then moved to the left of the dashboard. */
+.intro {
+  display: flex;
+  flex: 0 0 19.5rem;
+  flex-direction: column;
+  align-items: center;
+  /* Greeting and logo form one block, and that block is what gets centred. */
+  gap: 1.75rem;
+  max-width: 100%;
+  /* --depart is the measured distance from the page centre, set by the component. */
+  animation: vers-la-gauche 1.1s 1.6s var(--courbe-glisse) both;
+}
+
+header {
+  text-align: center;
+  animation: apparaitre 0.3s 0.55s both;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2.2rem;
+}
+
+.role {
+  margin: 0.25rem 0 0;
+  font-size: 1.1rem;
+}
+
+/* As tall as the logo: the bubbles overflow it without adding empty space. */
+.scene {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.logo {
+  position: relative; /* In front of the bubbles so they emerge from behind. */
+  z-index: 1;
+  animation: se-ranger 0.45s 1.5s ease-in-out both;
+}
+
+/* The white logo file acts as a mask for the teal tint. */
+.logo span {
+  display: block;
+  width: min(7rem, 27vw);
+  aspect-ratio: 632 / 695;
+  background: var(--petrole);
+  mask: url('/kineline-logo-blanc-scaled.png') center / contain no-repeat;
+  animation: grandir 0.45s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+/* Decorative bubble drawn as a teal ring visible against the light frame. */
+.bulle {
+  position: absolute;
+  top: calc(var(--taille) / -2);
+  left: calc(var(--taille) / -2);
+  width: var(--taille);
+  height: var(--taille);
+  border: 2px solid rgb(0 80 87 / 0.5);
+  border-radius: 50%;
+  pointer-events: none;
+  /* Combines three motions to produce a smooth curved path. */
+  animation:
+    ecarter 1.7s var(--delai) cubic-bezier(0.22, 1, 0.36, 1) both,
+    flotter 1.9s var(--delai) ease-in-out both,
+    fondre 1.9s var(--delai) ease-in-out both;
+}
+
+.suite {
+  flex: 0 1 auto;
+  min-width: 0;
+  /* Backwards only, so the mask is gone afterwards and does not clip the panel's shadow. */
+  animation: devoiler 0.9s 2.3s var(--courbe-glisse) backwards;
+}
+
+/* Later visits show the dashboard at once. */
+:host(.immobile) :is(.intro, header, .logo, .logo span, .suite) {
+  animation: none;
+}
+
+:host(.immobile) .bulle {
+  display: none;
+}
+
+@keyframes grandir {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+@keyframes apparaitre {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The logo starts slightly larger, then settles. */
+@keyframes se-ranger {
+  from {
+    transform: scale(1.3);
+  }
+}
+
+/* Starts at the centre behind the logo and stays around it. */
+@keyframes ecarter {
+  from {
+    translate: 0 0;
+    scale: 0.3;
+  }
+  to {
+    /* Uses a tighter layout on small screens. */
+    translate: calc(var(--x) * min(1.15rem, 3.4vw)) calc(var(--y) * 1.15);
+    scale: 1;
+  }
+}
+
+@keyframes flotter {
+  to {
+    transform: translateY(-1.25rem);
+  }
+}
+
+@keyframes fondre {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  65% {
+    opacity: 1;
+  }
+}
+
+@keyframes vers-la-gauche {
+  from {
+    translate: var(--depart, 0px) 0;
+  }
+}
+
+/* Slides in from the left while a gradient mask reveals it from left to right. */
+@keyframes devoiler {
+  from {
+    opacity: 0;
+    translate: -2rem 0;
+    mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+    mask-size: 250% 100%;
+    mask-position: 100% 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+    mask-size: 250% 100%;
+    mask-position: 0 0;
+  }
+}
+
+/* Reduced motion shows the content immediately and hides the bubbles. */
+@media (prefers-reduced-motion: reduce) {
+  .intro,
+  header,
+  .logo,
+  .logo span,
+  .suite {
+    animation: none;
+  }
+
+  .bulle {
+    display: none;
+  }
+}

@@ -1,0 +1,19 @@
+<section class="panneau" aria-labelledby="titre-acces">
+  <h2 id="titre-acces">Vos accès</h2>
+  <p class="sous-titre">Que souhaitez-vous faire aujourd’hui ?</p>
+
+  <ul>
+    @for (tuile of tuiles(); track tuile.url) {
+      <li [style.--i]="$index">
+        <a [routerLink]="tuile.url">
+          <span class="icone" [class]="tuile.teinte">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path [attr.d]="tuile.icone" />
+            </svg>
+          </span>
+          <span class="titre">{{ tuile.titre }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+</section>

@@ -4,16 +4,18 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
 import { AccountApi } from '../core/account-api.service';
-import { Welcome } from '../shared/welcome/welcome';
+import { Ui } from '../core/ui.service';
+import { SIGNED_IN } from './signed-in-home/signed-in-home';
 
 @Component({
-  imports: [FormsModule, RouterLink, Welcome],
+  imports: [FormsModule, RouterLink],
   templateUrl: './login.html',
-  // The welcome screen spans the full width after sign-in.
   host: { '[class.account-card]': '!session()' },
 })
 export class Login implements OnInit {
   private readonly accountApi = inject(AccountApi);
+  private readonly router = inject(Router);
+  private readonly ui = inject(Ui);
 
   // Set when the client comes straight from the registration page.
   private readonly registeredEmail: unknown =
@@ -30,11 +32,13 @@ export class Login implements OnInit {
   protected readonly session = this.accountApi.current;
   protected readonly error = signal('');
   protected readonly passwordChangeError = signal('');
-  protected readonly passwordChangeMessage = signal('');
 
   async ngOnInit(): Promise<void> {
     try {
-      await firstValueFrom(this.accountApi.session().pipe(timeout(5000)));
+      const session = await firstValueFrom(this.accountApi.session().pipe(timeout(5000)));
+      if (!session.mustChangePassword) {
+        void this.router.navigateByUrl('/dashboard', { replaceUrl: true });
+      }
     } catch {
       // The form stays visible when there is no session.
     } finally {
@@ -48,13 +52,15 @@ export class Login implements OnInit {
     this.pending.set(true);
     this.error.set('');
     this.registered.set(false);
-    this.passwordChangeMessage.set('');
     try {
-      await firstValueFrom(this.accountApi.login({
+      const session = await firstValueFrom(this.accountApi.login({
         email: this.email,
         password: this.password,
       }));
       this.password = '';
+      if (!session.mustChangePassword) {
+        void this.router.navigateByUrl('/dashboard', { info: SIGNED_IN });
+      }
     } catch (error) {
       this.error.set(
         error instanceof HttpErrorResponse && error.status === 401
@@ -70,7 +76,6 @@ export class Login implements OnInit {
     if (this.changingPassword() || !this.session()?.mustChangePassword) return;
 
     this.passwordChangeError.set('');
-    this.passwordChangeMessage.set('');
     if (this.newPassword.length < 8) {
       this.passwordChangeError.set('Le mot de passe doit contenir au moins 8 caractères.');
       return;
@@ -85,7 +90,8 @@ export class Login implements OnInit {
       await firstValueFrom(this.accountApi.changeTemporaryPassword(this.newPassword));
       this.newPassword = '';
       this.confirmNewPassword = '';
-      this.passwordChangeMessage.set('Votre mot de passe a été modifié. Vous pouvez maintenant utiliser votre compte.');
+      this.ui.afficher('Votre mot de passe a été modifié. Vous pouvez maintenant utiliser votre compte.');
+      void this.router.navigateByUrl('/dashboard', { info: SIGNED_IN });
     } catch (error) {
       this.passwordChangeError.set(
         error instanceof HttpErrorResponse && error.status === 400

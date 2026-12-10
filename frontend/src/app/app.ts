@@ -1,16 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AccountApi } from './core/account-api.service';
 import { NotificationBell } from './pages/notifications/notification-bell';
-import { STAFF_ROLES } from './core/staff.guard';
 import { LOGGED_OUT } from './core/guest.guard';
 import { Ui } from './core/ui.service';
-
-interface Lien {
-  url: string;
-  texte: string;
-}
 
 @Component({
   selector: 'app-root',
@@ -36,31 +30,6 @@ export class App {
       }
     });
   }
-
-  /** Includes only pages that already exist. */
-  protected readonly liens = computed<Lien[]>(() => {
-    const account = this.session();
-    if (account?.mustChangePassword) return [];
-
-    const role = account?.role ?? '';
-    if (role === 'Client') {
-      return [{ url: '/historique-reservations', texte: 'Mes séances' }];
-    }
-
-    return STAFF_ROLES.includes(role)
-      ? [
-          { url: '/search-client', texte: 'Rechercher un client' },
-          { url: '/create-client-profile', texte: 'Nouveau client' },
-          ...(role === 'Admin'
-            ? [
-                { url: '/gestion/planning', texte: 'Planning' },
-                { url: '/justificatifs', texte: 'Justificatifs' },
-                { url: '/gestion/comptes', texte: 'Gestion des comptes' },
-              ]
-            : []),
-        ]
-      : [];
-  });
 
   protected deconnecter(): void {
     this.error.set('');

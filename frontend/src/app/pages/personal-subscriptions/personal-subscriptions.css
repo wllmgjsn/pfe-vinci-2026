@@ -112,6 +112,16 @@ dd {
     transform 160ms ease;
 }
 
+/* Separates the extension button from the admin buttons below it. */
+.extend-button + .ligne {
+  margin-top: 0.6rem;
+}
+
+/* Same gap above a single session's delete button. */
+.suppression-seance {
+  margin-top: 0.6rem;
+}
+
 .extend-button svg {
   width: 1rem;
   height: 1rem;

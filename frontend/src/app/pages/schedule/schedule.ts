@@ -100,6 +100,7 @@ function brusselsDay(value: Date): Date {
   imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, RouterLink],
   templateUrl: './schedule.html',
   styleUrls: ['./schedule.css', './schedule-calendar.css', './schedule-add-client.css'],
+  host: { class: 'schedule-page' },
 })
 export class Schedule implements OnInit {
   private readonly scheduleApi = inject(ScheduleApi);

@@ -2,17 +2,8 @@
   display: block;
 }
 
-/* Cover the space the shared main flex item leaves below short pages. */
-:host::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: #fff;
-  content: '';
-}
-
+/* The frosted panel itself comes from .catalogue in styles.css. */
 .catalogue {
-  background: #fff;
   padding: clamp(1.75rem, 4vw, 3.25rem) clamp(1rem, 5vw, 4.5rem);
 }
 
@@ -82,31 +73,6 @@ h1 span {
   transition: transform 300ms ease;
 }
 
-.mixed .art {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  background: var(--petrole);
-}
-
-.mixed .art img {
-  object-position: 55% center;
-}
-
-.plus {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  display: grid;
-  width: 2.4rem;
-  aspect-ratio: 1;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--fluo);
-  color: var(--petrole-fonce);
-  font-size: 1.5rem;
-  line-height: 1;
-  transform: translate(-50%, -50%);
-}
-
 .card-content {
   display: flex;
   flex: 1;
@@ -114,7 +80,7 @@ h1 span {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: clamp(1rem, 2vw, 1.35rem);
+  padding: var(--padding-carte);
 }
 
 h2 {

@@ -1,18 +1,17 @@
 <header>
-  <a class="marque" routerLink="/">
+  <a class="marque" [routerLink]="session() ? '/dashboard' : '/'">
     <img src="KINELINE-logo-vert.svg" alt="Kineline" />
     <small>Aqualine</small>
   </a>
   <nav aria-label="Navigation principale">
-    @if (!session()?.mustChangePassword) {
+    @if (session(); as user) {
+      <!-- The dashboard gathers the role's pages. -->
+      @if (!user.mustChangePassword) {
+        <a routerLink="/dashboard" routerLinkActive="actif" ariaCurrentWhenActive="page">Tableau de bord</a>
+      }
+    } @else {
       <a routerLink="/formules" routerLinkActive="actif" ariaCurrentWhenActive="page">Formules</a>
       <a routerLink="/horaires" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaires</a>
-    }
-    @if (session()) {
-      @for (lien of liens(); track lien.url) {
-        <a [routerLink]="lien.url" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ lien.texte }}</a>
-      }
-    } @else if (!session()?.mustChangePassword) {
       <div class="compte">
         <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
         <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>

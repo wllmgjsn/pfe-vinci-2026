@@ -1,15 +1,3 @@
-:host::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: #fff;
-  content: '';
-}
-
-.schedule-page {
-  padding: clamp(1.25rem, 3vw, 2.75rem) clamp(0.65rem, 4vw, 3rem) 2.75rem;
-  background: #fff;
-}
 
 .schedule-shell {
   max-width: 76rem;
@@ -25,11 +13,9 @@
   color: var(--petrole-fonce);
   font-size: clamp(2.15rem, 5vw, 4rem);
   font-weight: 600;
-  letter-spacing: -0.035em;
 }
 
-.schedule-heading span { color: var(--activity); }
-.schedule-heading p { margin: 0.35rem 0 1.15rem; color: var(--gris); }
+.schedule-heading p { margin: 0.35rem 0 1.15rem; color: var(--petrole-fonce); }
 
 .schedule-controls,
 .schedule-view-bar {
@@ -77,7 +63,7 @@
 .agenda {
   display: grid;
   align-items: start;
-  gap: clamp(0.85rem, 2.5vw, 1.6rem);
+  gap: clamp(0.85rem, 2.5vw, 1.75rem);
 }
 
 .calendrier,
@@ -100,7 +86,7 @@
 
 .mois strong {
   color: var(--petrole-fonce);
-  font: 600 clamp(1.03rem, 2.3vw, 1.45rem)/1.2 var(--titres);
+  font: 600 clamp(1.03rem, 2.3vw, 1.65rem)/1.2 var(--titres);
   text-transform: capitalize;
 }
 
@@ -115,11 +101,11 @@
 .week-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(0.12rem, 0.5vw, 0.4rem);
+  gap: clamp(0.12rem, 0.5vw, 0.45rem);
 }
 
 .jour-semaine,
-.week-empty { text-align: center; color: var(--gris); font-size: 0.8rem; }
+.week-empty { text-align: center; color: var(--gris); font-size: 0.85rem; }
 
 .jour,
 .creneau {
@@ -147,14 +133,14 @@
   padding: 0;
   list-style: none;
   color: var(--gris);
-  font-size: 0.8rem;
+  font-size: 0.88rem;
 }
 
 .legende li { display: flex; align-items: center; gap: 0.3rem; }
 
 .repere {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border: 1px solid var(--bord);
 }
 
@@ -168,20 +154,21 @@
 .creneaux {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
-  gap: 0.45rem;
+  gap: 0.6rem;
   margin-bottom: 0.8rem;
 }
 
-.creneau { display: grid; gap: 0.18rem; padding: 0.4rem 0.25rem; }
-.creneau strong { font-size: 1rem; }
+.creneau { display: grid; min-height: 3.4rem; gap: 0.18rem; padding: 0.4rem 0.25rem; }
+.creneau strong { font-size: 1.05rem; }
 .creneau span { font-size: 0.8rem; }
 .session-activity { display: block; color: var(--activity); font-weight: 600; }
-.session-status { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
+.session-status { display: flex; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
+.session-status .badge { max-width: 100%; }
 .schedule-page .booking-primary { background: var(--fluo); border-color: var(--fluo); color: var(--petrole-fonce); }
 .schedule-page .booking-primary:disabled { background: #f0f3f2; border-color: var(--bord); }
 
 @media (min-width: 860px) {
-  .agenda:not(.week-view) { grid-template-columns: minmax(22rem, 0.76fr) minmax(0, 1fr); }
+  .agenda:not(.week-view) { grid-template-columns: minmax(22rem, 0.87fr) minmax(0, 1fr); }
 }
 
 @media (min-width: 1024px) {

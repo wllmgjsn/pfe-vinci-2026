@@ -34,16 +34,9 @@
       @if (passwordChangeError()) {
         <p class="feedback error" role="alert">{{ passwordChangeError() }}</p>
       }
-      @if (passwordChangeMessage()) {
-        <p class="feedback" role="status">{{ passwordChangeMessage() }}</p>
-      }
     </section>
-  } @else {
-    <app-welcome [firstName]="account.firstName" [role]="account.role" />
-    @if (passwordChangeMessage()) {
-      <p class="feedback" role="status" style="text-align: center">{{ passwordChangeMessage() }}</p>
-    }
   }
+  <!-- Other signed-in users are sent to /dashboard. -->
 } @else {
   <section class="card" aria-labelledby="login-title">
     <h1 id="login-title">Se connecter</h1>
