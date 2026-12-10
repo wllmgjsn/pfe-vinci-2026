@@ -220,7 +220,7 @@ describe('Parcours du compte', () => {
       .flush({ firstName: 'Camille', role: 'Client' });
     await login;
 
-    await router.navigateByUrl('/formules/aquagym');
+    await router.navigateByUrl('/formules/aquabike');
     fixture.detectChanges();
 
     http.expectNone('/api/auth/session');
@@ -236,6 +236,17 @@ describe('Parcours du compte', () => {
       },
       {
         id: 2,
+        name: '5 Aquabike + 5 Aquapower - 15 semaines',
+        activityType: 'Aquabike',
+        secondaryActivityType: 'Aquapower',
+        secondarySessionCount: 5,
+        sessionCount: 10,
+        validityDuration: 15,
+        durationUnit: 'Week',
+        price: 130,
+      },
+      {
+        id: 3,
         name: 'Aquagym - 10 séances',
         activityType: 'Aquagym',
         sessionCount: 10,
@@ -244,7 +255,7 @@ describe('Parcours du compte', () => {
         price: 100,
       },
       {
-        id: 3,
+        id: 4,
         name: 'Aquapower - 10 séances',
         activityType: 'Aquapower',
         sessionCount: 10,
@@ -258,14 +269,15 @@ describe('Parcours du compte', () => {
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquagym');
-    expect(page.querySelector('h1')?.textContent).toContain('Les formules Aquagym');
+    expect(page.querySelector('.eyebrow')?.textContent).toContain('Aquabike');
+    expect(page.querySelector('h1')?.textContent).toContain('Les formules Aquabike');
     expect(page.querySelector<HTMLAnchorElement>('.back-link')?.getAttribute('href')).toBe('/formules');
     expect(page.querySelectorAll('.plan-card')).toHaveLength(1);
-    expect(page.textContent).toContain('Aquagym - 10 séances');
-    expect(page.textContent).not.toContain('Aquabike - 10 séances');
+    expect(page.textContent).toContain('Aquabike - 10 séances');
+    expect(page.textContent).not.toContain('5 Aquabike + 5 Aquapower');
+    expect(page.textContent).not.toContain('Aquagym - 10 séances');
     expect(page.textContent).not.toContain('Aquapower - 10 séances');
-    expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/2/achat');
+    expect(page.querySelector<HTMLAnchorElement>('.choose')?.getAttribute('href')).toBe('/formules/1/achat');
   });
 
   it('affiche les packs mixtes dans leur rubrique dédiée avec leur répartition', async () => {
