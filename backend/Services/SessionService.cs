@@ -414,10 +414,9 @@ public class SessionService
 
         SubscriptionPeriod.Apply(eligibleSubscription, fit!, today);
         eligibleSubscription.UseSession(session.ActivityType);
-        await NotificationCenter.NotifyClientAsync(
+        NotificationCenter.Notify(
             _db, clientId,
-            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.",
-            cancellationToken);
+            $"Vous avez été inscrit à la séance de {session.ActivityType} du {GetSessionDateTime(session.StartsAt):dd'/'MM'/'yyyy HH:mm}.");
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
