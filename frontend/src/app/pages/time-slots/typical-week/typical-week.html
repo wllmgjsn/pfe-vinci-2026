@@ -1,0 +1,99 @@
+<div class="navigation-jour">
+  <button type="button" class="fleche" aria-label="Jour précédent" [disabled]="mobileDay() === 0" (click)="moveDay(-1)">
+    ‹
+  </button>
+  <strong aria-live="polite">{{ mobileLabel() }}</strong>
+  <button type="button" class="fleche" aria-label="Jour suivant" [disabled]="mobileDay() === 6" (click)="moveDay(1)">
+    ›
+  </button>
+</div>
+
+<div class="semaine" [style.--creneau]="color()" [style.--heure]="60 * minutePx + 'px'">
+  <div class="coin"></div>
+  @for (column of columns(); track column.value; let i = $index) {
+    <div class="entete" [class.courant]="i === mobileDay()">
+      <abbr [title]="column.label">{{ column.short }}</abbr>
+      <button
+        type="button"
+        class="ajout"
+        [attr.aria-label]="'Ajouter un créneau le ' + column.label.toLowerCase()"
+        [disabled]="disabled()"
+        (click)="addFromKeyboard(column.value)"
+      >
+        +
+      </button>
+    </div>
+  }
+
+  <div class="heures" [style.height.px]="range().height">
+    @for (h of hours(); track h.text) {
+      <span [style.top.px]="h.top">{{ h.text }}</span>
+    }
+  </div>
+  @for (column of columns(); track column.value; let i = $index) {
+    <div
+      class="jour"
+      [class.courant]="i === mobileDay()"
+      [class.inactif]="disabled()"
+      [style.height.px]="range().height"
+      (click)="addAt(column.value, $event)"
+    >
+      @for (placed of column.slots; track placed.slot.id) {
+        @if (placed.own) {
+          <button
+            type="button"
+            class="creneau"
+            [attr.data-creneau]="placed.slot.id"
+            [style.top.px]="placed.top"
+            [style.height.px]="blockHeight"
+            [attr.aria-label]="placed.label"
+            [attr.aria-haspopup]="'menu'"
+            [attr.aria-expanded]="menu()?.slot === placed.slot"
+            [disabled]="disabled()"
+            (click)="openMenu(placed.slot, $event)"
+          >
+            <app-closure-icon [target]="placed.slot.activityType" />
+            <span>{{ placed.time }}</span>
+          </button>
+        } @else {
+          <div
+            class="occupe"
+            [style.top.px]="placed.top"
+            [style.height.px]="blockHeight"
+            [title]="placed.label"
+            (click)="stop($event)"
+          ></div>
+        }
+      }
+    </div>
+  }
+</div>
+
+@if (menu(); as m) {
+  <div
+    class="menu-creneau"
+    role="menu"
+    aria-label="Actions sur le créneau"
+    [style.top.px]="m.top"
+    [style.left.px]="m.left"
+    (click)="stop($event)"
+  >
+    <button type="button" role="menuitem" class="action" (click)="choose('edit', m.slot)">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+        <path d="M13.5 6.5l4 4" />
+      </svg>
+      Modifier
+    </button>
+    <button type="button" role="menuitem" class="action danger" (click)="choose('remove', m.slot)">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 7h16" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+        <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+      </svg>
+      Supprimer
+    </button>
+  </div>
+}
