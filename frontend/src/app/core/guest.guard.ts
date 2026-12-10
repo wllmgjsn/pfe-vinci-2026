@@ -5,13 +5,13 @@ import { AccountApi } from './account-api.service';
 
 export const LOGGED_OUT = 'logged-out';
 
-/** Restricts the page to guests. Signed-in users are redirected to the welcome screen. */
+/** Restricts the page to guests. Signed-in users are redirected to their dashboard. */
 export const guestGuard: CanActivateFn = () => {
   const router = inject(Router);
   // Skip the server request immediately after signing out.
   if (router.currentNavigation()?.extras.info === LOGGED_OUT) return true;
 
-  const welcome = router.parseUrl('/connexion');
+  const welcome = router.parseUrl('/dashboard');
   return inject(AccountApi).session().pipe(
     timeout(5000),
     map(() => welcome),

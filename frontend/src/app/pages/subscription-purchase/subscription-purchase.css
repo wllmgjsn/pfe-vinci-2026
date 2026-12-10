@@ -21,7 +21,7 @@ h1 {
 .purchase-card {
   display: grid;
   gap: 0.9rem;
-  padding: clamp(1.15rem, 3vw, 1.6rem);
+  padding: var(--padding-carte);
   border: 1px solid #d6e8e8;
   border-top: 4px solid var(--fluo);
   border-radius: 16px;

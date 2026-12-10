@@ -2,17 +2,8 @@
   display: block;
 }
 
-/* Cover the space the shared main flex item leaves below short pages. */
-:host::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: #fff;
-  content: '';
-}
-
+/* The frosted panel itself comes from .catalogue in styles.css. */
 .catalogue {
-  background: #fff;
   padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 5vw, 4.5rem) clamp(1.75rem, 4vw, 3rem);
 }
 
@@ -87,7 +78,7 @@ h1 {
 .plan-card,
 .message {
   min-width: 0;
-  padding: clamp(0.9rem, 2vw, 1.35rem);
+  padding: var(--padding-carte);
   border: 1px solid var(--bord);
   border-radius: 1.4rem;
   background: #fff;
@@ -104,26 +95,6 @@ h1 {
 
 .plan-card.mixed {
   border-color: #9abfbc;
-}
-
-.plan-card.annual {
-  border-inline-start: 4px solid var(--petrole);
-  background: #f5f9f8;
-}
-
-@media (min-width: 720px) {
-  .plan-card.annual {
-    grid-column: 1 / -1;
-    grid-row: span 1;
-    grid-template-columns: minmax(0, 1.25fr) auto minmax(9rem, 1fr) auto;
-    grid-template-rows: auto;
-    align-items: center;
-    gap: clamp(0.75rem, 2vw, 1.5rem);
-  }
-
-  .annual .choose {
-    align-self: center;
-  }
 }
 
 h2 {

@@ -129,7 +129,7 @@ export class SubscriptionPlans implements OnInit {
       if (requestId === this.requestId) {
         this.plans.set(plans.filter((plan) => category === 'Mixed'
           ? Boolean(plan.secondaryActivityType)
-          : plan.activityType === category));
+          : plan.activityType === category && !plan.secondaryActivityType));
       }
     } catch (error) {
       if (requestId === this.requestId) {

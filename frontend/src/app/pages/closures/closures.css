@@ -109,7 +109,7 @@ button.aujourdhui {
 
 .calendrier {
   margin-bottom: 0.75rem;
-  padding: 1rem 1.25rem;
+  padding: var(--padding-carte);
   border: 1px solid var(--fermeture-separateur);
   border-radius: var(--fermeture-rayon-carte);
   background: #fff;

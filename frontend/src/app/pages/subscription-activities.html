@@ -15,13 +15,12 @@
           [attr.aria-describedby]="'description-' + activity.path"
         >
           <div class="art">
-            @if (activity.path === 'mixtes') {
-              <img src="/accueil/aquabike.svg" width="400" height="300" alt="" />
-              <img src="/accueil/aquapower.svg" width="400" height="300" alt="" />
-              <span class="plus" aria-hidden="true">+</span>
-            } @else {
-              <img [src]="'/accueil/' + activity.path + '.svg'" width="400" height="300" alt="" />
-            }
+            <img
+              [src]="'/accueil/' + (activity.path === 'mixtes' ? 'packs' : activity.path) + '.svg'"
+              width="400"
+              height="300"
+              alt=""
+            />
           </div>
           <div class="card-content">
             <div>

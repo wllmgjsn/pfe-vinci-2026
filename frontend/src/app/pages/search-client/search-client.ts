@@ -9,16 +9,7 @@ import { ClientApi, ClientSearchResult } from '../../core/client-api.service';
 @Component({
   imports: [RouterLink],
   templateUrl: './search-client.html',
-  styles: `
-    a.carte {
-      display: block;
-      color: inherit;
-      text-decoration: none;
-    }
-    a.carte:hover {
-      border-color: var(--petrole);
-    }
-  `,
+  styleUrl: './search-client.css',
   host: { class: 'account-card' },
 })
 export class SearchClient {
@@ -29,6 +20,8 @@ export class SearchClient {
   protected readonly results = signal<ClientSearchResult[] | null>(null);
   protected readonly pending = signal(false);
   protected readonly error = signal('');
+  /** Shows the clear button once something is typed. */
+  protected readonly hasQuery = signal(false);
 
   constructor() {
     this.queries
@@ -62,6 +55,22 @@ export class SearchClient {
   }
 
   protected search(query: string): void {
+    this.hasQuery.set(query !== '');
     this.queries.next(query);
+  }
+
+  protected clear(input: HTMLInputElement): void {
+    input.value = '';
+    this.search('');
+    input.focus();
+  }
+
+  protected initials(client: ClientSearchResult): string {
+    return (client.firstName.charAt(0) + client.lastName.charAt(0)) || '?';
+  }
+
+  /** Spreads the dashboard's three gradients across clients, always the same one for a given client. */
+  protected tint(id: number): string {
+    return ['petrole', 'lagon', 'profond'][id % 3];
   }
 }

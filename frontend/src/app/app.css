@@ -116,10 +116,12 @@ main {
   width: calc(100% - 1.5rem);
   max-width: 64rem;
   margin: 1.5rem auto;
-  padding: 1.5rem 1rem 5rem;
-  /* A light panel keeps text legible over the image and makes the white cards stand out. */
-  border-radius: 1rem;
-  background: #e8efee;
+  padding: var(--padding-panneau);
+  /* A frosted panel keeps text legible over the image and makes the white cards stand out. */
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond-page);
+  box-shadow: var(--verre-ombre);
 }
 
 .toast {
