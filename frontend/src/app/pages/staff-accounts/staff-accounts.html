@@ -1,6 +1,6 @@
 <h1>Gestion des comptes du personnel</h1>
 <p class="discret">
-  Créez et gérez les comptes Admin et Student. Vous pourrez réactiver un compte désactivé ultérieurement.
+  Créez et gérez les comptes Admin et Étudiant. Vous pourrez réactiver un compte désactivé ultérieurement.
 </p>
 
 @if (error()) {
@@ -70,7 +70,7 @@
           (ngModelChange)="identityChanged()"
           required
         >
-          <option value="Student">Student</option>
+          <option value="Student">Étudiant</option>
           <option value="Admin">Admin</option>
         </select>
       </label>
@@ -82,7 +82,7 @@
       </button>
     } @else {
       <p class="discret">Étape 2 sur 2 : vérification de l’adresse e-mail</p>
-      <p>Compte {{ role === 'Admin' ? 'Admin' : 'Student' }} pour {{ firstName }} {{ lastName }}.</p>
+      <p>Compte {{ accountRoleLabel(role) }} pour {{ firstName }} {{ lastName }}.</p>
       <label>
         Adresse e-mail à confirmer
         <input
@@ -132,7 +132,7 @@
   @if (loading()) {
     <p role="status">Chargement des comptes…</p>
   } @else if (accounts().length === 0) {
-    <p class="discret">Aucun compte Admin ou Student.</p>
+    <p class="discret">Aucun compte Admin ou Étudiant.</p>
   } @else {
     <div class="defilement">
       <table>
