@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { STAFF_ROLES } from '../../../core/staff.guard';
+import { PlanningCoverageBanner } from '../../../shared/planning-coverage-banner/planning-coverage-banner';
 
 /** Kineline tints for the icon square. */
 export type Teinte = 'petrole' | 'lagon' | 'profond' | 'fluo';
@@ -87,7 +88,7 @@ export function tuilesPour(role: string): Tuile[] {
 /** Grid of app-style tiles that replaces the header links once signed in. */
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink],
+  imports: [PlanningCoverageBanner, RouterLink],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
   host: { '[class.anime]': 'animated()' },

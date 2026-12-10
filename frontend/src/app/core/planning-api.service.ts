@@ -33,10 +33,24 @@ export interface PlanningProposal {
   sessions: PlannedSession[];
 }
 
+/**
+ * UC46, response from GET /api/planning/coverage. coveredUntil is the date of the last session (null when there
+ * is none), requiredUntil is today + the booking horizon. Dates use "yyyy-MM-dd".
+ */
+export interface PlanningCoverage {
+  coveredUntil: string | null;
+  requiredUntil: string;
+  isSufficient: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PlanningApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/planning';
+
+  coverage(): Observable<PlanningCoverage> {
+    return this.http.get<PlanningCoverage>(`${this.baseUrl}/coverage`);
+  }
 
   propose(weeks: number): Observable<PlanningProposal> {
     return this.http.get<PlanningProposal>(`${this.baseUrl}/proposal`, { params: { weeks } });

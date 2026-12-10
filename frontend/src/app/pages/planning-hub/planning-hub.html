@@ -1,5 +1,7 @@
 <h1>Planning</h1>
 
+<app-planning-coverage-banner />
+
 <div class="ligne onglets" role="tablist" aria-label="Planning">
   @for (t of tabs; track t.id) {
     <button
@@ -8,7 +10,7 @@
       [class.accent]="t.id === tab()"
       [class.secondaire]="t.id !== tab()"
       [attr.aria-selected]="t.id === tab()"
-      (click)="tab.set(t.id)"
+      (click)="select(t.id)"
     >
       {{ t.label }}
     </button>

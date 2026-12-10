@@ -17,10 +17,16 @@ public static class PlanningEndpoints
             .WithTags("Planning");
 
         group.MapGet("/proposal", Propose);
+        group.MapGet("/coverage", GetCoverage);
         group.MapPost("/", Save);
 
         return endpoints;
     }
+
+    private static async Task<IResult> GetCoverage(
+        PlanningCoverageService coverageService,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await coverageService.GetCoverageAsync(cancellationToken));
 
     private static async Task<IResult> Propose(
         SessionGenerator generator,
