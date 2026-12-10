@@ -396,6 +396,11 @@ describe('Horaire - participants', () => {
     expect(dialog.querySelector('.dialog-session-meta')?.textContent).toContain('à');
     expect(dialog.textContent).toContain('2 participants');
     expect(dialog.textContent).toContain('Confirmer l’annulation de la séance');
+    expect(dialog.textContent).toContain('séances recréditées (séances uniques remboursées)');
+    const listedBefore = Array.from(dialog.querySelectorAll('.cancellation-participant-list li')).map((li) =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(listedBefore).toEqual(['Camille Dupont 10 séances', 'Alex Martin 10 séances']);
 
     const confirmButton = dialog.querySelector<HTMLButtonElement>(
       '.cancel-session-confirm-button',
@@ -416,7 +421,7 @@ describe('Horaire - participants', () => {
     cancellationRequest.flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
 
-    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectNone({ method: 'GET', url: '/api/sessions/17/participants' });
     http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
       {
         id: 17,
@@ -431,15 +436,129 @@ describe('Horaire - participants', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(dialog.textContent).toContain(
-      'a été annulée et les crédits correspondants ont été restitués',
-    );
+    expect(dialog.textContent).toContain('La séance a été annulée. 2 participants prévenus.');
+    expect(dialog.textContent).toContain('2 participants');
+    expect(dialog.querySelectorAll('.cancellation-participant-list li').length).toBe(2);
     expect(page.textContent).toContain('Annulée');
     expect(page.textContent).toContain('Coach malade');
     dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
     fixture.detectChanges();
     expect(page.querySelector('dialog.cancellation-dialog')).toBeNull();
   });
+
+  it('bloque Échap et le fond pendant l’annulation, puis remplace le formulaire si la séance est déjà annulée', async () => {
+    await loginAsAdmin();
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(5, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.cancel-session-button')!.click();
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector<HTMLDialogElement>('dialog.cancellation-dialog[open]')!;
+    expect(dialog.textContent).toContain('0 participant');
+    expect(dialog.textContent).not.toContain('0 participants');
+    expect(dialog.textContent).toContain('Aucun participant n’est inscrit à cette séance.');
+    expect(dialog.querySelector('.cancellation-participant-list')).toBeNull();
+
+    const reason = dialog.querySelector<HTMLTextAreaElement>('#cancellation-reason')!;
+    reason.value = 'Coach malade';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('.cancel-session-confirm-button')!.click();
+    fixture.detectChanges();
+
+    const escape = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(escape);
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(dialog.hasAttribute('open')).toBe(true);
+
+    http.expectOne({ method: 'POST', url: '/api/sessions/17/cancel' }).flush(
+      { code: 'session_already_cancelled' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      { id: 17, activityType: 'Aquabike', startsAt, maxParticipants: 5, remainingPlaces: 5, status: 'Cancelled', cancellationReason: 'Autre motif' },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Cette séance est déjà annulée.');
+    expect(dialog.querySelector('#cancellation-reason')).toBeNull();
+    expect(Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent?.trim())).toContain('Fermer');
+    expect(page.textContent).toContain('Autre motif');
+  });
+
+  it('ignore une réponse d’annulation arrivée après la fermeture de la fenêtre', async () => {
+    await loginAsAdmin();
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(5, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.cancel-session-button')!.click();
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector<HTMLDialogElement>('dialog.cancellation-dialog[open]')!;
+    const reason = dialog.querySelector<HTMLTextAreaElement>('#cancellation-reason')!;
+    reason.value = 'Coach malade';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('.cancel-session-confirm-button')!.click();
+    dialog.close();
+    fixture.detectChanges();
+
+    http.expectOne({ method: 'POST', url: '/api/sessions/17/cancel' }).flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    http.expectNone({ method: 'GET', url: '/api/sessions' });
+    expect(page.querySelector('dialog.cancellation-dialog')).toBeNull();
+  });
+
+  it('ne propose pas « Voir les participants » sur une séance annulée, mais garde le badge et le motif', async () => {
+    await loginAsAdmin();
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        maxParticipants: 5,
+        remainingPlaces: 5,
+        status: 'Cancelled',
+        cancellationReason: 'Panne de chauffage',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const card = page.querySelector('.session-card')!;
+    expect(card.querySelector('.participant-button')).toBeNull();
+    expect(card.querySelector('.cancel-session-button')).toBeNull();
+    expect(card.querySelector('.session-card-actions')).toBeNull();
+    expect(card.textContent).toContain('Annulée');
+    expect(card.textContent).toContain('Panne de chauffage');
+  });
+
+  async function loginAsAdmin(): Promise<void> {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({ firstName: 'Ada', role: 'Admin' });
+    await login;
+  }
 
   it('permet à un administrateur de retirer un participant et actualise la séance', async () => {
     const login = firstValueFrom(

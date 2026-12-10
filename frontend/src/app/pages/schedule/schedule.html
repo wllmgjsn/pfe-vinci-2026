@@ -198,9 +198,9 @@
                     </p>
                   }
                 }
-                @if (canViewParticipants() || canCancelSession(s)) {
+                @if ((canViewParticipants() && s.status !== 'Cancelled') || canCancelSession(s)) {
                   <div class="session-card-actions">
-                    @if (canViewParticipants()) {
+                    @if (canViewParticipants() && s.status !== 'Cancelled') {
                       <button type="button" class="participant-button" (click)="viewParticipants(s)">
                         <svg
                           class="participant-icon"
@@ -692,6 +692,7 @@
     class="participants-dialog cancellation-dialog"
     aria-labelledby="cancellation-title"
     (click)="closeCancellationOnBackdrop($event)"
+    (cancel)="preventCancellationCloseWhileLoading($event)"
     (close)="onCancellationDialogClosed()"
   >
     <header class="dialog-header">
@@ -730,15 +731,31 @@
             </button>
           </div>
         } @else {
-          <span>
-            {{ cancellationParticipants().length }}
-            participant{{ cancellationParticipants().length === 1 ? '' : 's' }}
-          </span>
+          <span>{{ participantCount(cancellationParticipants().length) }}</span>
+          @if (cancellationParticipants().length > 0) {
+            <ul class="cancellation-participant-list" aria-label="Participants concernés par l’annulation">
+              @for (participant of cancellationParticipants(); track participant.clientId) {
+                <li>
+                  <span class="cancellation-participant-name">
+                    {{ participant.firstName }} {{ participant.lastName }}
+                  </span>
+                  <span class="cancellation-participant-plan">{{ participant.subscriptionPlanName }}</span>
+                </li>
+              }
+            </ul>
+          }
         }
       </div>
 
       @if (cancellationCompleted()) {
-        <p class="badge ok" role="status">{{ cancellationNotice() }}</p>
+        <p
+          class="badge"
+          [class.ok]="!cancellationNoticeIsError()"
+          [class.non]="cancellationNoticeIsError()"
+          role="status"
+        >
+          {{ cancellationNotice() }}
+        </p>
         <div class="client-add-actions">
           <button type="button" class="secondaire" (click)="cancelSessionCancellation()">
             Fermer
@@ -748,8 +765,12 @@
         <section class="add-client-panel cancellation-panel" aria-label="Confirmer l’annulation">
           <h3>Confirmer l’annulation de la séance</h3>
           <p class="discret">
-            Les réservations seront annulées et les crédits correspondants restitués. Les
-            abonnements en cours des inscrits seront prolongés d’une semaine.
+            @if (cancellationParticipants().length === 0) {
+              Aucun participant n’est inscrit à cette séance.
+            } @else {
+              Les réservations seront annulées et les séances recréditées (séances uniques remboursées).
+              Les packs déjà commencés seront prolongés d’une semaine.
+            }
           </p>
           <label class="client-search-field" for="cancellation-reason">
             Motif (obligatoire)

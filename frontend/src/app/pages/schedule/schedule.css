@@ -211,6 +211,36 @@ h2::first-letter {
   flex: 1 1 100%;
 }
 
+.cancellation-participant-list {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 0.1rem;
+  max-height: 12rem;
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--bord);
+  list-style: none;
+}
+
+.cancellation-participant-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 0.75rem;
+  padding: 0.3rem 0;
+  font-size: 0.9rem;
+}
+
+.cancellation-participant-name {
+  font-weight: 600;
+}
+
+.cancellation-participant-plan {
+  color: var(--gris);
+  font-size: 0.85rem;
+}
+
 .capacity-summary > div {
   display: grid;
   justify-items: center;
