@@ -17,6 +17,7 @@ public sealed class ClientReservationCancellationTests
     {
         await using var db = CreateDatabase();
         var (client, subscription, session, admin) = await SeedAsync(db, new DateTime(2026, 12, 10, 9, 0, 0));
+        db.ChangeTracker.Clear();
         var service = new SessionService(db, AtBrusselsTime(2026, 12, 9, 19, 59));
 
         var result = await service.CancelClientReservationAsync(
@@ -24,7 +25,7 @@ public sealed class ClientReservationCancellationTests
 
         Assert.Equal(CancelClientReservationStatus.Cancelled, result.Status);
         Assert.True(result.CreditRestored);
-        Assert.Equal(0, subscription.SessionsUsed);
+        Assert.Equal(0, (await db.Subscriptions.FindAsync(subscription.Id))!.SessionsUsed);
         Assert.Equal(ReservationStatus.Cancelled, (await db.Reservations.SingleAsync()).Status);
         var notification = Assert.Single(db.Notifications);
         Assert.Equal(admin.Id, notification.RecipientId);
