@@ -97,26 +97,6 @@ h1 {
   border-color: #9abfbc;
 }
 
-.plan-card.annual {
-  border-inline-start: 4px solid var(--petrole);
-  background: #f5f9f8;
-}
-
-@media (min-width: 720px) {
-  .plan-card.annual {
-    grid-column: 1 / -1;
-    grid-row: span 1;
-    grid-template-columns: minmax(0, 1.25fr) auto minmax(9rem, 1fr) auto;
-    grid-template-rows: auto;
-    align-items: center;
-    gap: clamp(0.75rem, 2vw, 1.5rem);
-  }
-
-  .annual .choose {
-    align-self: center;
-  }
-}
-
 h2 {
   margin: 0;
   color: inherit;
