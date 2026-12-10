@@ -1,19 +1,9 @@
 :host { display: block; }
 
-/* Covers the body wallpaper beneath short pages without affecting other routes. */
-:host::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: #fff;
-  content: '';
-}
 
 .review-page {
   padding: clamp(1.25rem, 3.8vw, 3.25rem) clamp(0.9rem, 4vw, 3.5rem) 2.5rem;
-  background: #fff;
-  color: #252b2b;
-  font: 400 0.94rem/1.5 Poppins, sans-serif;
+  color: var(--texte);
 }
 
 .review-shell { max-width: 77rem; margin-inline: auto; }
@@ -21,15 +11,13 @@
 .review-header h1,
 .review-card h2 {
   margin: 0;
-  color: #202827;
-  font-family: Poppins, sans-serif;
+  color: var(--petrole-fonce);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .review-header h1 {
   font-size: clamp(1.45rem, 3.3vw, 2.25rem);
-  letter-spacing: -0.035em;
 }
 
 .review-header p,
@@ -39,7 +27,7 @@
   color: var(--gris);
 }
 
-.review-header p { margin-top: 0.35rem; }
+.review-header p { margin-top: 0.35rem; color: var(--petrole-fonce); }
 
 .review-toolbar {
   display: flex;
@@ -54,7 +42,7 @@
 
 .queue-count { margin: 0; white-space: nowrap; }
 .queue-count strong { margin-inline-end: 0.15rem; color: var(--petrole); font-weight: 600; }
-.review-note { font-size: 0.84rem; }
+.review-note { color: var(--petrole-fonce); font-size: 0.84rem; }
 
 .review-state {
   margin: 1rem 0 0;
