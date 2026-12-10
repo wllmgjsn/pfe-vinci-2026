@@ -77,13 +77,13 @@ describe('ProfilePage client anonymization', () => {
     await fixture.whenStable();
     http.expectOne({ method: 'DELETE', url: '/api/clients/42' }).flush({
       code: 'anonymization_blocked',
-      blockers: [{ code: 'future_reservations', count: 2 }],
+      blockers: [{ code: 'justificatifs', count: 2 }],
     }, { status: 409, statusText: 'Conflict' });
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent)
-      .toContain('2 éléments : réservation(s) future(s)');
+      .toContain('2 éléments : justificatif(s)');
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 

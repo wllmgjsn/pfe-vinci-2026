@@ -121,7 +121,7 @@ export class ProfilePage implements OnInit {
     if (clientId === null || !this.canAnonymize() || this.deleting()) return;
 
     const confirmed = await this.ui.confirmer(
-      'Supprimer ce client et anonymiser ses données personnelles ? Cette action est irréversible.',
+      'Supprimer ce client ? Ses réservations à venir seront annulées et ses données personnelles anonymisées. Cette action est irréversible.',
       true,
     );
     if (!confirmed) return;
@@ -248,12 +248,8 @@ export class ProfilePage implements OnInit {
   private anonymizationBlockerMessage(code: string, count: number): string {
     const quantity = count === 1 ? '1 élément' : `${count} éléments`;
     switch (code) {
-      case 'future_reservations':
-        return `${quantity} : réservation(s) future(s) à traiter avant l’anonymisation.`;
       case 'justificatifs':
         return `${quantity} : justificatif(s) à traiter avant l’anonymisation.`;
-      case 'identifying_notifications':
-        return `${quantity} : notification(s) identifiante(s) à traiter avant l’anonymisation.`;
       default:
         return `${quantity} à traiter avant l’anonymisation.`;
     }
