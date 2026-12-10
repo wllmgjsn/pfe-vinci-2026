@@ -181,6 +181,7 @@ using (var scope = app.Services.CreateScope())
 if (app.Environment.IsDevelopment())
 {
     await DbSeeder.SeedAttendanceReservationAsync(app.Services);
+    await DbSeeder.SeedFullSessionAsync(app.Services);
 }
 
 app.UseHttpsRedirection();

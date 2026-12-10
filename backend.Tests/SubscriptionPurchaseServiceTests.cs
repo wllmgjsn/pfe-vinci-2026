@@ -184,6 +184,10 @@ public sealed class SubscriptionPurchaseServiceTests
     {
         await using var db = CreateDatabase();
         var client = await AddClientAsync(db);
+        client.Email = null;
+        client.PhoneNumber = "0470123456";
+        db.Users.Add(new User { Role = Role.Student, FirstName = "Sam", LastName = "Étudiant" });
+        await db.SaveChangesAsync();
         var plan = await AddPlanAsync(db, sessionCount: 10, weeks: 5);
         var oneOff = await AddPlanAsync(db, sessionCount: 1, weeks: 0);
         var session = await AddSessionAsync(db, daysAhead: 1);
@@ -201,6 +205,9 @@ public sealed class SubscriptionPurchaseServiceTests
         Assert.Equal(SubscriptionStatus.Active, saved[2].Status);
         Assert.Equal(Today.AddDays(1), saved[2].StartDate);
         Assert.Equal(Today.AddDays(1), saved[2].EndDate);
+        var notification = Assert.Single(db.Notifications);
+        Assert.Equal(client.Id, notification.RecipientId);
+        Assert.Contains("achat au comptoir", notification.Message);
     }
 
     [Fact]

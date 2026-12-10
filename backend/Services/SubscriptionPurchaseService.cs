@@ -229,10 +229,9 @@ public class SubscriptionPurchaseService
 
         // The client was not there to see it on screen.
         var method = request.PaymentMethod == PaymentMethod.Cash ? "en espèces" : "par carte";
-        await NotificationCenter.NotifyClientAsync(
+        NotificationCenter.Notify(
             _db, clientId,
-            $"Votre achat au comptoir a été enregistré (paiement {method}) : {string.Join(", ", purchased)}.",
-            cancellationToken);
+            $"Votre achat au comptoir a été enregistré (paiement {method}) : {string.Join(", ", purchased)}.");
         await _db.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
