@@ -67,7 +67,31 @@
   opacity: 0.65;
 }
 
-.cancellation-panel > p {
+.remove-participant-button {
+  min-height: 1.8rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid #e5b7b7;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #912d33;
+  font-size: 0.76rem;
+}
+
+.remove-participant-button:hover:not(:disabled) {
+  background: #fff1f1;
+}
+
+.remove-participant-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.removal-panel > p {
+  margin: 0;
+}
+
+.cancellation-panel > p,
+.removal-panel > p {
   margin: 0;
 }
 
@@ -234,7 +258,7 @@
 }
 
 .client-add-actions .accent {
-  border-color: var(--lime);
+  border-color: var(--fluo);
 }
 
 .empty-participants {

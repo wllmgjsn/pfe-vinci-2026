@@ -1,0 +1,74 @@
+:host {
+  display: block;
+}
+
+.entete {
+  margin-bottom: 0.5rem;
+}
+
+.mois {
+  font-family: var(--titres);
+  text-transform: capitalize;
+}
+
+.nav {
+  padding: 0.2rem 0.7rem;
+}
+
+.jours-mois {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.2rem;
+  justify-items: center;
+}
+
+.jour-semaine {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--gris);
+  text-transform: uppercase;
+}
+
+.jour {
+  width: 2.3rem;
+  height: 2.3rem;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texte);
+  font-weight: 400;
+}
+
+.jour:not(:disabled):hover {
+  border-color: var(--petrole);
+}
+
+.jour.aujourdhui {
+  border-color: var(--fluo);
+}
+
+.jour.plage {
+  background: rgb(168 234 8 / 0.35);
+  color: var(--petrole-fonce);
+}
+
+.jour.bord {
+  background: var(--petrole);
+  border-color: var(--petrole);
+  color: #fff;
+  font-weight: 600;
+}
+
+.jour.bloque {
+  background: repeating-linear-gradient(45deg, #e8e8e8 0 4px, #fff 4px 8px);
+  color: var(--gris);
+  text-decoration: line-through;
+  opacity: 1;
+}
+
+.resume {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+  color: var(--petrole);
+}

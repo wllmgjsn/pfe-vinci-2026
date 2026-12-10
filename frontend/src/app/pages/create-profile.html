@@ -1,35 +1,112 @@
 <section class="card" aria-labelledby="page-title">
   <h1 id="page-title">Nouveau client</h1>
-  <p class="intro">Crée le profil d’un client. Le prénom, le nom et l’e-mail sont obligatoires.</p>
+  <p class="intro">Le prénom et le nom sont obligatoires.</p>
 
-  <form #profileForm="ngForm" (ngSubmit)="create()">
+  <form (ngSubmit)="create()">
     <div class="name-fields">
       <label>
         Prénom
-        <input name="firstName" autocomplete="off" maxlength="50" required [(ngModel)]="profile.firstName" />
+        <input
+          name="firstName"
+          autocomplete="off"
+          maxlength="50"
+          required
+          [attr.aria-invalid]="!!fieldErrors().firstName"
+          [attr.aria-describedby]="fieldErrors().firstName ? 'firstName-error' : null"
+          [(ngModel)]="profile.firstName"
+          (ngModelChange)="clearError('firstName')"
+        />
+        @if (fieldErrors().firstName; as error) {
+          <small class="field-error" id="firstName-error">{{ error }}</small>
+        }
       </label>
       <label>
         Nom
-        <input name="lastName" autocomplete="off" maxlength="50" required [(ngModel)]="profile.lastName" />
+        <input
+          name="lastName"
+          autocomplete="off"
+          maxlength="50"
+          required
+          [attr.aria-invalid]="!!fieldErrors().lastName"
+          [attr.aria-describedby]="fieldErrors().lastName ? 'lastName-error' : null"
+          [(ngModel)]="profile.lastName"
+          (ngModelChange)="clearError('lastName')"
+        />
+        @if (fieldErrors().lastName; as error) {
+          <small class="field-error" id="lastName-error">{{ error }}</small>
+        }
       </label>
     </div>
 
     <label>
-      Date de naissance
-      <input name="birthDate" type="date" autocomplete="off" [(ngModel)]="profile.birthDate" />
+      Date de naissance <span class="hint">(optionnel)</span>
+      <input
+        name="birthDate"
+        type="date"
+        autocomplete="off"
+        [attr.aria-invalid]="!!fieldErrors().birthDate"
+        [attr.aria-describedby]="fieldErrors().birthDate ? 'birthDate-error' : null"
+        [(ngModel)]="profile.birthDate"
+        (ngModelChange)="clearError('birthDate')"
+      />
+      @if (fieldErrors().birthDate; as error) {
+        <small class="field-error" id="birthDate-error">{{ error }}</small>
+      }
     </label>
 
     <label>
-      Adresse
-      <input name="address" autocomplete="off" maxlength="255" [(ngModel)]="profile.address" />
+      Adresse <span class="hint">(optionnel)</span>
+      <input
+        name="address"
+        autocomplete="off"
+        maxlength="255"
+        [attr.aria-invalid]="!!fieldErrors().address"
+        [attr.aria-describedby]="fieldErrors().address ? 'address-error' : null"
+        [(ngModel)]="profile.address"
+        (ngModelChange)="clearError('address')"
+      />
+      @if (fieldErrors().address; as error) {
+        <small class="field-error" id="address-error">{{ error }}</small>
+      }
     </label>
 
     <label>
       Adresse e-mail
-      <input name="email" type="email" autocomplete="off" maxlength="255" required [(ngModel)]="profile.email" />
+      <input
+        name="email"
+        type="email"
+        autocomplete="off"
+        maxlength="255"
+        [attr.aria-invalid]="!!fieldErrors().email"
+        [attr.aria-describedby]="fieldErrors().email ? 'email-error client-contact-hint' : 'client-contact-hint'"
+        [(ngModel)]="profile.email"
+        (ngModelChange)="clearError('email')"
+      />
+      @if (fieldErrors().email; as error) {
+        <small class="field-error" id="email-error">{{ error }}</small>
+      }
     </label>
 
-    <button type="submit" [disabled]="profileForm.invalid || pending()">
+    <label>
+      Téléphone
+      <input
+        name="phoneNumber"
+        type="tel"
+        autocomplete="tel"
+        maxlength="20"
+        [attr.aria-invalid]="!!fieldErrors().phoneNumber"
+        [attr.aria-describedby]="fieldErrors().phoneNumber ? 'phoneNumber-error client-contact-hint' : 'client-contact-hint'"
+        [(ngModel)]="profile.phoneNumber"
+        (ngModelChange)="clearError('phoneNumber')"
+      />
+      @if (fieldErrors().phoneNumber; as error) {
+        <small class="field-error" id="phoneNumber-error">{{ error }}</small>
+      }
+    </label>
+
+    <p id="client-contact-hint" class="hint">Un seul des deux suffit : une adresse e-mail ou un numéro de téléphone.</p>
+
+    <button type="submit" [disabled]="pending()">
       {{ pending() ? 'Création en cours…' : 'Créer le profil' }}
     </button>
   </form>

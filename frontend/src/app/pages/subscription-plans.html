@@ -1,35 +1,81 @@
-<section aria-labelledby="plans-title">
-  <p class="eyebrow">Aquabike</p>
-  <h1 id="plans-title">Nos formules</h1>
-  <p class="intro">Découvrez les formules disponibles et choisissez celle qui vous convient.</p>
+<section class="accueil catalogue" aria-labelledby="plans-title">
+  <div class="shell">
+    <header>
+      <a class="back-link" routerLink="/formules">← Toutes les activités</a>
+      <h1 id="plans-title">
+        @if (activityType() !== 'Mixed') {
+          Les formules
+        }
+        <span class="eyebrow">{{ categoryLabel() }}</span>
+      </h1>
+    </header>
 
-  @if (loading()) {
-    <p class="message" role="status">Chargement des formules…</p>
-  } @else if (error()) {
-    <div class="message error" role="alert">
-      <p>{{ error() }}</p>
-      <button type="button" (click)="retry()">Réessayer</button>
-    </div>
-  } @else if (plans().length === 0) {
-    <p class="message" role="status">Aucune formule Aquabike n’est disponible pour le moment.</p>
-  } @else {
-    <div class="plans-grid">
-      @for (plan of plans(); track plan.id) {
-        <article class="plan-card">
-          <h2>{{ plan.name }}</h2>
-          <p class="price">{{ formatPrice(plan.price) }}</p>
-          <dl>
-            <div>
-              <dt>Séances incluses</dt>
-              <dd>{{ plan.sessionCount }}</dd>
-            </div>
-            <div>
-              <dt>Validité</dt>
-              <dd>{{ validityLabel(plan) }}</dd>
-            </div>
-          </dl>
-        </article>
+    <nav class="categories" aria-label="Catégories de formules">
+      @for (category of categories; track category.path) {
+        <a
+          [routerLink]="['/formules', category.path]"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+        >{{ category.name }}</a>
       }
-    </div>
-  }
+    </nav>
+
+    @if (loading()) {
+      <p class="message" role="status">Chargement des formules…</p>
+    } @else if (error()) {
+      <div class="message error">
+        <p role="alert">{{ error() }}</p>
+        <button class="choose" type="button" (click)="retry()">Réessayer</button>
+      </div>
+    } @else if (plans().length === 0) {
+      <p class="message" role="status">Aucune formule n’est disponible dans cette catégorie pour le moment.</p>
+    } @else {
+      <div class="plans-grid">
+        @for (plan of plans(); track plan.id) {
+          <article
+            class="plan-card"
+            [class.mixed]="plan.secondaryActivityType"
+          >
+            <h2>{{ plan.name }}</h2>
+
+            <div class="pricing">
+              <p class="price">{{ formatPrice(plan.price) }}</p>
+              @if (pricePerSession(plan); as unitPrice) {
+                <p class="unit-price">{{ unitPrice }} par séance</p>
+              }
+            </div>
+
+            <dl class="facts">
+              <div>
+                <dt>Séances incluses</dt>
+                <dd>{{ plan.sessionCount }}</dd>
+              </div>
+              <div>
+                <dt>Validité</dt>
+                <dd>{{ validityLabel(plan) }}</dd>
+              </div>
+              @if (allocationLabel(plan); as allocation) {
+                <div class="allocation">
+                  <dt>Répartition</dt>
+                  <dd>
+                    <div class="split" aria-hidden="true">
+                      <span></span>
+                      <span [style.width.%]="secondaryShare(plan)"></span>
+                    </div>
+                    {{ allocation }}
+                  </dd>
+                </div>
+              }
+            </dl>
+
+            @if (!isStaff()) {
+              <a class="choose" [routerLink]="choiceLink(plan)" [queryParams]="choiceQuery(plan)">
+                {{ choiceLabel(plan) }}
+              </a>
+            }
+          </article>
+        }
+      </div>
+    }
+  </div>
 </section>

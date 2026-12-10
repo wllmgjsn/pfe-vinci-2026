@@ -1,6 +1,85 @@
 @backend_HostAddress = http://localhost:5066
 
-GET {{backend_HostAddress}}/weatherforecast/
+### List sessions and get an ID for the participants requests below
+# Development seed creates a reservation for the first scheduled session.
+# @name getSessions
+GET {{backend_HostAddress}}/api/sessions
 Accept: application/json
 
 ###
+
+### Participants request without login: expected 401
+GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
+Accept: application/json
+
+###
+
+### Attendance update without login: expected 401
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/2147483647/attendance
+Content-Type: application/json
+
+{
+  "status": "Present"
+}
+
+###
+
+### Login as a seeded Student; REST Client keeps the authentication cookie for later requests
+# Use the credentials for a Student or Admin from appsettings.Development.json.
+POST {{backend_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "megane.walschot@student.kineline.be",
+  "password": "azertyuiop"
+}
+
+###
+
+### Participants request after login: expected 200 with the seeded participant
+# @name getParticipants
+GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
+Accept: application/json
+
+###
+
+### Mark the first participant as present: expected 204
+# Uses the reservation created by the Development seed.
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/{{getParticipants.response.body.$[0].clientId}}/attendance
+Content-Type: application/json
+
+{
+  "status": "Present"
+}
+
+###
+
+### Mark the first participant as absent: expected 204
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/{{getParticipants.response.body.$[0].clientId}}/attendance
+Content-Type: application/json
+
+{
+  "status": "Absent"
+}
+
+###
+
+### Check the participant status; the first participant should now be Absent
+GET {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants
+Accept: application/json
+
+###
+
+### Attendance update for a non-existent participant: expected 404
+PUT {{backend_HostAddress}}/api/sessions/{{getSessions.response.body.$[0].id}}/participants/2147483647/attendance
+Content-Type: application/json
+
+{
+  "status": "Present"
+}
+
+###
+
+### Non-existent session after login: expected 404
+GET {{backend_HostAddress}}/api/sessions/2147483647/participants
+Accept: application/json

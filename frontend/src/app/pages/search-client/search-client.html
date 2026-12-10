@@ -1,0 +1,79 @@
+<section class="card" aria-labelledby="page-title">
+  <h1 id="page-title">Rechercher un client</h1>
+  <p class="intro">Retrouvez un client par son prénom, son nom ou son e-mail.</p>
+
+  <div class="champ" [class.occupe]="pending()">
+    <svg class="loupe" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </svg>
+    <input
+      #query
+      type="search"
+      autocomplete="off"
+      maxlength="255"
+      placeholder="Prénom, nom ou e-mail"
+      aria-label="Prénom, nom ou e-mail"
+      (input)="search(query.value)"
+    />
+    @if (pending()) {
+      <span class="spinner" aria-hidden="true"></span>
+    } @else if (hasQuery()) {
+      <button type="button" class="effacer" aria-label="Effacer la recherche" (click)="clear(query)">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="feedback error" role="alert">{{ error() }}</p>
+  } @else if (pending()) {
+    <p class="statut" role="status">Recherche en cours…</p>
+  } @else if (results(); as clients) {
+    <p class="statut" role="status">
+      @switch (clients.length) {
+        @case (0) { Aucun client trouvé. }
+        @case (1) { 1 client trouvé }
+        @default { {{ clients.length }} clients trouvés }
+      }
+    </p>
+
+    @if (clients.length) {
+      <ul class="resultats">
+        @for (client of clients; track client.id; let i = $index) {
+          <li [style.--i]="i">
+            <a class="client" [routerLink]="['/clients', client.id]">
+              <span class="avatar" [class]="tint(client.id)" aria-hidden="true">{{ initials(client) }}</span>
+              <span class="identite">
+                <strong>{{ client.firstName }} {{ client.lastName }}</strong>
+                <span class="coordonnees">
+                  @if (client.email) {
+                    <span>{{ client.email }}</span>
+                  }
+                  @if (client.phoneNumber) {
+                    <span>{{ client.phoneNumber }}</span>
+                  }
+                </span>
+              </span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="vide">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4.5 4.5M8.5 11h5" />
+        </svg>
+        <p>Vérifiez l’orthographe ou essayez avec l’e-mail du client.</p>
+      </div>
+    }
+  } @else {
+    <p class="astuce">Les résultats s’affichent pendant que vous tapez.</p>
+  }
+</section>

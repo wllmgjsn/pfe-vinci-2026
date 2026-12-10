@@ -30,6 +30,10 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ActivityType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
@@ -46,6 +50,39 @@ namespace backend.Migrations
                         {
                             t.HasCheckConstraint("CK_Closure_Dates", "\"EndDate\" >= \"StartDate\"");
                         });
+                });
+
+            modelBuilder.Entity("backend.Models.Justificatif", b =>
+                {
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("Accepted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<byte[]>("Proof")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ProofContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ClientId", "SessionId");
+
+                    b.ToTable("Justificatifs");
                 });
 
             modelBuilder.Entity("backend.Models.Notification", b =>
@@ -87,8 +124,8 @@ namespace backend.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("SubscriptionId")
                         .HasColumnType("integer");
@@ -119,9 +156,6 @@ namespace backend.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
-                    b.Property<int?>("CoachId")
-                        .HasColumnType("integer");
-
                     b.Property<int>("MaxParticipants")
                         .HasColumnType("integer");
 
@@ -137,8 +171,6 @@ namespace backend.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CoachId");
 
                     b.HasIndex("StartsAt");
 
@@ -158,8 +190,14 @@ namespace backend.Migrations
                     b.Property<int>("ClientId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ClosureDays")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
+
+                    b.Property<bool>("HasCustomPeriod")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
@@ -175,6 +213,9 @@ namespace backend.Migrations
 
                     b.Property<DateTime>("PurchasedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SecondarySessionsUsed")
+                        .HasColumnType("integer");
 
                     b.Property<int>("SessionsUsed")
                         .HasColumnType("integer");
@@ -193,7 +234,10 @@ namespace backend.Migrations
 
                     b.HasIndex("PlanId");
 
-                    b.ToTable("Subscriptions");
+                    b.ToTable("Subscriptions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Subscription_SecondarySessionsUsed", "\"SecondarySessionsUsed\" >= 0 AND \"SecondarySessionsUsed\" <= \"SessionsUsed\"");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.SubscriptionPlan", b =>
@@ -226,6 +270,13 @@ namespace backend.Migrations
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)");
 
+                    b.Property<string>("SecondaryActivityType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("SecondarySessionCount")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SessionCount")
                         .HasColumnType("integer");
 
@@ -234,7 +285,10 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SubscriptionPlans");
+                    b.ToTable("SubscriptionPlans", t =>
+                        {
+                            t.HasCheckConstraint("CK_SubscriptionPlan_ActivityCredits", "(\"SecondaryActivityType\" IS NULL AND \"SecondarySessionCount\" = 0) OR (\"SecondaryActivityType\" IS NOT NULL AND \"SecondarySessionCount\" > 0 AND \"SecondarySessionCount\" < \"SessionCount\" AND \"SecondaryActivityType\" <> \"ActivityType\")");
+                        });
                 });
 
             modelBuilder.Entity("backend.Models.TimeSlot", b =>
@@ -255,15 +309,10 @@ namespace backend.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
-                    b.Property<int?>("DefaultCoachId")
-                        .HasColumnType("integer");
-
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time without time zone");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("DefaultCoachId");
 
                     b.ToTable("TimeSlots");
                 });
@@ -295,12 +344,28 @@ namespace backend.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsAnonymized")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("PasswordHash")
+                        .IsConcurrencyToken()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
@@ -320,8 +385,19 @@ namespace backend.Migrations
 
                     b.ToTable("Users", t =>
                         {
-                            t.HasCheckConstraint("CK_User_Contact", "\"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL");
+                            t.HasCheckConstraint("CK_User_Contact", "\"IsAnonymized\" OR \"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL");
                         });
+                });
+
+            modelBuilder.Entity("backend.Models.Justificatif", b =>
+                {
+                    b.HasOne("backend.Models.Reservation", "Reservation")
+                        .WithOne()
+                        .HasForeignKey("backend.Models.Justificatif", "ClientId", "SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Reservation");
                 });
 
             modelBuilder.Entity("backend.Models.Notification", b =>
@@ -364,17 +440,10 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Models.Session", b =>
                 {
-                    b.HasOne("backend.Models.User", "Coach")
-                        .WithMany()
-                        .HasForeignKey("CoachId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("backend.Models.TimeSlot", "TimeSlot")
                         .WithMany()
                         .HasForeignKey("TimeSlotId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Coach");
 
                     b.Navigation("TimeSlot");
                 });
@@ -396,16 +465,6 @@ namespace backend.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("Plan");
-                });
-
-            modelBuilder.Entity("backend.Models.TimeSlot", b =>
-                {
-                    b.HasOne("backend.Models.User", "DefaultCoach")
-                        .WithMany()
-                        .HasForeignKey("DefaultCoachId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("DefaultCoach");
                 });
 
             modelBuilder.Entity("backend.Models.Session", b =>

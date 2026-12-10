@@ -1,37 +1,123 @@
 <section class="card" aria-labelledby="page-title">
   <h1 id="page-title">Créer un compte</h1>
-  <p class="intro">Crée ton compte client pour accéder aux activités du centre.</p>
+  <p class="intro">Créez votre compte client pour accéder aux activités du centre.</p>
 
   <form (ngSubmit)="register()">
     <div class="name-fields">
       <label>
         Prénom
-        <input name="firstName" autocomplete="given-name" required [(ngModel)]="profile.firstName" />
+        <input
+          name="firstName"
+          autocomplete="given-name"
+          required
+          [attr.aria-invalid]="!!fieldErrors().firstName"
+          [attr.aria-describedby]="fieldErrors().firstName ? 'firstName-error' : null"
+          [(ngModel)]="profile.firstName"
+          (ngModelChange)="clearError('firstName')"
+        />
+        @if (fieldErrors().firstName; as error) {
+          <small class="field-error" id="firstName-error">{{ error }}</small>
+        }
       </label>
       <label>
         Nom
-        <input name="lastName" autocomplete="family-name" required [(ngModel)]="profile.lastName" />
+        <input
+          name="lastName"
+          autocomplete="family-name"
+          required
+          [attr.aria-invalid]="!!fieldErrors().lastName"
+          [attr.aria-describedby]="fieldErrors().lastName ? 'lastName-error' : null"
+          [(ngModel)]="profile.lastName"
+          (ngModelChange)="clearError('lastName')"
+        />
+        @if (fieldErrors().lastName; as error) {
+          <small class="field-error" id="lastName-error">{{ error }}</small>
+        }
       </label>
     </div>
 
     <label>
       Date de naissance
-      <input name="birthDate" type="date" autocomplete="bday" required [(ngModel)]="profile.birthDate" />
+      <input
+        name="birthDate"
+        type="date"
+        autocomplete="bday"
+        required
+        [attr.aria-invalid]="!!fieldErrors().birthDate"
+        [attr.aria-describedby]="fieldErrors().birthDate ? 'birthDate-error' : null"
+        [(ngModel)]="profile.birthDate"
+        (ngModelChange)="clearError('birthDate')"
+      />
+      @if (fieldErrors().birthDate; as error) {
+        <small class="field-error" id="birthDate-error">{{ error }}</small>
+      }
     </label>
 
     <label>
       Adresse
-      <input name="address" autocomplete="street-address" required [(ngModel)]="profile.address" />
+      <input
+        name="address"
+        autocomplete="street-address"
+        required
+        [attr.aria-invalid]="!!fieldErrors().address"
+        [attr.aria-describedby]="fieldErrors().address ? 'address-error' : null"
+        [(ngModel)]="profile.address"
+        (ngModelChange)="clearError('address')"
+      />
+      @if (fieldErrors().address; as error) {
+        <small class="field-error" id="address-error">{{ error }}</small>
+      }
     </label>
 
     <label>
       Adresse e-mail
-      <input name="email" type="email" autocomplete="email" required [(ngModel)]="profile.email" />
+      <input
+        name="email"
+        type="email"
+        autocomplete="email"
+        required
+        [attr.aria-invalid]="!!fieldErrors().email"
+        [attr.aria-describedby]="fieldErrors().email ? 'email-error' : null"
+        [(ngModel)]="profile.email"
+        (ngModelChange)="clearError('email')"
+      />
+      @if (fieldErrors().email; as error) {
+        <small class="field-error" id="email-error">{{ error }}</small>
+      }
+    </label>
+
+    <label>
+      Téléphone <span class="hint">(optionnel)</span>
+      <input
+        name="phoneNumber"
+        type="tel"
+        autocomplete="tel"
+        maxlength="20"
+        [attr.aria-invalid]="!!fieldErrors().phoneNumber"
+        [attr.aria-describedby]="fieldErrors().phoneNumber ? 'phoneNumber-error' : null"
+        [(ngModel)]="profile.phoneNumber"
+        (ngModelChange)="clearError('phoneNumber')"
+      />
+      @if (fieldErrors().phoneNumber; as error) {
+        <small class="field-error" id="phoneNumber-error">{{ error }}</small>
+      }
     </label>
 
     <label>
       Mot de passe <span class="hint">(8 caractères minimum)</span>
-      <input name="password" type="password" autocomplete="new-password" minlength="8" required [(ngModel)]="profile.password" />
+      <input
+        name="password"
+        type="password"
+        autocomplete="new-password"
+        required
+        [attr.aria-invalid]="!!fieldErrors().password"
+        [attr.aria-describedby]="fieldErrors().password ? 'password-error' : null"
+        [(ngModel)]="profile.password"
+        (ngModelChange)="clearError('password')"
+      />
+      @if (fieldErrors().password; as error) {
+        <small class="field-error" id="password-error">{{ error }}</small>
+      }
     </label>
 
     <button type="submit" [disabled]="pending()">
@@ -40,6 +126,6 @@
   </form>
 
   @if (message()) {
-    <p class="feedback" [class.error]="isError()" role="status">{{ message() }}</p>
+    <p class="feedback error" role="status">{{ message() }}</p>
   }
-</section>
+</section> 

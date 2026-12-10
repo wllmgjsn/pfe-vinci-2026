@@ -1,0 +1,227 @@
+/* Wider than the shared 560px account card, so each session reads comfortably. */
+:host.account-card {
+  width: min(100%, 48rem);
+}
+
+.intro {
+  margin-bottom: 1.5rem;
+  color: var(--gris);
+  font-size: 1.05rem;
+}
+
+.history-list {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reservation-section + .reservation-section {
+  margin-top: 2rem;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.15rem 1.4rem;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.session-details {
+  min-width: 0;
+}
+
+.cancel-reservation {
+  flex: none;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.6rem;
+  font-size: 0.95rem;
+  background: #fff;
+  color: var(--petrole-fonce);
+  cursor: pointer;
+}
+
+.cancel-reservation:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.session-details h3 {
+  margin: 0;
+  color: var(--petrole-fonce);
+  font-size: 1.25rem;
+}
+
+.reservation-section h2 {
+  margin: 0 0 0.9rem;
+  color: var(--petrole-fonce);
+  font-size: 1.45rem;
+}
+
+.history-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  font-size: 1.05rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Overrides the dark .card button hover style to keep these light buttons legible. */
+.history-toggle:hover:not(:disabled),
+.cancel-reservation:hover:not(:disabled) {
+  background: #f0f6f5;
+}
+
+.history-toggle svg {
+  flex: none;
+  transition: transform 0.35s ease;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.history-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* Transitioning from 0fr to 1fr expands the contents without measuring their height. */
+.history-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.35s ease,
+    opacity 0.35s ease,
+    visibility 0.35s;
+}
+
+.history-content.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
+.history-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-content,
+  .history-toggle svg {
+    transition: none;
+  }
+}
+
+.session-details p {
+  margin: 0.3rem 0 0;
+  font-size: 1.05rem;
+  color: var(--gris);
+  text-transform: capitalize;
+}
+
+.badge {
+  flex: none;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+}
+
+.badge.presence-inconnue {
+  border-color: #d7e3e3;
+  background: #f0f5f5;
+  color: #435b5b;
+}
+
+.badge.annulee {
+  border-color: #eadbdb;
+  background: #f7eeee;
+  color: #765555;
+}
+
+.badge.presente {
+  border-color: #d2e7d8;
+  background: #eff7f0;
+  color: #356748;
+}
+
+.badge.absente {
+  border-color: #eadfc9;
+  background: #f8f3e8;
+  color: #77633c;
+}
+
+.empty-state {
+  margin: 0;
+  padding: 2rem 1.25rem;
+  border: 1px dashed var(--bord);
+  border-radius: 1rem;
+  color: var(--gris);
+  font-size: 1.05rem;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .history-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .badge {
+    align-self: flex-start;
+  }
+}
+
+.status-block {
+  display: grid;
+  justify-items: end;
+  gap: 0.3rem;
+  text-align: right;
+}
+
+.status-block small {
+  color: var(--gris);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--petrole-fonce);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.justification-dialog form {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.justification-dialog label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.justification-dialog .hint {
+  margin: 0;
+  color: var(--gris);
+}

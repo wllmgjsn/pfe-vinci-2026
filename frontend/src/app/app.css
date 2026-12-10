@@ -25,7 +25,7 @@ header {
 }
 
 .marque span {
-  color: var(--lime);
+  color: var(--fluo);
 }
 
 .marque small {
@@ -38,7 +38,7 @@ header {
   display: block;
   width: 9rem;
   height: 2.5rem;
-  /* Rogne les marges vides du SVG. */
+  /* Crops the blank margins of the SVG. */
   object-fit: cover;
   object-position: center 58%;
 }
@@ -51,20 +51,13 @@ nav,
   gap: 0.25rem 0.5rem;
 }
 
-/* Prend la place restante pour que .compte puisse se coller à droite. */
+/* Fills the remaining space so .compte can sit at the right edge. */
 nav {
   flex: 1;
 }
 
 .compte {
   margin-left: auto;
-}
-
-/* Téléphone : le menu passe à la ligne, sous le logo. */
-@media (max-width: 600px) {
-  nav {
-    flex-basis: 100%;
-  }
 }
 
 nav a,
@@ -87,7 +80,7 @@ a.actif {
 }
 
 .pastille {
-  background: var(--lime);
+  background: var(--fluo);
   color: var(--petrole-fonce);
   border-radius: 999px;
   padding: 0 0.4rem;
@@ -95,11 +88,40 @@ a.actif {
   font-weight: 700;
 }
 
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem clamp(1rem, 4vw, 2.5rem);
+  background: var(--petrole-fonce);
+  color: #fff;
+  font-size: 0.85rem;
+}
+
+footer strong {
+  font-family: var(--titres);
+  font-weight: 600;
+}
+
+footer span {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
 main {
-  width: 100%;
+  /* Keeps the footer at the bottom of short pages. */
+  flex: 1;
+  width: calc(100% - 1.5rem);
   max-width: 64rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 5rem;
+  margin: 1.5rem auto;
+  padding: var(--padding-panneau);
+  /* A frosted panel keeps text legible over the image and makes the white cards stand out. */
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond-page);
+  box-shadow: var(--verre-ombre);
 }
 
 .toast {
@@ -130,6 +152,54 @@ main {
   padding: 0.35rem 0.7rem;
 }
 
+/* The first name fades into the profile button. */
+.compte a.profil {
+  position: relative;
+  display: inline-grid;
+  padding: 0;
+  overflow: hidden;
+  transition: background-color 0.3s ease;
+}
+
+.compte .profil > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+
+.profil-survol {
+  color: var(--petrole-fonce);
+  font-weight: 600;
+  opacity: 0;
+}
+
+.compte a.profil:hover,
+.compte a.profil:focus-visible {
+  background: var(--fluo);
+}
+
+.profil:hover .profil-nom,
+.profil:focus-visible .profil-nom {
+  opacity: 0;
+}
+
+.profil:hover .profil-survol,
+.profil:focus-visible .profil-survol {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compte a.profil,
+  .compte .profil > span {
+    transition: none;
+  }
+}
+
 .deconnexion {
   border: 0;
   border-radius: 999px;
@@ -154,4 +224,19 @@ main {
 .toast.erreur {
   background: var(--danger);
   color: #fff;
+}
+
+/* On phones, the logo, menu, and account controls sit on separate centred rows. */
+@media (max-width: 600px) {
+  header,
+  nav,
+  .compte {
+    justify-content: center;
+  }
+
+  nav,
+  .compte {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }

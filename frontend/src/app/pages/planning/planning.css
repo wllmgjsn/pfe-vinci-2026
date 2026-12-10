@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+h2::first-letter {
+  text-transform: uppercase;
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+.navigation {
+  margin: 1rem 0 0.5rem;
+}
+
+.actions {
+  margin-top: 1rem;
+}
+
+@media (max-width: 700px) {
+  .navigation {
+    flex-wrap: wrap;
+  }
+
+  .navigation strong {
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .navigation button {
+    flex: 1;
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .actions,
+  .actions .ligne {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+
+  dialog {
+    width: 95vw;
+    max-width: 95vw;
+  }
+}

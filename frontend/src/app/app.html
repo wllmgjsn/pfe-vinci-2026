@@ -1,16 +1,17 @@
 <header>
-  <a class="marque" routerLink="/">
+  <a class="marque" [routerLink]="session() ? '/dashboard' : '/'">
     <img src="KINELINE-logo-vert.svg" alt="Kineline" />
     <small>Aqualine</small>
   </a>
   <nav aria-label="Navigation principale">
-    <a routerLink="/formules" routerLinkActive="actif" ariaCurrentWhenActive="page">Formules</a>
-    <a routerLink="/horaire" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaire</a>
-    @if (session()) {
-      @for (lien of liens(); track lien.url) {
-        <a [routerLink]="lien.url" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ lien.texte }}</a>
+    @if (session(); as user) {
+      <!-- The dashboard gathers the role's pages. -->
+      @if (!user.mustChangePassword) {
+        <a routerLink="/dashboard" routerLinkActive="actif" ariaCurrentWhenActive="page">Tableau de bord</a>
       }
     } @else {
+      <a routerLink="/formules" routerLinkActive="actif" ariaCurrentWhenActive="page">Formules</a>
+      <a routerLink="/horaires" routerLinkActive="actif" ariaCurrentWhenActive="page">Horaires</a>
       <div class="compte">
         <a routerLink="/connexion" routerLinkActive="actif" ariaCurrentWhenActive="page">Se connecter</a>
         <a routerLink="/inscription" routerLinkActive="actif" ariaCurrentWhenActive="page">Créer un compte</a>
@@ -19,7 +20,21 @@
   </nav>
   @if (session(); as user) {
     <div class="compte">
-      <span>{{ user.firstName }}</span>
+      @if (user.mustChangePassword) {
+        <span>Changement de mot de passe requis</span>
+      } @else {
+        <app-notification-bell />
+      <a class="profil" routerLink="/profil" routerLinkActive="actif" ariaCurrentWhenActive="page" aria-label="Mon profil">
+          <span class="profil-nom">{{ user.firstName }}</span>
+          <span class="profil-survol" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" focusable="false">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7z" />
+            </svg>
+            Mon profil
+          </span>
+        </a>
+      }
       <button type="button" class="deconnexion" (click)="deconnecter()">Se déconnecter</button>
     </div>
   }
@@ -31,3 +46,34 @@
 <main>
   <router-outlet />
 </main>
+
+<footer>
+  <strong>Kineline <span>Aqualine</span></strong>
+  <small>© 2026 Kineline. Tous droits réservés.</small>
+</footer>
+
+@if (ui.message(); as m) {
+  <div class="toast" [class.erreur]="m.erreur" role="status">{{ m.texte }}</div>
+}
+
+<dialog
+  #dialogue
+  class="carte"
+  aria-labelledby="confirmation-question"
+  (close)="ui.repondre(dialogue.returnValue === 'confirmer')"
+>
+  <form method="dialog">
+    <p id="confirmation-question">{{ ui.confirmation()?.question }}</p>
+    <div class="ligne entre">
+      <button type="submit" value="annuler" class="secondaire" autofocus>Annuler</button>
+      <button
+        type="submit"
+        value="confirmer"
+        [class.accent]="!ui.confirmation()?.danger"
+        [class.danger]="ui.confirmation()?.danger"
+      >
+        Confirmer
+      </button>
+    </div>
+  </form>
+</dialog>

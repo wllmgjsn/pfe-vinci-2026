@@ -9,8 +9,9 @@ h2::first-letter {
 
 .session-card {
   display: grid;
-  gap: 0.75rem;
-  padding: 1rem 1.1rem;
+  gap: 0.9rem;
+  padding: 1.25rem 1.4rem;
+  font-size: 1.05rem;
 }
 
 .session-card-header {
@@ -21,7 +22,7 @@ h2::first-letter {
 }
 
 .session-card-header .prix {
-  font-size: 1.4rem;
+  font-size: 1.65rem;
 }
 
 .session-card-header .badge {
@@ -37,6 +38,48 @@ h2::first-letter {
 .session-card-actions button {
   width: auto;
   flex: 1 1 11rem;
+}
+
+.client-session-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.client-session-card .session-card-header {
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+
+.client-booking-actions {
+  align-items: center;
+}
+
+.client-booking-actions button {
+  flex: 0 1 auto;
+}
+
+.single-session-reuse {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.client-booking-actions .info {
+  flex: none;
+  width: 1.15rem;
+}
+
+.session-card-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-radius: 0.8rem;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .participant-button {
@@ -168,6 +211,36 @@ h2::first-letter {
   flex: 1 1 100%;
 }
 
+.cancellation-participant-list {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 0.1rem;
+  max-height: 12rem;
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--bord);
+  list-style: none;
+}
+
+.cancellation-participant-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 0.75rem;
+  padding: 0.3rem 0;
+  font-size: 0.9rem;
+}
+
+.cancellation-participant-name {
+  font-weight: 600;
+}
+
+.cancellation-participant-plan {
+  color: var(--gris);
+  font-size: 0.85rem;
+}
+
 .capacity-summary > div {
   display: grid;
   justify-items: center;
@@ -227,6 +300,40 @@ h2::first-letter {
   font-weight: 500;
 }
 
+.attendance-status {
+  margin-bottom: 0.4rem;
+}
+
+.attendance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.attendance-button {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.attendance-update-error {
+  margin: 0.75rem 0 0;
+  color: var(--danger);
+}
+
+.participant-error,
+.empty-participants {
+  padding: 0.85rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+  background: var(--fond);
+  text-align: center;
+}
+
+.participant-error p {
+  margin: 0 0 0.75rem;
+  color: var(--danger);
+}
+
 @media (max-width: 520px) {
   .participants-dialog {
     width: calc(100vw - 1rem);
@@ -250,6 +357,17 @@ h2::first-letter {
   .session-card-header .badge {
     max-width: 65%;
     text-align: right;
+  }
+
+  /* The header and buttons span the full width of the card. */
+  .client-session-card .session-card-header,
+  .client-booking-actions {
+    flex-basis: 100%;
+  }
+
+  .client-booking-actions {
+    align-items: stretch;
+    text-align: center;
   }
 
   .dialog-header h2 {
@@ -279,4 +397,36 @@ h2::first-letter {
   .participant-table {
     min-width: 35rem;
   }
+}
+
+.session-card.reservation-inactive {
+  background: #eef0ef;
+  border-color: #d7ddda;
+}
+
+.reservation-label {
+  color: #43504b;
+  font-weight: 600;
+}
+
+.choice-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.choice-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+}
+
+.choice-option > span {
+  display: grid;
+  gap: 0.2rem;
 }

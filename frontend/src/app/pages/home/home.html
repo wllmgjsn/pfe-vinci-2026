@@ -1,0 +1,101 @@
+<div class="accueil accueil-public">
+  <div class="page-shell">
+    <app-home-hero />
+
+    <section class="reassurance" aria-label="Les atouts de Kineline">
+      <div class="reassurance-item">
+        <span class="reassurance-number" aria-hidden="true">01</span>
+        <p><strong>Piscine chauffée</strong><span>Le confort de l’eau, toute l’année.</span></p>
+      </div>
+      <div class="reassurance-item">
+        <span class="reassurance-number" aria-hidden="true">10+</span>
+        <p><strong>Années d’expérience</strong><span>Des instructeurs à vos côtés.</span></p>
+      </div>
+      <div class="reassurance-item">
+        <span class="reassurance-number" aria-hidden="true">45′</span>
+        <p><strong>Séances de 45 minutes</strong><span>Un format facile à intégrer à votre journée.</span></p>
+      </div>
+    </section>
+
+    <app-home-activities [activites]="activites" />
+
+    <section class="steps-section" aria-labelledby="steps-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Simple, à votre rythme</p>
+          <h2 id="steps-title">Comment ça marche&nbsp;?</h2>
+        </div>
+        <p class="section-intro">De la première visite à votre place dans l’eau, quelques étapes suffisent.</p>
+      </div>
+
+      <ol class="steps-grid">
+        <li class="step-card">
+          <span class="step-number" aria-hidden="true">01</span>
+          <h3>Créez votre compte</h3>
+          <p>Quelques informations suffisent.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-number" aria-hidden="true">02</span>
+          <h3>Choisissez votre formule</h3>
+          <p>Séance unique ou abonnement. <a routerLink="/formules">Voir les formules</a></p>
+        </li>
+        <li class="step-card">
+          <span class="step-number" aria-hidden="true">03</span>
+          <h3>Réservez votre place</h3>
+          <p>Choisissez votre créneau dans <a routerLink="/horaires">l’horaire</a>.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="location-section" aria-labelledby="location-title">
+      <div class="location-card">
+        <div class="location-copy">
+          <p class="eyebrow">À deux pas de chez vous</p>
+          <h2 id="location-title">Nous trouver</h2>
+          <address>
+            <strong>Kineline</strong>
+            <span>Rue du Boulet 9, 1480 Tubize</span>
+            <a href="tel:+3223553324">+32 (0)2 355 33 24</a>
+          </address>
+        </div>
+        <div class="location-actions">
+          <a
+            class="bouton accent home-link location-link"
+            href="https://www.google.com/maps/dir/?api=1&destination=Kineline%2C+Rue+du+Boulet+9%2C+1480+Tubize"
+            target="_blank"
+            rel="noopener"
+          >
+            Voir l’itinéraire
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M14 4h6v6M20 4l-9 9M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />
+            </svg>
+          </a>
+          <a
+            class="bouton secondaire home-link location-link location-link-secondary"
+            href="https://www.kineline.be/reglement-aqua/"
+            target="_blank"
+            rel="noopener"
+          >
+            Lire le règlement
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M14 4h6v6M20 4l-9 9M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing-cta" aria-labelledby="closing-title">
+      <div>
+        <p class="eyebrow">Votre prochaine séance commence ici</p>
+        <h2 id="closing-title">Prêt à bouger dans l’eau&nbsp;?</h2>
+      </div>
+      <a class="bouton accent home-link home-link-primary" routerLink="/horaires">
+        Consulter les horaires
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M5 12h14M13 5l7 7-7 7" />
+        </svg>
+      </a>
+    </section>
+  </div>
+</div>

@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
 import { AccountApi } from '../../core/account-api.service';
 import { Schedule } from './schedule';
@@ -30,7 +32,11 @@ describe('Horaire - participants', () => {
 
     TestBed.configureTestingModule({
       imports: [Schedule],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'horaires', component: Schedule }]),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -95,7 +101,7 @@ describe('Horaire - participants', () => {
         lastName: 'Diallo',
         status: 'Confirmed',
         subscriptionPlanName: '10 séances',
-        subscriptionStatus: 'Upcoming',
+        subscriptionStatus: 'Inactive',
       },
       {
         clientId: 8,
@@ -124,12 +130,121 @@ describe('Horaire - participants', () => {
     expect(dialog.textContent).toContain('Statut de l’abonnement');
     expect(dialog.textContent).toContain('Actif');
     expect(dialog.textContent).toContain('En attente de paiement');
-    expect(dialog.textContent).toContain('À venir');
+    expect(dialog.textContent).toContain('Non actif');
     expect(dialog.textContent).toContain('Expiré');
 
     dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
     fixture.detectChanges();
     expect(page.querySelector('dialog')).toBeNull();
+  });
+
+  it('met à jour le statut de présence dans la fenêtre après succès du PUT', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    await renderSchedule();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const presentButton = dialog.querySelector<HTMLButtonElement>(
+      '[aria-label="Marquer Camille Dupont présent"]',
+    )!;
+    presentButton.click();
+
+    const presentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(presentRequest.request.body).toEqual({ status: 'Present' });
+    presentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Présent');
+    expect(
+      dialog.querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont présent"]')
+        ?.disabled,
+    ).toBe(true);
+
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont absent"]')!
+      .click();
+    const absentRequest = http.expectOne({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
+    expect(absentRequest.request.body).toEqual({ status: 'Absent' });
+    absentRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.attendance-status')?.textContent).toContain('Absent');
+  });
+
+  it('désactive la prise de présence avant le jour de la séance', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Sam',
+      role: 'Student',
+    });
+    await login;
+
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(12, 0, 0, 0);
+    await renderSchedule(5, 5, tomorrow.toISOString());
+    const page = fixture.nativeElement as HTMLElement;
+
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('Les présences seront disponibles le jour de la séance.');
+    expect(
+      dialog.querySelector<HTMLButtonElement>(
+        '[aria-label="Marquer Camille Dupont présent"]',
+      )?.disabled,
+    ).toBe(true);
+    dialog
+      .querySelector<HTMLButtonElement>('[aria-label="Marquer Camille Dupont présent"]')!
+      .click();
+    http.expectNone({
+      method: 'PUT',
+      url: '/api/sessions/17/participants/5/attendance',
+    });
   });
 
   it('permet à un administrateur de confirmer un ajout malgré une séance complète', async () => {
@@ -281,6 +396,11 @@ describe('Horaire - participants', () => {
     expect(dialog.querySelector('.dialog-session-meta')?.textContent).toContain('à');
     expect(dialog.textContent).toContain('2 participants');
     expect(dialog.textContent).toContain('Confirmer l’annulation de la séance');
+    expect(dialog.textContent).toContain('séances recréditées (séances uniques remboursées)');
+    const listedBefore = Array.from(dialog.querySelectorAll('.cancellation-participant-list li')).map((li) =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(listedBefore).toEqual(['Camille Dupont 10 séances', 'Alex Martin 10 séances']);
 
     const confirmButton = dialog.querySelector<HTMLButtonElement>(
       '.cancel-session-confirm-button',
@@ -301,7 +421,7 @@ describe('Horaire - participants', () => {
     cancellationRequest.flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
 
-    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectNone({ method: 'GET', url: '/api/sessions/17/participants' });
     http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
       {
         id: 17,
@@ -316,14 +436,215 @@ describe('Horaire - participants', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(dialog.textContent).toContain(
-      'a été annulée et les crédits correspondants ont été restitués',
-    );
+    expect(dialog.textContent).toContain('La séance a été annulée. 2 participants prévenus.');
+    expect(dialog.textContent).toContain('2 participants');
+    expect(dialog.querySelectorAll('.cancellation-participant-list li').length).toBe(2);
     expect(page.textContent).toContain('Annulée');
     expect(page.textContent).toContain('Coach malade');
     dialog.querySelector<HTMLButtonElement>('.close-button')!.click();
     fixture.detectChanges();
     expect(page.querySelector('dialog.cancellation-dialog')).toBeNull();
+  });
+
+  it('bloque Échap et le fond pendant l’annulation, puis remplace le formulaire si la séance est déjà annulée', async () => {
+    await loginAsAdmin();
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(5, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.cancel-session-button')!.click();
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector<HTMLDialogElement>('dialog.cancellation-dialog[open]')!;
+    expect(dialog.textContent).toContain('0 participant');
+    expect(dialog.textContent).not.toContain('0 participants');
+    expect(dialog.textContent).toContain('Aucun participant n’est inscrit à cette séance.');
+    expect(dialog.querySelector('.cancellation-participant-list')).toBeNull();
+
+    const reason = dialog.querySelector<HTMLTextAreaElement>('#cancellation-reason')!;
+    reason.value = 'Coach malade';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('.cancel-session-confirm-button')!.click();
+    fixture.detectChanges();
+
+    const escape = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(escape);
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(dialog.hasAttribute('open')).toBe(true);
+
+    http.expectOne({ method: 'POST', url: '/api/sessions/17/cancel' }).flush(
+      { code: 'session_already_cancelled' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      { id: 17, activityType: 'Aquabike', startsAt, maxParticipants: 5, remainingPlaces: 5, status: 'Cancelled', cancellationReason: 'Autre motif' },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Cette séance est déjà annulée.');
+    expect(dialog.querySelector('#cancellation-reason')).toBeNull();
+    expect(Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent?.trim())).toContain('Fermer');
+    expect(page.textContent).toContain('Autre motif');
+  });
+
+  it('ignore une réponse d’annulation arrivée après la fermeture de la fenêtre', async () => {
+    await loginAsAdmin();
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(5, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.cancel-session-button')!.click();
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector<HTMLDialogElement>('dialog.cancellation-dialog[open]')!;
+    const reason = dialog.querySelector<HTMLTextAreaElement>('#cancellation-reason')!;
+    reason.value = 'Coach malade';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('.cancel-session-confirm-button')!.click();
+    dialog.close();
+    fixture.detectChanges();
+
+    http.expectOne({ method: 'POST', url: '/api/sessions/17/cancel' }).flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    http.expectNone({ method: 'GET', url: '/api/sessions' });
+    expect(page.querySelector('dialog.cancellation-dialog')).toBeNull();
+  });
+
+  it('ne propose pas « Voir les participants » sur une séance annulée, mais garde le badge et le motif', async () => {
+    await loginAsAdmin();
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        maxParticipants: 5,
+        remainingPlaces: 5,
+        status: 'Cancelled',
+        cancellationReason: 'Panne de chauffage',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const card = page.querySelector('.session-card')!;
+    expect(card.querySelector('.participant-button')).toBeNull();
+    expect(card.querySelector('.cancel-session-button')).toBeNull();
+    expect(card.querySelector('.session-card-actions')).toBeNull();
+    expect(card.textContent).toContain('Annulée');
+    expect(card.textContent).toContain('Panne de chauffage');
+  });
+
+  async function loginAsAdmin(): Promise<void> {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({ firstName: 'Ada', role: 'Admin' });
+    await login;
+  }
+
+  it('permet à un administrateur de retirer un participant et actualise la séance', async () => {
+    const login = firstValueFrom(
+      TestBed.inject(AccountApi).login({ email: 'admin@example.com', password: 'secret' }),
+    );
+    http.expectOne({ method: 'POST', url: '/api/auth/login' }).flush({
+      firstName: 'Ada',
+      role: 'Admin',
+    });
+    await login;
+
+    const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await renderSchedule(3, 5, startsAt);
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.participant-button')?.click();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Present',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const dialog = page.querySelector('dialog[open]')!;
+    const removeButtons = dialog.querySelectorAll<HTMLButtonElement>('.remove-participant-button');
+    expect(removeButtons.length).toBe(2);
+    expect(removeButtons[0].disabled).toBe(false);
+    expect(removeButtons[1].disabled).toBe(true);
+
+    removeButtons[0].click();
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('Retirer Camille Dupont ?');
+    expect(dialog.querySelector('.removal-panel input')).toBeNull();
+    const confirmButton = dialog.querySelector<HTMLButtonElement>(
+      '.remove-participant-confirm-button',
+    )!;
+    expect(confirmButton).not.toBeNull();
+    confirmButton.click();
+
+    http.expectOne({
+      method: 'DELETE',
+      url: '/api/sessions/17/participants/5',
+    }).flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 6,
+        firstName: 'Alex',
+        lastName: 'Martin',
+        status: 'Present',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
+    http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
+      {
+        id: 17,
+        activityType: 'Aquabike',
+        startsAt,
+        maxParticipants: 5,
+        remainingPlaces: 4,
+        status: 'Scheduled',
+        cancellationReason: null,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Camille Dupont a été retiré');
+    const participantTable = dialog.querySelector('.participant-table');
+    expect(participantTable?.textContent).toContain('Alex');
+    expect(participantTable?.textContent).not.toContain('Camille');
+    expect(dialog.querySelector('.capacity-summary')?.children[2].textContent).toContain('4');
   });
 
   it('explique qu’une confirmation ne crée pas un abonnement manquant', async () => {
@@ -460,7 +781,7 @@ describe('Horaire - participants', () => {
     expect(dialog.textContent).toContain('Aucun client trouvé.');
   });
 
-  it('réserve le bouton d’ajout au rôle administrateur', async () => {
+  it('permet à un étudiant d’ajouter un client, sans pouvoir en retirer', async () => {
     const login = firstValueFrom(
       TestBed.inject(AccountApi).login({ email: 'student@example.com', password: 'secret' }),
     );
@@ -473,12 +794,105 @@ describe('Horaire - participants', () => {
     await renderSchedule(5, 5, new Date(Date.now() + 60 * 60 * 1000).toISOString());
     const page = fixture.nativeElement as HTMLElement;
     page.querySelector<HTMLButtonElement>('.participant-button')?.click();
-    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([]);
+    http.expectOne({ method: 'GET', url: '/api/sessions/17/participants' }).flush([
+      {
+        clientId: 5,
+        firstName: 'Camille',
+        lastName: 'Dupont',
+        status: 'Confirmed',
+        subscriptionPlanName: '10 séances',
+        subscriptionStatus: 'Active',
+      },
+    ]);
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(page.querySelector('.add-client-button')).toBeNull();
+    expect(page.querySelector('.add-client-button')).not.toBeNull();
     expect(page.querySelector('.cancel-session-button')).toBeNull();
+    expect(page.querySelector('.remove-participant-button')).toBeNull();
+  });
+
+  it('affiche dans le calendrier le détail de l’horaire choisi', async () => {
+    const day = new Date();
+    day.setDate(day.getDate() + 1);
+    const at = (hour: number) => new Date(new Date(day).setHours(hour, 0, 0, 0)).toISOString();
+
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/sessions').flush(
+      [10, 11].map((hour) => ({
+        id: hour,
+        activityType: 'Aquabike',
+        startsAt: at(hour),
+        maxParticipants: 5,
+        remainingPlaces: hour === 10 ? 5 : 0,
+        status: 'Scheduled',
+        cancellationReason: null,
+      })),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const slots = page.querySelectorAll<HTMLButtonElement>('.creneau');
+    expect(page.querySelector('.jour.choisi')?.textContent?.trim()).toBe(String(day.getDate()));
+    expect(slots.length).toBe(2);
+    expect(page.querySelector('.session-card')?.textContent).toContain('5 / 5');
+
+    slots[1].click();
+    fixture.detectChanges();
+
+    expect(page.querySelectorAll('.session-card').length).toBe(1);
+    expect(page.querySelector('.session-card')?.textContent).toContain('Complète');
+  });
+
+  it('montre un jour aux séances annulées comme indisponible, et non comme complet', async () => {
+    const now = new Date();
+    const dateOf = (offset: number) => new Date(now.getFullYear(), now.getMonth() + 1, 1 + offset, 10);
+    const dayAt = (offset: number) => dateOf(offset).toISOString();
+
+    fixture = TestBed.createComponent(Schedule);
+    fixture.detectChanges();
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/sessions').flush([
+      { id: 1, activityType: 'Aquabike', startsAt: dayAt(1), maxParticipants: 5, remainingPlaces: 5, status: 'Cancelled', cancellationReason: 'Vidange' },
+      { id: 2, activityType: 'Aquabike', startsAt: dayAt(2), maxParticipants: 5, remainingPlaces: 0, status: 'Scheduled', cancellationReason: null },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const day = (offset: number) =>
+      Array.from(page.querySelectorAll<HTMLElement>('.jour')).find(
+        (d) => d.textContent?.trim() === String(dateOf(offset).getDate()),
+      );
+
+    expect(day(1)?.classList).toContain('indisponible');
+    expect(day(1)?.classList).not.toContain('complet');
+    expect(day(1)?.getAttribute('aria-label')).toContain('indisponible');
+    expect(day(2)?.classList).toContain('complet');
+    expect(page.querySelector('.legende')?.textContent).toContain('Indisponible');
+  });
+
+  it('ouvre l’activité, le jour et la séance demandés par ?seance (retour après un paiement)', async () => {
+    const now = new Date();
+    const startsAt = new Date(now.getFullYear(), now.getMonth() + 1, 12, 18, 30).toISOString();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/horaires?seance=7', Schedule);
+
+    http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/sessions').flush([
+      { id: 3, activityType: 'Aquabike', startsAt, maxParticipants: 5, remainingPlaces: 5, status: 'Scheduled', cancellationReason: null },
+      { id: 7, activityType: 'Aquapower', startsAt, maxParticipants: 5, remainingPlaces: 4, status: 'Scheduled', cancellationReason: null },
+    ]);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toContain('Aquapower');
+    expect(page.querySelector('.jour.choisi')?.textContent?.trim()).toBe('12');
+    expect(page.querySelector('.session-card')?.textContent).toContain('4 / 5');
   });
 
   async function renderSchedule(
@@ -488,6 +902,10 @@ describe('Horaire - participants', () => {
   ): Promise<void> {
     fixture = TestBed.createComponent(Schedule);
     fixture.detectChanges();
+    if (!TestBed.inject(AccountApi).current()) {
+      http.expectOne({ method: 'GET', url: '/api/auth/session' })
+        .flush(null, { status: 401, statusText: 'Unauthorized' });
+    }
     http.expectOne({ method: 'GET', url: '/api/sessions' }).flush([
       {
         id: 17,

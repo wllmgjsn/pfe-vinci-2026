@@ -1,87 +1,252 @@
-<h1>Horaire {{ activity() }}</h1>
+<section class="schedule-page" [attr.data-activity]="activity()" aria-labelledby="schedule-title">
+  <div class="schedule-shell">
+    <header class="schedule-heading">
+      <h1 id="schedule-title">Horaires <span>{{ activity() }}</span></h1>
+      <p>Séances de 45 minutes · Heure de Bruxelles</p>
+    </header>
 
-<div class="ligne">
-  @for (a of activities; track a) {
-    <button
-      type="button"
-      [class.accent]="a === activity()"
-      [class.secondaire]="a !== activity()"
-      [attr.aria-pressed]="a === activity()"
-      (click)="activity.set(a)"
-    >
-      {{ a }}
-    </button>
-  }
-</div>
-<p class="discret">Séances de 45 minutes.</p>
+    <div class="schedule-controls" role="group" aria-label="Activité">
+      @for (a of activities; track a) {
+        <button type="button" class="activity-filter" [attr.data-activity]="a"
+          [attr.aria-pressed]="a === activity()" (click)="activity.set(a)">
+          {{ a }}
+        </button>
+      }
+    </div>
 
-<div class="ligne entre">
-  <button type="button" class="secondaire" [disabled]="week() === 0" (click)="changeWeek(-1)">
-    ← Précédente
-  </button>
-  <strong>Semaine du {{ weekStart() | date: 'd MMMM' }}</strong>
-  <button type="button" class="secondaire" (click)="changeWeek(1)">Suivante →</button>
-</div>
+    @if (loading()) {
+      <p class="schedule-message" role="status">Chargement des horaires…</p>
+    } @else if (error()) {
+      <p class="schedule-message" role="alert">{{ error() }}</p>
+    } @else {
+      <div class="schedule-view-bar">
+        <div class="schedule-controls" role="group" aria-label="Vue du calendrier">
+          <button type="button" [attr.aria-pressed]="calendarView() === 'month'" (click)="calendarView.set('month')">Mois</button>
+          <button type="button" [attr.aria-pressed]="calendarView() === 'week'" (click)="calendarView.set('week')">Semaine</button>
+        </div>
+        <button type="button" class="today-button" (click)="goToToday()">Aujourd’hui</button>
+      </div>
 
-@if (loading()) {
-  <p class="discret">Chargement…</p>
-} @else if (error()) {
-  <p class="badge non">{{ error() }}</p>
-} @else {
-  @for (day of days(); track day.date.getTime()) {
-    <h2>{{ day.date | date: 'EEEE d MMMM' }}</h2>
-    @for (s of day.sessions; track s.id) {
-      <div class="carte session-card">
-        <div class="session-card-header">
-          <span class="prix">{{ s.startsAt | date: 'HH:mm' }}</span>
-          @if (s.status === 'Cancelled') {
-            <span class="badge non">Annulée</span>
-          } @else if (scheduleRemainingPlaces(s) === 0) {
-            <span class="badge non">Complète</span>
+      <div class="agenda" [class.week-view]="calendarView() === 'week'">
+        <section class="calendrier" aria-label="Calendrier des séances">
+          <div class="mois">
+            <button type="button" class="fleche"
+              [attr.aria-label]="calendarView() === 'month' ? 'Mois précédent' : 'Semaine précédente'"
+              [disabled]="!canGoBack()" (click)="changePeriod(-1)">
+              <span aria-hidden="true">‹</span>
+            </button>
+            <strong aria-live="polite">
+              @if (calendarView() === 'month') {
+                {{ month() | date: 'LLLL yyyy' : 'UTC' }}
+              } @else {
+                {{ weekDays()[0].date | date: 'd MMM yyyy' : 'UTC' }} –
+                {{ weekDays()[6].date | date: 'd MMM yyyy' : 'UTC' }}
+              }
+            </strong>
+            <button type="button" class="fleche"
+              [attr.aria-label]="calendarView() === 'month' ? 'Mois suivant' : 'Semaine suivante'"
+              [disabled]="!canGoForward()" (click)="changePeriod(1)">
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          @if (calendarView() === 'month') {
+            <div class="jours">
+              @for (label of weekdays; track label) {
+                <span class="jour-semaine" aria-hidden="true">{{ label }}</span>
+              }
+              @for (day of calendar(); track $index) {
+                @if (day) {
+                  <button type="button" class="jour"
+                    [class.vide]="day.empty" [class.complet]="day.full" [class.indisponible]="day.unavailable"
+                    [class.choisi]="day.key === selectedDay()" [disabled]="day.empty"
+                    [attr.aria-current]="day.key === today ? 'date' : null"
+                    [attr.aria-pressed]="day.key === selectedDay()"
+                    [attr.aria-label]="(day.date | date: 'EEEE d MMMM yyyy' : 'UTC') +
+                      (day.empty ? ', aucune séance' : day.full ? ', complet' : day.unavailable ? ', indisponible' : ', disponible')"
+                    (click)="pickDay(day)">{{ day.date.getUTCDate() }}</button>
+                } @else {
+                  <span></span>
+                }
+              }
+            </div>
+
+            <ul class="legende">
+              <li><span class="repere"></span>Disponible</li>
+              <li><span class="repere complet"></span>Complet</li>
+              <li><span class="repere indisponible"></span>Indisponible</li>
+              <li><span class="repere vide"></span>Aucune séance</li>
+            </ul>
           } @else {
-            <span class="badge ok">
-              {{ scheduleRemainingPlaces(s) }} / {{ s.maxParticipants }} places restantes
-            </span>
+            <div class="week-days">
+              @for (day of weekDays(); track day.key; let index = $index) {
+                <div class="week-day">
+                  <button type="button" class="jour week-date" [class.choisi]="day.key === selectedDay()"
+                    [attr.aria-current]="day.key === today ? 'date' : null" [attr.aria-pressed]="day.key === selectedDay()"
+                    [attr.aria-label]="(day.date | date: 'EEEE d MMMM yyyy' : 'UTC') + ', ' +
+                      (day.empty ? 'aucune séance' : day.sessions.length + ' séance(s)')"
+                    (click)="pickDay(day)">
+                    <span>{{ weekdays[index] }}</span>
+                    <strong>{{ day.date.getUTCDate() }}</strong>
+                  </button>
+                  <div class="week-slots">
+                    @for (slot of day.sessions; track slot.id) {
+                      <ng-container *ngTemplateOutlet="sessionSlot; context: { $implicit: slot }" />
+                    } @empty {
+                      <span class="week-empty">Sans séance</span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <div class="journee">
+          @if (selectedDay(); as selected) {
+            <h2 aria-live="polite">{{ selected | date: 'EEEE d MMMM yyyy' : 'UTC' }}</h2>
+            <div class="creneaux" role="group" aria-label="Créneaux du jour">
+              @for (slot of daySessions(); track slot.id) {
+                <ng-container *ngTemplateOutlet="sessionSlot; context: { $implicit: slot }" />
+              }
+            </div>
+            @if (daySessions().length === 0) {
+              <p class="schedule-message">Aucune séance ce jour pour {{ activity() }}.</p>
+            }
+            @for (s of shownSessions(); track s.id) {
+              <div
+                class="carte session-card"
+                [class.client-session-card]="isClient()"
+                [class.reservation-inactive]="
+                  isClient() &&
+                  (s.isBooked || (!!s.bookingBlockReason && s.singleSessionPrice == null && s.reusableSingleSessionId == null))
+                "
+              >
+                <div class="session-card-header">
+                  <div>
+                    <span class="session-activity">{{ s.activityType }}</span>
+                    <strong class="prix">{{ sessionTime(s) }}</strong>
+                  </div>
+                  <div class="session-status">
+                    @if (s.status === 'Cancelled') {
+                      <span class="badge non">Annulée</span>
+                    } @else {
+                      @if (sessionStarted(s)) {
+                        <span class="badge non">Commencée</span>
+                      }
+                      @if (scheduleRemainingPlaces(s) === 0) {
+                        <span class="badge non">Complète</span>
+                      } @else {
+                        <span class="badge" [class.ok]="!sessionStarted(s)">
+                          {{ scheduleRemainingPlaces(s) }} / {{ s.maxParticipants }} places restantes
+                        </span>
+                      }
+                    }
+                  </div>
+                </div>
+                @if (s.status === 'Cancelled' && s.cancellationReason) {
+                  <p class="discret cancellation-reason session-card-note">{{ s.cancellationReason }}</p>
+                }
+                @if (isClient() && s.status === 'Scheduled' && (s.isBooked || scheduleRemainingPlaces(s) > 0)) {
+                  <div class="session-card-actions client-booking-actions">
+                    @if (s.isBooked) {
+                      <span class="reservation-label">Déjà réservée</span>
+                    } @else {
+                      <button type="button" class="booking-primary" [disabled]="bookingId() !== null || !!s.bookingBlockReason"
+                              (click)="book(s)">
+                        {{ bookingId() === s.id ? 'Réservation en cours…' : 'Réserver avec mon abonnement' }}
+                      </button>
+                      @if (s.reusableSingleSessionId != null) {
+                        <span class="single-session-reuse">
+                          <button type="button" class="accent"
+                                  [disabled]="bookingId() !== null"
+                                  (click)="bookWithSingleSession(s)">
+                            Utiliser une séance unique ({{ s.reusableSingleSessionCount }})
+                          </button>
+                          <button type="button" class="info" aria-label="À propos de vos séances uniques"
+                                  [attr.aria-describedby]="'single-session-info-' + s.id">
+                            i
+                          </button>
+                          <span class="info-bubble" role="tooltip" [id]="'single-session-info-' + s.id">
+                            @if (s.reusableSingleSessionCount === 1) {
+                              Vous avez annulé une séance unique : vous pouvez réserver une autre sans payer à nouveau.
+                            } @else {
+                              Vous avez annulé {{ s.reusableSingleSessionCount }} séances uniques : vous pouvez les utiliser pour
+                              réserver d'autres séances sans payer à nouveau.
+                            }
+                          </span>
+                        </span>
+                      }
+                      @if (s.singleSessionPrice != null) {
+                        <a class="bouton secondaire" [routerLink]="['/horaires', s.id, 'seance-unique']">
+                          Réserver une séance unique pour {{ s.singleSessionPrice | currency: 'EUR' : 'symbol' : '1.0-2' }}
+                        </a>
+                      }
+                    }
+                  </div>
+                  @if (!s.isBooked && s.bookingBlockReason; as reason) {
+                    <p class="discret session-card-note">{{ bookingBlockLabels[reason] }}</p>
+                  }
+                  @if (!s.isBooked && s.bookingWarning) {
+                    <p class="badge attention session-card-note">{{ s.bookingWarning }}</p>
+                  }
+                }
+                @if (bookingFeedback(); as feedback) {
+                  @if (feedback.sessionId === s.id) {
+                    <p class="badge session-card-note" [class.non]="feedback.error" [class.ok]="!feedback.error" role="status">
+                      {{ feedback.text }}
+                    </p>
+                  }
+                }
+                @if ((canViewParticipants() && s.status !== 'Cancelled') || canCancelSession(s)) {
+                  <div class="session-card-actions">
+                    @if (canViewParticipants() && s.status !== 'Cancelled') {
+                      <button type="button" class="participant-button" (click)="viewParticipants(s)">
+                        <svg
+                          class="participant-icon"
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                          <circle cx="10" cy="7" r="4" />
+                          <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                        Voir les participants
+                      </button>
+                    }
+                    @if (canCancelSession(s)) {
+                      <button type="button" class="cancel-session-button" (click)="openCancelSession(s)">
+                        Annuler la séance
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          } @else {
+            <p class="schedule-message">Aucune séance sur cette période pour {{ activity() }}.</p>
           }
         </div>
-        @if (s.status === 'Cancelled' && s.cancellationReason) {
-          <p class="discret cancellation-reason">{{ s.cancellationReason }}</p>
-        }
-        @if (canViewParticipants() || canCancelSession(s)) {
-          <div class="session-card-actions">
-            @if (canViewParticipants()) {
-              <button type="button" class="participant-button" (click)="viewParticipants(s)">
-                <svg
-                  class="participant-icon"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="10" cy="7" r="4" />
-                  <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-                Voir les participants
-              </button>
-            }
-            @if (canCancelSession(s)) {
-              <button type="button" class="cancel-session-button" (click)="openCancelSession(s)">
-                Annuler la séance
-              </button>
-            }
-          </div>
-        }
       </div>
     }
-  } @empty {
-    <p>Aucune séance cette semaine.</p>
-  }
-}
+  </div>
+</section>
+
+<ng-template #sessionSlot let-slot>
+  <button type="button" class="creneau"
+    [class.choisi]="slot.id === shownSessions()[0]?.id"
+    [class.slot-unavailable]="slot.status === 'Cancelled' || sessionStarted(slot) || scheduleRemainingPlaces(slot) === 0"
+    [attr.aria-pressed]="slot.id === shownSessions()[0]?.id" (click)="pickSession(slot)">
+    <strong>{{ sessionTime(slot) }}</strong>
+    <span>{{ sessionStatusLabel(slot) }}</span>
+  </button>
+</ng-template>
 
 @if (selectedSession(); as session) {
   <dialog
@@ -97,7 +262,7 @@
         <p class="dialog-session-meta">
           <span>{{ session.activityType }}</span>
           <span aria-hidden="true">·</span>
-          <span>{{ session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+          <span>{{ sessionDay(session) | date: 'EEEE d MMMM yyyy' : 'UTC' }} à {{ sessionTime(session) }}</span>
         </p>
       </div>
       <button
@@ -174,6 +339,42 @@
 
         @if (additionNotice()) {
           <p class="badge ok" role="status">{{ additionNotice() }}</p>
+        }
+
+        @if (participantRemovalNotice()) {
+          <p class="badge ok" role="status">{{ participantRemovalNotice() }}</p>
+        }
+
+        @if (participantPendingRemoval(); as participant) {
+          <section class="add-client-panel removal-panel" aria-label="Confirmer le retrait">
+            <h3>Retirer {{ participant.firstName }} {{ participant.lastName }} ?</h3>
+            <p class="discret">
+              Sa réservation sera annulée et un crédit sera restitué à son abonnement.
+            </p>
+            @if (participantRemovalError()) {
+              <div class="feedback feedback-error" role="alert">
+                <p>{{ participantRemovalError() }}</p>
+              </div>
+            }
+            <div class="client-add-actions">
+              <button
+                type="button"
+                class="secondaire"
+                [disabled]="participantRemovalLoading()"
+                (click)="cancelParticipantRemoval()"
+              >
+                Retour
+              </button>
+              <button
+                type="button"
+                class="remove-participant-confirm-button cancel-session-confirm-button"
+                [disabled]="participantRemovalLoading() || !!participantRemovalError()"
+                (click)="confirmParticipantRemoval()"
+              >
+                {{ participantRemovalLoading() ? 'Retrait…' : 'Confirmer le retrait' }}
+              </button>
+            </div>
+          </section>
         }
 
         @if (addClientMode()) {
@@ -376,6 +577,10 @@
                   <th scope="col">Prénom</th>
                   <th scope="col">Formule d’abonnement</th>
                   <th scope="col">Statut de l’abonnement</th>
+                  <th scope="col">Présence</th>
+                  @if (canRemoveClientFromSession()) {
+                    <th scope="col">Action</th>
+                  }
                 </tr>
               </thead>
               <tbody>
@@ -391,11 +596,90 @@
                         {{ subscriptionStatusLabel(participant.subscriptionStatus) }}
                       </span>
                     </td>
+                    <td data-label="Présence">
+                      <span
+                        class="badge attendance-status"
+                        [class.ok]="participant.status === 'Present'"
+                        [class.non]="participant.status === 'Absent'"
+                      >
+                        {{ attendanceStatusLabel(participant.status) }}
+                      </span>
+                      @if (!canUpdateAttendance()) {
+                        <p class="discret">
+                          Les présences seront disponibles le jour de la séance.
+                        </p>
+                      }
+                      <div class="attendance-actions" [attr.aria-busy]="attendanceUpdating()">
+                        <button
+                          type="button"
+                          class="attendance-button"
+                          [class.accent]="participant.status === 'Present'"
+                          [class.secondaire]="participant.status !== 'Present'"
+                          [attr.aria-pressed]="participant.status === 'Present'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Present'
+                          "
+                          [attr.aria-label]="
+                            'Marquer ' +
+                            participant.firstName +
+                            ' ' +
+                            participant.lastName +
+                            ' présent'
+                          "
+                          (click)="updateAttendance(participant, 'Present')"
+                        >
+                          Présent
+                        </button>
+                        <button
+                          type="button"
+                          class="attendance-button"
+                          [class.accent]="participant.status === 'Absent'"
+                          [class.secondaire]="participant.status !== 'Absent'"
+                          [attr.aria-pressed]="participant.status === 'Absent'"
+                          [disabled]="
+                            !canUpdateAttendance() ||
+                            attendanceUpdating() ||
+                            participant.status === 'Absent'
+                          "
+                          [attr.aria-label]="
+                            'Marquer ' +
+                            participant.firstName +
+                            ' ' +
+                            participant.lastName +
+                            ' absent'
+                          "
+                          (click)="updateAttendance(participant, 'Absent')"
+                        >
+                          Absent
+                        </button>
+                      </div>
+                    </td>
+                    @if (canRemoveClientFromSession()) {
+                      <td data-label="Action">
+                        <button
+                          type="button"
+                          class="remove-participant-button"
+                          [disabled]="
+                            !canRemoveParticipant(session, participant) ||
+                            participantRemovalLoading()
+                          "
+                          [attr.aria-label]="'Retirer ' + participant.firstName + ' ' + participant.lastName"
+                          (click)="requestParticipantRemoval(participant)"
+                        >
+                          Retirer
+                        </button>
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
             </table>
           </div>
+        }
+        @if (attendanceError()) {
+          <p class="attendance-update-error" role="alert">{{ attendanceError() }}</p>
         }
       }
     </div>
@@ -408,6 +692,7 @@
     class="participants-dialog cancellation-dialog"
     aria-labelledby="cancellation-title"
     (click)="closeCancellationOnBackdrop($event)"
+    (cancel)="preventCancellationCloseWhileLoading($event)"
     (close)="onCancellationDialogClosed()"
   >
     <header class="dialog-header">
@@ -416,7 +701,7 @@
         <p class="dialog-session-meta">
           <span>{{ session.activityType }}</span>
           <span aria-hidden="true">·</span>
-          <span>{{ session.startsAt | date: "EEEE d MMMM yyyy 'à' HH:mm" }}</span>
+          <span>{{ sessionDay(session) | date: 'EEEE d MMMM yyyy' : 'UTC' }} à {{ sessionTime(session) }}</span>
         </p>
       </div>
       <button
@@ -446,15 +731,31 @@
             </button>
           </div>
         } @else {
-          <span>
-            {{ cancellationParticipants().length }}
-            participant{{ cancellationParticipants().length === 1 ? '' : 's' }}
-          </span>
+          <span>{{ participantCount(cancellationParticipants().length) }}</span>
+          @if (cancellationParticipants().length > 0) {
+            <ul class="cancellation-participant-list" aria-label="Participants concernés par l’annulation">
+              @for (participant of cancellationParticipants(); track participant.clientId) {
+                <li>
+                  <span class="cancellation-participant-name">
+                    {{ participant.firstName }} {{ participant.lastName }}
+                  </span>
+                  <span class="cancellation-participant-plan">{{ participant.subscriptionPlanName }}</span>
+                </li>
+              }
+            </ul>
+          }
         }
       </div>
 
       @if (cancellationCompleted()) {
-        <p class="badge ok" role="status">{{ cancellationNotice() }}</p>
+        <p
+          class="badge"
+          [class.ok]="!cancellationNoticeIsError()"
+          [class.non]="cancellationNoticeIsError()"
+          role="status"
+        >
+          {{ cancellationNotice() }}
+        </p>
         <div class="client-add-actions">
           <button type="button" class="secondaire" (click)="cancelSessionCancellation()">
             Fermer
@@ -464,7 +765,12 @@
         <section class="add-client-panel cancellation-panel" aria-label="Confirmer l’annulation">
           <h3>Confirmer l’annulation de la séance</h3>
           <p class="discret">
-            Les réservations seront annulées et les crédits correspondants restitués.
+            @if (cancellationParticipants().length === 0) {
+              Aucun participant n’est inscrit à cette séance.
+            } @else {
+              Les réservations seront annulées et les séances recréditées (séances uniques remboursées).
+              Les packs déjà commencés seront prolongés d’une semaine.
+            }
           </p>
           <label class="client-search-field" for="cancellation-reason">
             Motif (obligatoire)
@@ -507,6 +813,83 @@
           </div>
         </section>
       }
+    </div>
+  </dialog>
+}
+
+@if (subscriptionChoice(); as choice) {
+  <dialog
+    #choiceDialog
+    class="participants-dialog cancellation-dialog"
+    aria-labelledby="choice-title"
+    (close)="closeSubscriptionChoice()"
+  >
+    <header class="dialog-header">
+      <div>
+        <h2 id="choice-title">Réserver cette séance</h2>
+        <p class="dialog-session-meta">
+          <span>{{ choice.session.activityType }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ sessionDay(choice.session) | date: 'EEEE d MMMM yyyy' : 'UTC' }} à {{ sessionTime(choice.session) }}</span>
+        </p>
+      </div>
+      <button type="button" class="close-button" aria-label="Fermer" (click)="closeSubscriptionChoice()">
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+
+    <div class="participants-content">
+      <p>Cette réservation fixe la période de validité de votre abonnement.</p>
+
+      <fieldset class="choice-list">
+        <legend>Abonnement utilisé</legend>
+        @for (option of choice.options; track option.subscriptionId) {
+          <label class="choice-option">
+            <input
+              type="radio"
+              name="subscription"
+              [checked]="chosenSubscriptionId() === option.subscriptionId"
+              (change)="chosenSubscriptionId.set(option.subscriptionId)"
+            />
+            <span>
+              <strong>{{ option.planName }}</strong>
+              <span class="discret">
+                {{ option.remainingSessions }} séance(s) {{ choice.session.activityType }} disponible(s)
+              </span>
+              <span>
+                @if (option.currentStartDate) {
+                  Son début passe du {{ option.currentStartDate | date: 'd MMMM' }}
+                  au {{ option.startDate | date: 'd MMMM' }}.
+                } @else {
+                  Il commencera le {{ option.startDate | date: 'd MMMM' }}.
+                }
+                Vous pourrez réserver jusqu’au {{ option.endDate | date: 'd MMMM y' }}.
+              </span>
+            </span>
+          </label>
+        }
+      </fieldset>
+
+      @if (choice.unavailable.length) {
+        <p class="discret">Non utilisables pour cette séance :</p>
+        <ul class="discret">
+          @for (item of choice.unavailable; track item.subscriptionId) {
+            <li><strong>{{ item.planName }}</strong> : {{ item.reason }}</li>
+          }
+        </ul>
+      }
+
+      <div class="client-add-actions">
+        <button type="button" class="secondaire" (click)="closeSubscriptionChoice()">Annuler</button>
+        <button
+          type="button"
+          class="accent"
+          [disabled]="chosenSubscriptionId() === null"
+          (click)="confirmSubscriptionChoice()"
+        >
+          Réserver avec cet abonnement
+        </button>
+      </div>
     </div>
   </dialog>
 }

@@ -1,2 +1,5 @@
 .env
 .vscode
+**/bin/
+**/obj/
+**/.data-protection-keys/

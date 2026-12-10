@@ -1,0 +1,90 @@
+<div class="defilement">
+  <div class="grille-semaine" [style.--demi-heure]="halfHourPx + 'px'">
+    <div class="entete"></div>
+    @for (day of days(); track day.key) {
+      <div class="entete" [class.ferme]="day.closure">
+        {{ day.date | date: 'EEEE' }}<br />
+        <strong>{{ day.date | date: 'd MMM' }}</strong>
+        @if (day.closure; as c) {
+          <span class="raison">
+            @if (c.outOfPeriod) {
+              Hors période
+            } @else {
+              Fermé{{ c.reason ? ' · ' + c.reason : '' }}
+            }
+          </span>
+        }
+        @for (c of day.activityClosures; track $index) {
+          <span class="raison">{{ c.activityType }} fermé{{ c.reason ? ' · ' + c.reason : '' }}</span>
+        }
+      </div>
+    }
+
+    @for (row of rows(); track row.start) {
+      @if (row.kind === 'band') {
+        <div class="bande">{{ row.text }}</div>
+      } @else {
+        <div class="heures" [style.height.px]="row.height">
+          @for (label of row.labels; track label.text) {
+            <span [style.top.px]="label.top">{{ label.text }}</span>
+          }
+        </div>
+        @for (cell of row.cells; track cell.day.key) {
+          <div class="jour" [class.ferme]="cell.day.closure" [style.height.px]="row.height">
+            @for (placed of cell.sessions; track placed.session) {
+              <button
+                type="button"
+                class="seance"
+                [class.aquabike]="placed.session.activityType === 'Aquabike'"
+                [class.aquagym]="placed.session.activityType === 'Aquagym'"
+                [class.aquapower]="placed.session.activityType === 'Aquapower'"
+                [style.top.px]="placed.top"
+                [style.height.px]="blockHeight"
+                [title]="placed.text"
+                (click)="sessionClick.emit(placed.session)"
+              >
+                {{ placed.text }}
+              </button>
+            }
+          </div>
+        }
+      }
+    } @empty {
+      <p class="vide">Aucune séance cette semaine.</p>
+    }
+  </div>
+</div>
+
+<div class="liste">
+  @for (item of list(); track item.day.key) {
+    <h3>{{ item.day.date | date: 'EEEE d MMMM' }}</h3>
+    @if (item.day.closure; as c) {
+      <p class="carte jour-ferme">
+        @if (c.outOfPeriod) {
+          Hors période
+        } @else {
+          Fermé{{ c.reason ? ' · ' + c.reason : '' }}
+        }
+      </p>
+    }
+    @for (c of item.day.activityClosures; track $index) {
+      <p class="carte activite-fermee">{{ c.activityType }} fermé{{ c.reason ? ' · ' + c.reason : '' }}</p>
+    }
+    @for (s of item.sessions; track s.session) {
+      <button
+        type="button"
+        class="carte carte-seance"
+        [class.aquabike]="s.session.activityType === 'Aquabike'"
+        [class.aquagym]="s.session.activityType === 'Aquagym'"
+        [class.aquapower]="s.session.activityType === 'Aquapower'"
+        (click)="sessionClick.emit(s.session)"
+      >
+        <span class="prix">{{ s.time }}</span>
+        <span class="badge">{{ s.session.activityType }}</span>
+        <span>{{ s.session.maxParticipants }} places</span>
+      </button>
+    }
+  } @empty {
+    <p>Aucune séance cette semaine.</p>
+  }
+</div>

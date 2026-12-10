@@ -1,0 +1,102 @@
+@if (error()) {
+  <p class="badge non" role="alert">{{ error() }}</p>
+}
+
+@if (period(); as p) {
+  <h2>Du {{ p.from | date: 'd MMMM' }} au {{ p.to | date: 'd MMMM yyyy' }} · {{ p.weeks }} semaines · {{ draft().length }} séances</h2>
+  <p class="discret">Brouillon : rien n'est enregistré avant la confirmation. Cliquez sur une séance pour la modifier.</p>
+
+  <div class="ligne entre navigation">
+    <button type="button" class="secondaire" [disabled]="weekIndex() === 0" (click)="changeWeek(-1)">
+      ← Semaine précédente
+    </button>
+    <strong>Semaine {{ weekIndex() + 1 }} / {{ weekStarts().length }}</strong>
+    <button
+      type="button"
+      class="secondaire"
+      [disabled]="weekIndex() >= weekStarts().length - 1"
+      (click)="changeWeek(1)"
+    >
+      Semaine suivante →
+    </button>
+  </div>
+
+  @if (weekStarts()[weekIndex()]; as week) {
+    <app-week-grid
+      [sessions]="draft()"
+      [closures]="gridClosures()"
+      [week]="week"
+      (sessionClick)="openEdit($event)"
+    />
+  }
+
+  <div class="ligne entre actions">
+    <div class="ligne">
+      <button type="button" class="accent" [disabled]="pending() || draft().length === 0" (click)="askConfirm()">
+        Confirmer et enregistrer
+      </button>
+      <button type="button" class="secondaire" [disabled]="pending()" (click)="restart()">Recommencer</button>
+    </div>
+    <button type="button" [disabled]="pending()" (click)="openAdd()">Ajouter une séance</button>
+  </div>
+} @else {
+  <form class="carte ligne bas" (ngSubmit)="generate()">
+    <label>
+      Nombre de semaines
+      <input name="weekCount" type="number" min="1" [max]="maxWeeks" required [(ngModel)]="weekCount" />
+    </label>
+    <button type="submit" class="accent" [disabled]="pending() || !(weekCount >= 1 && weekCount <= maxWeeks)">
+      Générer l'horaire
+    </button>
+  </form>
+  <p class="discret">
+    Le planning commence le lendemain de la dernière séance existante. Séances de 45 minutes, sans
+    chevauchement, hors fermetures.
+  </p>
+}
+
+<dialog #sessionDialog class="carte" aria-labelledby="planning-session-title" (close)="onSessionDialogClose()">
+  <form class="formulaire" (ngSubmit)="saveSession()">
+    <h2 id="planning-session-title">
+      {{ adding() ? 'Nouvelle séance' : 'Modifier la séance ' + (editing()?.activityType ?? '') }}
+    </h2>
+    @if (adding()) {
+      <label>
+        Activité
+        <select name="formActivity" [(ngModel)]="formActivity">
+          @for (a of activities; track a) {
+            <option [ngValue]="a">{{ a }}</option>
+          }
+        </select>
+      </label>
+    }
+    <label>
+      Date
+      <input name="formDate" type="date" required [min]="period()?.from" [max]="period()?.to" [(ngModel)]="formDate" />
+    </label>
+    <label>Heure <input name="formTime" type="time" required min="08:00" max="21:30" [(ngModel)]="formTime" /></label>
+    <label>Places <input name="formPlaces" type="number" min="1" required [(ngModel)]="formPlaces" /></label>
+    @if (formError()) {
+      <p class="badge non" role="alert">{{ formError() }}</p>
+    }
+    <div class="ligne">
+      <button type="submit" class="accent" [disabled]="!formDate || !formTime">Enregistrer</button>
+      @if (!adding()) {
+        <button type="button" class="danger" (click)="removeSession()">Retirer la séance</button>
+      }
+      <button type="button" class="secondaire" (click)="closeSessionDialog()">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #confirmDialog class="carte" aria-labelledby="planning-confirm-question">
+  @if (period(); as p) {
+    <p id="planning-confirm-question">
+      Créer {{ draft().length }} séances du {{ p.from | date: 'd MMMM' }} au {{ p.to | date: 'd MMMM yyyy' }} ?
+    </p>
+  }
+  <div class="ligne">
+    <button type="button" class="accent" [disabled]="pending()" (click)="confirmSave()">Confirmer</button>
+    <button type="button" class="secondaire" (click)="closeConfirm()">Annuler</button>
+  </div>
+</dialog>

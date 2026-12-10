@@ -1,0 +1,186 @@
+:host {
+  display: block;
+}
+
+.grille-semaine {
+  display: grid;
+  grid-template-columns: 3rem repeat(7, minmax(7.5rem, 1fr));
+  min-width: 55.5rem;
+  background: #fff;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.entete {
+  padding: 0.35rem 0.25rem;
+  text-align: center;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  text-transform: capitalize;
+  border-bottom: 1px solid var(--bord);
+  border-left: 1px solid var(--bord);
+}
+
+.entete:first-child {
+  border-left: 0;
+}
+
+.entete.ferme,
+.jour.ferme {
+  background-color: #e8e8e8;
+  color: var(--gris);
+}
+
+.raison {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.heures {
+  position: relative;
+}
+
+.heures span {
+  position: absolute;
+  right: 0.3rem;
+  font-size: 0.65rem;
+  line-height: 1;
+  color: var(--gris);
+  transform: translateY(1px);
+}
+
+.jour {
+  position: relative;
+  border-left: 1px solid var(--bord);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--bord) 0 1px,
+    transparent 1px var(--demi-heure)
+  );
+}
+
+.bande,
+.vide {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.7rem;
+  color: var(--gris);
+  background: var(--fond);
+  border-block: 1px dashed var(--bord);
+}
+
+.vide {
+  padding: 1rem;
+  text-align: center;
+  border: 0;
+}
+
+.seance {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  overflow: hidden;
+  padding: 0 0.3rem;
+  border: 1px solid rgb(0 0 0 / 0.15);
+  border-radius: 0.4rem;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.seance.aquabike {
+  background: var(--petrole);
+  color: #fff;
+}
+
+.seance.aquagym {
+  background: var(--fluo);
+  color: var(--petrole-fonce);
+}
+
+.seance.aquapower {
+  background: var(--aquapower);
+  color: #fff;
+}
+
+.liste {
+  display: none;
+}
+
+.liste h3::first-letter {
+  text-transform: uppercase;
+}
+
+.liste h3 {
+  margin-top: 1rem;
+}
+
+.jour-ferme {
+  background: #e8e8e8;
+  color: var(--gris);
+  font-weight: 600;
+}
+
+.activite-fermee {
+  color: var(--gris);
+  font-weight: 600;
+}
+
+.carte-seance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: 1px solid var(--bord);
+  border-left: 6px solid var(--bord);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--texte);
+  font-weight: 400;
+  text-align: left;
+}
+
+.carte-seance.aquabike {
+  border-left-color: var(--petrole);
+}
+
+.carte-seance.aquagym {
+  border-left-color: var(--fluo);
+}
+
+.carte-seance.aquapower {
+  border-left-color: var(--aquapower);
+}
+
+.carte-seance.aquabike .badge {
+  background: var(--petrole);
+  color: #fff;
+}
+
+.carte-seance.aquagym .badge {
+  background: var(--fluo);
+  color: var(--petrole-fonce);
+}
+
+.carte-seance.aquapower .badge {
+  background: var(--aquapower);
+  color: #fff;
+}
+
+@media (max-width: 700px) {
+  .defilement {
+    display: none;
+  }
+
+  .liste {
+    display: block;
+  }
+}

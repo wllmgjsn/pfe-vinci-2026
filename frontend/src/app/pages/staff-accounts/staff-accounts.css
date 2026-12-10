@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+.carte {
+  margin: 1.25rem 0;
+}
+
+.carte h2 {
+  margin-top: 0;
+}
+
+.champs-nom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.erreur-champ {
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.actions-formulaire {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mot-de-passe {
+  border-color: var(--lime);
+  background: #fbffeb;
+}
+
+.mot-de-passe output {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: white;
+  font: 600 1.1rem ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+td .badge {
+  margin: 0.1rem;
+}
+
+@media (max-width: 600px) {
+  .champs-nom {
+    grid-template-columns: 1fr;
+  }
+}

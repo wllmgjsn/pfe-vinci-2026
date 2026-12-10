@@ -6,7 +6,8 @@ export interface RegisterAccountRequest {
   firstName: string;
   lastName: string;
   email: string;
-  birthDate: string;
+  phoneNumber: string;
+  birthDate: string | null;
   address: string;
   password: string;
 }
@@ -16,10 +17,37 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface PasswordResetRequest {
+  email: string;
+}
+
+export interface ConfirmPasswordResetRequest {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
 export interface AccountSession {
+  id: number;
   firstName: string;
   role: string;
+  mustChangePassword: boolean;
 }
+
+export interface AccountProfile {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string | null;
+  birthDate: string | null;
+  address: string | null;
+  createdAt: string;
+}
+
+export type UpdateAccountProfileRequest = Pick<
+  AccountProfile,
+  'firstName' | 'lastName' | 'phoneNumber' | 'birthDate' | 'address'
+>;
 
 export interface RegisterAccountResponse {
   id: number;
@@ -33,15 +61,28 @@ export class AccountApi {
   private readonly baseUrl = '/api/auth';
   private readonly currentSession = signal<AccountSession | null>(null);
 
-  /** Session connue, mise à jour par les appels ci-dessous. */
+  /** Known session state, updated by the calls below. */
   readonly current = this.currentSession.asReadonly();
 
   register(request: RegisterAccountRequest): Observable<RegisterAccountResponse> {
     return this.http.post<RegisterAccountResponse>(`${this.baseUrl}/register`, request);
   }
 
+  requestPasswordReset(request: PasswordResetRequest): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/password-reset/request`, request);
+  }
+
+  confirmPasswordReset(request: ConfirmPasswordResetRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/password-reset/confirm`, request);
+  }
+
   login(request: LoginRequest): Observable<AccountSession> {
     return this.http.post<AccountSession>(`${this.baseUrl}/login`, request)
+      .pipe(tap((session) => this.currentSession.set(session)));
+  }
+
+  changeTemporaryPassword(newPassword: string): Observable<AccountSession> {
+    return this.http.post<AccountSession>(`${this.baseUrl}/change-temporary-password`, { newPassword })
       .pipe(tap((session) => this.currentSession.set(session)));
   }
 
@@ -52,11 +93,28 @@ export class AccountApi {
     }));
   }
 
-  logout(): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/logout`, {}).pipe(tap({
-      next: () => this.currentSession.set(null),
+  profile(): Observable<AccountProfile> {
+    return this.http.get<AccountProfile>('/api/account/profile')
+      .pipe(tap({ error: (error) => this.forgetIfUnauthorized(error) }));
+  }
+
+  updateProfile(request: UpdateAccountProfileRequest): Observable<AccountProfile> {
+    return this.http.put<AccountProfile>('/api/account/profile', request).pipe(tap({
+      // The first name shown in the header comes from the session.
+      next: ({ firstName }) =>
+        this.currentSession.update((session) => session && { ...session, firstName }),
       error: (error) => this.forgetIfUnauthorized(error),
     }));
+  }
+
+  /** The session remains visible until `forgetSession` is called after navigation. */
+  logout(): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/logout`, {})
+      .pipe(tap({ error: (error) => this.forgetIfUnauthorized(error) }));
+  }
+
+  forgetSession(): void {
+    this.currentSession.set(null);
   }
 
   private forgetIfUnauthorized(error: HttpErrorResponse): void {

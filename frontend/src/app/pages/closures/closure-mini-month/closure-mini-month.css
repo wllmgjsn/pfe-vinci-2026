@@ -1,0 +1,88 @@
+:host {
+  --case: 2rem;
+  --marque-taille: 1.5rem;
+  --marque-police: 0.72rem;
+  display: block;
+  min-width: 0;
+}
+
+:host(.grand) {
+  --case: 3.2rem;
+  --marque-taille: 2rem;
+  --marque-police: 0.82rem;
+}
+
+h3 {
+  margin: 0 0 0.4rem;
+}
+
+.titre {
+  padding: 0 0.15rem;
+  border: 0;
+  border-radius: var(--fermeture-rayon);
+  background: transparent;
+  color: var(--texte);
+  font: 600 0.85rem var(--titres);
+  text-transform: capitalize;
+}
+
+:host(.grand) .titre {
+  font-size: 1rem;
+}
+
+.titre:hover {
+  color: var(--petrole);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.initiale {
+  padding-bottom: 0.25rem;
+  text-align: center;
+  font-size: 0.65rem;
+  color: var(--fermeture-jour-clair);
+}
+
+.jour {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.1rem;
+  min-height: var(--case);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 400;
+}
+
+button.jour {
+  cursor: pointer;
+}
+
+button.jour:hover app-day-mark,
+button.jour:focus-visible app-day-mark {
+  outline: 2px solid var(--tout-centre);
+  outline-offset: 2px;
+}
+
+button.jour:focus-visible {
+  outline: none;
+}
+
+.icones {
+  display: flex;
+  gap: 0.15rem;
+  font-size: 13px;
+}
+
+.passe {
+  opacity: 0.45;
+}

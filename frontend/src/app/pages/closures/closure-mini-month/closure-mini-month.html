@@ -1,0 +1,41 @@
+<section [attr.aria-label]="longTitle()">
+  <h3>
+    <button type="button" class="titre" [attr.aria-label]="'Afficher le mois de ' + longTitle()" (click)="monthClick.emit(month())">
+      {{ title() }}
+    </button>
+  </h3>
+  <div class="grille">
+    @for (initial of initials; track $index) {
+      <span class="initiale" aria-hidden="true">{{ initial }}</span>
+    }
+    @for (blank of blanks(); track blank) {
+      <span aria-hidden="true"></span>
+    }
+    @for (d of days(); track d.key) {
+      @if (d.closures.length > 0) {
+        <button
+          type="button"
+          class="jour"
+          [attr.aria-label]="d.label"
+          [attr.aria-current]="d.today ? 'date' : null"
+          aria-haspopup="true"
+          (click)="select($event, d)"
+        >
+          <app-day-mark [day]="d.day" [mark]="d.mark" [today]="d.today" [past]="d.past" />
+          @if (d.activities.length > 0) {
+            <span class="icones" [class.passe]="d.past">
+              @for (a of d.activities; track a) {
+                <app-closure-icon [target]="a" />
+              }
+            </span>
+          }
+          <span class="infobulle" aria-hidden="true">{{ d.tooltip }}</span>
+        </button>
+      } @else {
+        <span class="jour" [attr.aria-current]="d.today ? 'date' : null">
+          <app-day-mark [day]="d.day" [today]="d.today" [past]="d.past" />
+        </span>
+      }
+    }
+  </div>
+</section>

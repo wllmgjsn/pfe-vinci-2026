@@ -1,0 +1,57 @@
+<section class="activities-section" aria-labelledby="activities-title">
+  <div class="section-heading">
+    <div>
+      <p class="section-eyebrow">À chacun son mouvement</p>
+      <h2 id="activities-title">Nos activités</h2>
+    </div>
+    <p class="section-intro">Trois façons de profiter des bienfaits de l’eau, à votre rythme.</p>
+  </div>
+
+  <div class="activities-panels" role="group" aria-label="Choisir une activité">
+    @for (activite of activites(); track activite.nom; let index = $index) {
+      <article class="activity-panel" [class.is-active]="activeIndex() === index">
+        <h3 class="activity-heading" [attr.data-number]="'0' + (index + 1)">
+          <button
+            class="activity-trigger"
+            type="button"
+            [id]="'activite-trigger-' + index"
+            [attr.aria-expanded]="activeIndex() === index"
+            [attr.aria-controls]="'activite-panel-' + index"
+            (click)="selectActivity(index)"
+          >
+            <span class="activity-name">{{ activite.nom }}</span>
+            <img class="activity-preview" [src]="activite.image" alt="" aria-hidden="true" />
+            <span class="activity-toggle" aria-hidden="true"></span>
+          </button>
+        </h3>
+
+        <div
+          class="activity-panel-content"
+          [class.is-open]="activeIndex() === index"
+          [id]="'activite-panel-' + index"
+          [attr.aria-labelledby]="'activite-trigger-' + index"
+          [attr.aria-hidden]="activeIndex() !== index"
+          [attr.inert]="activeIndex() !== index ? '' : null"
+        >
+          <div class="activity-panel-inner">
+            <div class="activity-media">
+              <img [src]="activite.image" [alt]="activite.alt" loading="lazy" />
+              <span class="activity-art-label" aria-hidden="true">KINELINE · AQUATIQUE</span>
+            </div>
+            <div class="activity-copy">
+              <p class="activity-kicker">Activité aquatique</p>
+              <p class="activity-tagline">{{ activite.accroche }}</p>
+              <p class="activity-description">{{ activite.description }}</p>
+              <ul class="activity-benefits">
+                @for (atout of activite.atouts; track atout) {
+                  <li>{{ atout }}</li>
+                }
+              </ul>
+              <p class="activity-audience">{{ activite.public }}</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    }
+  </div>
+</section>

@@ -8,7 +8,27 @@
   --texte: #191919;
   --gris: #5c6665;
   --danger: #a82424;
+  --aquabike: #2b6cb0;
+  --aquagym: #8a5cb8;
+  --aquapower: #b45309;
+  --tout-centre: var(--petrole);
+  --fermeture-fond: #f3f6f5;
+  --fermeture-separateur: #edf1f0;
+  --fermeture-hauteur: 1.3rem;
+  --fermeture-rayon: 0.35rem;
+  --fermeture-rayon-carte: 0.75rem;
+  --fermeture-jour-clair: #a7b0ae;
   --titres: Kanit, Poppins, system-ui, sans-serif;
+  /* Frosted panel shared by the page frame and the dashboard. */
+  --verre-fond: rgb(255 255 255 / 0.55);
+  /* Pages hold more text, so their panels are a little more opaque than the dashboard's. */
+  --verre-fond-page: rgb(255 255 255 / 0.72);
+  --verre-bord: 1px solid rgb(255 255 255 / 0.8);
+  --verre-ombre: 0 10px 30px rgb(0 80 87 / 0.08);
+  /* Shared inner spacing: page panels, white cards, then list rows. The dashboard keeps its own. */
+  --padding-panneau: clamp(1.25rem, 3vw, 2rem);
+  --padding-carte: clamp(1rem, 2.5vw, 1.5rem);
+  --padding-ligne: 0.9rem 1.1rem;
   color-scheme: light;
 }
 
@@ -18,12 +38,59 @@
 
 body {
   margin: 0;
-  background: var(--fond);
+  background: #9dc0c2 url('/fond-bulles.jpg') center / cover fixed;
   color: var(--texte);
   font:
     400 0.95rem/1.5 Poppins,
     system-ui,
     sans-serif;
+}
+
+/* A page with a single card containing its title has no surrounding panel.
+   This rule lives here because the card belongs to the page component. */
+main:has(> * > section.card:only-child) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* That standalone card takes the frosted look of the page frame instead. */
+main > * > section.card:only-child {
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond-page);
+  box-shadow: var(--verre-ombre);
+}
+
+/* The signed-in welcome screen appears directly on the shared background. */
+app-root main:has(.accueil) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The schedule needs room for the month and the day side by side. */
+app-root main:has(> .schedule-page) {
+  max-width: 80rem;
+}
+
+/* The public home and the subscription catalogue also use .accueil to go wide,
+   but keep the frosted page panel over the shared background. */
+.accueil-public,
+.accueil.catalogue {
+  box-sizing: border-box;
+  width: calc(100% - 1.5rem);
+  max-width: 85rem;
+  margin: 1.5rem auto;
+  border: var(--verre-bord);
+  border-radius: 1.25rem;
+  background: var(--verre-fond-page);
+  box-shadow: var(--verre-ombre);
 }
 
 h1,
@@ -71,8 +138,8 @@ button,
 
 button.accent,
 .bouton.accent {
-  background: var(--lime);
-  border-color: var(--lime);
+  background: var(--fluo);
+  border-color: var(--fluo);
   color: var(--petrole-fonce);
 }
 
@@ -140,8 +207,24 @@ input[type='radio'] {
   background: #fff;
   border: 1px solid var(--bord);
   border-radius: 1rem;
-  padding: 1rem 1.25rem;
+  padding: var(--padding-carte);
   margin-bottom: 0.75rem;
+}
+
+dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  color: var(--texte);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+dialog[open] {
+  margin: auto;
+}
+
+dialog::backdrop {
+  background: rgb(4 58 63 / 0.6);
 }
 
 .etroit {
@@ -194,7 +277,7 @@ input[type='radio'] {
 }
 
 .badge.ok {
-  background: var(--lime);
+  background: var(--fluo);
   color: var(--petrole-fonce);
 }
 
@@ -206,6 +289,30 @@ input[type='radio'] {
 .badge.non {
   background: #f6dada;
   color: var(--danger);
+}
+
+.infobulle {
+  position: absolute;
+  bottom: calc(100% + 0.3rem);
+  left: 50%;
+  z-index: 15;
+  display: none;
+  width: max-content;
+  max-width: 17rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.4rem;
+  background: var(--petrole-fonce);
+  color: #fff;
+  font: 400 0.72rem/1.35 Poppins, system-ui, sans-serif;
+  text-align: left;
+  white-space: normal;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+:hover > .infobulle,
+:focus-visible > .infobulle {
+  display: block;
 }
 
 .defilement {
@@ -252,7 +359,7 @@ th {
 
 .card {
   box-sizing: border-box;
-  padding: clamp(24px, 5vw, 44px);
+  padding: var(--padding-panneau);
   border: 1px solid #d6e8e8;
   border-radius: 20px;
   background: #fff;
@@ -286,6 +393,8 @@ th {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
+  /* An error under one name keeps the other field in place. */
+  align-items: start;
 }
 
 .card label {
@@ -348,8 +457,89 @@ th {
   color: #a53d32;
 }
 
+/* Error shown under the field it concerns. */
+.field-error {
+  /* Slightly darker than the border so the small text stays readable. */
+  color: #c94a4a;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.card input[aria-invalid='true'] {
+  border-color: #e05d5d;
+}
+
+.card input[aria-invalid='true']:focus {
+  border-color: #e05d5d;
+  outline-color: rgb(224 93 93 / 18%);
+}
+
+.reset-link {
+  justify-self: end;
+  color: #137f86;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.reset-link:hover {
+  color: #0e6970;
+}
+
 @media (max-width: 480px) {
   .name-fields {
     grid-template-columns: 1fr;
   }
+}
+
+/* Fades between pages in browsers that support the transition. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* The positioned parent determines the width of the information icon's tooltip. */
+.info {
+  display: inline-grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.3rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gris);
+  font: italic 600 0.75rem/1 Georgia, serif;
+  vertical-align: text-bottom;
+  cursor: help;
+}
+
+.info-bubble {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 1;
+  visibility: hidden;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--petrole-fonce);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.info:hover + .info-bubble,
+.info:focus + .info-bubble,
+.info-bubble:hover {
+  visibility: visible;
 }

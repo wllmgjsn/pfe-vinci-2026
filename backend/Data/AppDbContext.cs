@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<Closure> Closures => Set<Closure>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Justificatif> Justificatifs => Set<Justificatif>();
 
     // ===== Global rule: every enum is stored as text ("Client", not 1) =====
     protected override void ConfigureConventions(ModelConfigurationBuilder cb)
@@ -24,7 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         cb.Properties<SubscriptionStatus>().HaveConversion<string>().HaveMaxLength(20);
         cb.Properties<PaymentMethod>().HaveConversion<string>().HaveMaxLength(10);
         cb.Properties<SessionStatus>().HaveConversion<string>().HaveMaxLength(10);
-        cb.Properties<ReservationStatus>().HaveConversion<string>().HaveMaxLength(10);
+        cb.Properties<ReservationStatus>().HaveConversion<string>().HaveMaxLength(20);
         cb.Properties<DayOfWeek>().HaveConversion<string>().HaveMaxLength(10);
     }
 
@@ -38,14 +39,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(u => u.FirstName).HasMaxLength(50);
             e.Property(u => u.Email).HasMaxLength(255);
             e.Property(u => u.PhoneNumber).HasMaxLength(20);
-            e.Property(u => u.PasswordHash).HasMaxLength(255);
+            e.Property(u => u.PasswordHash).HasMaxLength(255).IsConcurrencyToken();
+            e.Property(u => u.IsActive).HasDefaultValue(true);
+            e.Property(u => u.IsAnonymized).HasDefaultValue(false);
+            e.Property(u => u.MustChangePassword).HasDefaultValue(false);
             e.Property(u => u.Address).HasMaxLength(255);
 
             e.HasIndex(u => u.Email).IsUnique();   // several NULLs allowed (guests without email)
 
             // A user must always be reachable (email or phone)
             e.ToTable(t => t.HasCheckConstraint("CK_User_Contact",
-                "\"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL"));
+                "\"IsAnonymized\" OR \"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL"));
         });
 
         // ---------- SubscriptionPlans ----------
@@ -53,26 +57,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(p => p.Name).HasMaxLength(100);
             e.Property(p => p.Price).HasPrecision(6, 2);   // up to 9999.99
+            e.ToTable(t => t.HasCheckConstraint("CK_SubscriptionPlan_ActivityCredits",
+                "(\"SecondaryActivityType\" IS NULL AND \"SecondarySessionCount\" = 0) OR " +
+                "(\"SecondaryActivityType\" IS NOT NULL AND \"SecondarySessionCount\" > 0 " +
+                "AND \"SecondarySessionCount\" < \"SessionCount\" " +
+                "AND \"SecondaryActivityType\" <> \"ActivityType\")"));
         });
 
         // ---------- Subscriptions ----------
         mb.Entity<Subscription>(e =>
         {
             e.Property(s => s.PricePaid).HasPrecision(6, 2);
+            e.ToTable(t => t.HasCheckConstraint("CK_Subscription_SecondarySessionsUsed",
+                "\"SecondarySessionsUsed\" >= 0 AND \"SecondarySessionsUsed\" <= \"SessionsUsed\""));
 
             // Restrict: a client or a plan with subscriptions cannot be deleted (keeps history)
             e.HasOne(s => s.Client).WithMany(u => u.Subscriptions)
              .HasForeignKey(s => s.ClientId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(s => s.Plan).WithMany()
              .HasForeignKey(s => s.PlanId).OnDelete(DeleteBehavior.Restrict);
-        });
-
-        // ---------- TimeSlots ----------
-        mb.Entity<TimeSlot>(e =>
-        {
-            // SetNull: if the coach is deleted, the time slot stays without a default coach
-            e.HasOne(t => t.DefaultCoach).WithMany()
-             .HasForeignKey(t => t.DefaultCoachId).OnDelete(DeleteBehavior.SetNull);
         });
 
         // ---------- Sessions ----------
@@ -82,8 +85,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             e.HasOne(s => s.TimeSlot).WithMany()
              .HasForeignKey(s => s.TimeSlotId).OnDelete(DeleteBehavior.SetNull);
-            e.HasOne(s => s.Coach).WithMany()
-             .HasForeignKey(s => s.CoachId).OnDelete(DeleteBehavior.SetNull);
 
             e.HasIndex(s => s.StartsAt);   // faster schedule queries by date
         });
@@ -101,6 +102,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
              .HasForeignKey(r => r.SubscriptionId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        // ---------- Justificatifs ----------
+        mb.Entity<Justificatif>(e =>
+        {
+            e.HasKey(j => new { j.ClientId, j.SessionId });
+            e.HasOne(j => j.Reservation).WithOne()
+             .HasForeignKey<Justificatif>(j => new { j.ClientId, j.SessionId })
+             .OnDelete(DeleteBehavior.Cascade);
+            e.Property(j => j.Comment).HasMaxLength(500);
+            e.Property(j => j.ProofContentType).HasMaxLength(100);
+        });
+
         // ---------- Closures ----------
         mb.Entity<Closure>(e =>
         {
@@ -112,7 +124,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // ---------- Notifications ----------
         mb.Entity<Notification>(e =>
         {
-            e.Property(n => n.Message).HasMaxLength(500);
+            e.Property(n => n.Message).HasMaxLength(Notification.MaxMessageLength);
 
             // Cascade: a user's notifications are deleted with them
             e.HasOne(n => n.Recipient).WithMany()

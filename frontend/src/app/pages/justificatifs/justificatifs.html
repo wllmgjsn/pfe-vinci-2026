@@ -1,0 +1,93 @@
+<section class="accueil review-page" aria-labelledby="review-title">
+  <div class="review-shell">
+    <header class="review-header">
+      <h1 id="review-title">Justificatifs d’annulation</h1>
+      <p>Consultez les demandes liées aux annulations hors délai.</p>
+    </header>
+
+    @if (loading()) {
+      <p class="review-state" role="status">Chargement des justificatifs…</p>
+    } @else if (error()) {
+      <p class="review-state error-state" role="alert">{{ error() }}</p>
+    } @else {
+      <div class="review-toolbar">
+        <p class="queue-count">
+          <strong>{{ items().length }}</strong>
+          {{ items().length > 1 ? 'demandes en attente' : 'demande en attente' }}
+        </p>
+        @if (items().length > 0) {
+          <p class="review-note">Une acceptation restitue la séance au client. Le fichier joint est supprimé après la décision.</p>
+        }
+      </div>
+
+      @if (items().length === 0) {
+        <p class="review-state" role="status">Aucun justificatif en attente.</p>
+      } @else {
+        <ul class="review-list" aria-label="Demandes en attente">
+          @for (item of items(); track key(item)) {
+            <li class="review-card" [attr.aria-busy]="busyKey() === key(item)">
+              <div class="review-card-heading">
+                <h2>{{ item.clientName }}</h2>
+                <span class="review-status">{{ busyKey() === key(item) ? 'Enregistrement…' : 'En attente' }}</span>
+              </div>
+
+              <dl class="review-details">
+                <div>
+                  <dt>Séance</dt>
+                  <dd>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <rect x="4" y="6" width="16" height="14" rx="2" />
+                      <path d="M8 4v4m8-4v4M4 10h16" />
+                    </svg>
+                    <span>{{ item.activityType }}</span>
+                    <time [attr.datetime]="item.sessionStartsAt">
+                      {{ item.sessionStartsAt | date: 'EEEE d MMMM y, HH:mm' : 'Europe/Brussels' }}
+                    </time>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Envoyée le</dt>
+                  <dd>
+                    <time [attr.datetime]="item.submittedAt">
+                      {{ item.submittedAt | date: 'd MMMM y, HH:mm' : 'Europe/Brussels' }}
+                    </time>
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="review-evidence">
+                @if (item.comment) {
+                  <blockquote>{{ item.comment }}</blockquote>
+                } @else {
+                  <p>Aucun commentaire.</p>
+                }
+                @if (item.hasProof) {
+                  <button type="button" class="review-button proof-button"
+                    aria-label="Ouvrir le fichier dans un nouvel onglet" (click)="openProof(item)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M13 4h6v6m0-6-9 9m7-1v6a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h6" />
+                    </svg>
+                    Ouvrir le fichier
+                  </button>
+                } @else {
+                  <p>Aucun fichier joint.</p>
+                }
+              </div>
+
+              <div class="review-actions" role="group" [attr.aria-label]="'Décision pour ' + item.clientName">
+                <button type="button" class="review-button reject-button"
+                  [disabled]="busyKey() !== null" (click)="decide(item, false)">
+                  Refuser
+                </button>
+                <button type="button" class="review-button accept-button"
+                  [disabled]="busyKey() !== null" (click)="decide(item, true)">
+                  Accepter
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </div>
+</section>

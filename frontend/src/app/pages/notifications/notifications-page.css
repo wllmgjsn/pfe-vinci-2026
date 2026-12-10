@@ -1,0 +1,44 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: var(--padding-ligne);
+  border: 1px solid #d6e8e8;
+  border-radius: 12px;
+  background: #fff;
+}
+
+li.nouvelle {
+  background: #f5fbe8;
+  box-shadow: inset 4px 0 0 var(--lime);
+}
+
+li.selectionnee {
+  border-color: #137f86;
+  box-shadow: 0 0 0 3px rgb(19 127 134 / 20%);
+}
+
+li p {
+  margin: 0 0 0.4rem;
+  color: #173a45;
+  line-height: 1.5;
+}
+
+time {
+  color: #59727a;
+  font-size: 0.85rem;
+}
+
+li.nouvelle.selectionnee {
+  box-shadow: inset 4px 0 0 var(--lime), 0 0 0 3px rgb(19 127 134 / 20%);
+}

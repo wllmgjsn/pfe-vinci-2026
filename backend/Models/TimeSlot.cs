@@ -7,6 +7,4 @@ public class TimeSlot
     public DayOfWeek DayOfWeek { get; set; }     // Monday, Tuesday... (built-in .NET enum)
     public TimeOnly StartTime { get; set; }      // e.g. 18:30, a session always lasts 45 min
 
-    public int? DefaultCoachId { get; set; }     // coach usually in charge, can be changed per session
-    public User? DefaultCoach { get; set; }
 }
