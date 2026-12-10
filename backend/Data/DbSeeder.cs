@@ -36,6 +36,7 @@ public sealed class SeedSubscription
     public string PlanName { get; set; } = "";
     public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Online;
     public int SessionsUsed { get; set; }
+    public string? StartDate { get; set; }   // "2026-12-16": the pack is already active from that day
 }
 
 public sealed class SeedTimeSlot
@@ -45,16 +46,20 @@ public sealed class SeedTimeSlot
     public List<string> StartTimes { get; set; } = [];   // "18:30", "19:30"...
 }
 
-public sealed class SeedAttendanceReservation
-{
-    public string ClientEmail { get; set; } = "";
-}
-
-public sealed class SeedFullSession
+public sealed class SeedReservation
 {
     public ActivityType ActivityType { get; set; } = ActivityType.Aquabike;
-    public DayOfWeek DayOfWeek { get; set; } = DayOfWeek.Wednesday;
-    public string StartTime { get; set; } = "";   // "18:30"
+    public string Date { get; set; } = "";   // "2026-12-14", Brussels time
+    public string Time { get; set; } = "";   // "18:30", Brussels time
+    public bool Underbooked { get; set; }   // cancelled by the automatic check, like UC50
+    public List<SeedBooking> Clients { get; set; } = [];
+}
+
+public sealed class SeedBooking
+{
+    public string Client { get; set; } = "";   // e-mail, or phone number for a client without e-mail
+    public string? PlanName { get; set; }   // pack seeded in Subscriptions; a paid single session otherwise
+    public string? LateCancellationComment { get; set; }   // cancelled after the deadline, justification pending
 }
 
 public sealed class SeedPlanningReminder
@@ -179,7 +184,8 @@ public static class DbSeeder
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    // Paid subscriptions without a booking yet. Must run after users and plans are seeded.
+    // Paid subscriptions. Without a start date, the pack has no booking yet; with one, it is already active
+    // and the bookings of Seed:Reservations are charged to it. Must run after users and plans are seeded.
     // A client who already has a subscription for the plan is skipped.
     public static async Task SeedSubscriptionsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
@@ -198,6 +204,18 @@ public static class DbSeeder
             var plan = await db.SubscriptionPlans.FirstOrDefaultAsync(
                 p => p.ActivityType == seed.ActivityType && p.Name == planName && p.IsActive, cancellationToken);
 
+            DateOnly? startDate = null;
+            if (seed.StartDate is { } start)
+            {
+                if (!DateOnly.TryParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                {
+                    logger.LogWarning("Abonnement par défaut ignoré : date de début invalide « {Date} » ({Email}).", start, email);
+                    continue;
+                }
+
+                startDate = parsed;
+            }
+
             if (client is null || plan is null || seed.SessionsUsed < 0 || seed.SessionsUsed > plan.SessionCount)
             {
                 logger.LogWarning("Abonnement par défaut ignoré : client, formule ou nombre de séances utilisées invalide ({Email}, {PlanName}).", email, planName);
@@ -215,7 +233,10 @@ public static class DbSeeder
                 PlanId = plan.Id,
                 PricePaid = plan.Price,
                 SessionsUsed = seed.SessionsUsed,
-                Status = SubscriptionStatus.Inactive,
+                // With a start date, the pack is already in use; without one, it waits for its first booking.
+                Status = startDate is null ? SubscriptionStatus.Inactive : SubscriptionStatus.Active,
+                StartDate = startDate,
+                EndDate = startDate is { } from ? SubscriptionPeriod.ComputeEndDate(plan, from) : null,
                 PaymentMethod = seed.PaymentMethod
             });
 
@@ -281,182 +302,178 @@ public static class DbSeeder
         await generator.GenerateAsync(today, today.AddMonths(2).AddDays(25), cancellationToken);
     }
 
-    public static async Task SeedAttendanceReservationAsync(
-        IServiceProvider services,
-        CancellationToken cancellationToken = default)
-    {
-        using var scope = services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
-            .CreateLogger(nameof(DbSeeder));
-
-        var seed = configuration.GetSection("Seed:AttendanceReservation").Get<SeedAttendanceReservation>()
-            ?? throw new InvalidOperationException("Seed:AttendanceReservation configuration is required.");
-        var clientEmail = seed.ClientEmail.Trim().ToLowerInvariant();
-
-        if (clientEmail.Length == 0)
-        {
-            throw new InvalidOperationException("Seed:AttendanceReservation:ClientEmail must not be empty.");
-        }
-
-        var client = await db.Users.SingleOrDefaultAsync(
-            user => user.Email == clientEmail && user.Role == Role.Client,
-            cancellationToken)
-            ?? throw new InvalidOperationException(
-                $"Attendance test client '{clientEmail}' was not found.");
-
-        var session = await db.Sessions
-            .Where(item => item.Status == SessionStatus.Scheduled)
-            .OrderBy(item => item.StartsAt)
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException("No scheduled session is available for attendance test data.");
-
-        var existingReservation = await db.Reservations.AnyAsync(
-            reservation => reservation.ClientId == client.Id && reservation.SessionId == session.Id,
-            cancellationToken);
-
-        if (existingReservation)
-        {
-            return;
-        }
-
-        var plan = await db.SubscriptionPlans
-            .Where(item =>
-                item.ActivityType == session.ActivityType &&
-                item.IsActive &&
-                item.ValidityDuration > 0)
-            .OrderBy(item => item.SessionCount)
-            .ThenBy(item => item.ValidityDuration)
-            .ThenBy(item => item.Name)
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException(
-                $"No active subscription plan is available for {session.ActivityType}.");
-
-        var startDate = SessionGenerator.TodayInBrussels();
-        var endDate = plan.DurationUnit switch
-        {
-            DurationUnit.Week => startDate.AddDays(plan.ValidityDuration * 7),
-            DurationUnit.Month => startDate.AddMonths(plan.ValidityDuration),
-            _ => throw new InvalidOperationException($"Unsupported plan duration unit: {plan.DurationUnit}.")
-        };
-        var subscription = new Subscription
-        {
-            ClientId = client.Id,
-            PlanId = plan.Id,
-            PricePaid = plan.Price,
-            StartDate = startDate,
-            EndDate = endDate,
-            SessionsUsed = 0,
-            Status = SubscriptionStatus.Active,
-            PaymentMethod = PaymentMethod.Online
-        };
-
-        db.Subscriptions.Add(subscription);
-        db.Reservations.Add(new Reservation
-        {
-            ClientId = client.Id,
-            SessionId = session.Id,
-            Subscription = subscription,
-            Status = ReservationStatus.Confirmed
-        });
-
-        await db.SaveChangesAsync(cancellationToken);
-        logger.LogInformation(
-            "Attendance test reservation created for {Email} in session {SessionId}.",
-            clientEmail,
-            session.Id);
-    }
-
-    // Fills the next session of the configured time slot up to its capacity, each client paying
-    // with a single-session subscription. Skipped while an upcoming session of that slot is already full.
-    public static async Task SeedFullSessionAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    // Books the configured clients on precise sessions, found by activity, date and time in Brussels.
+    // A missing session (a past day, before the sessions were generated) is created from its time slot.
+    // Each client is charged to the named pack, or to a paid single session of the session's activity.
+    // A client already booked on the session is skipped, so it can run at every startup.
+    public static async Task SeedReservationsAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbSeeder));
 
-        var seed = configuration.GetSection("Seed:FullSession").Get<SeedFullSession>();
-        if (seed is null)
+        var seedReservations = configuration.GetSection("Seed:Reservations").Get<List<SeedReservation>>() ?? [];
+        foreach (var seed in seedReservations)
         {
-            return;
-        }
+            if (!DateOnly.TryParseExact(seed.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                || !TimeOnly.TryParseExact(seed.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            {
+                logger.LogWarning("Réservations par défaut ignorées : date ou heure invalide ({Date} {Time}).", seed.Date, seed.Time);
+                continue;
+            }
 
-        if (!TimeOnly.TryParseExact(seed.StartTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var startTime))
+            var session = await FindOrCreateSessionAsync(db, seed.ActivityType, date, time, cancellationToken);
+            if (session.Status == SessionStatus.Cancelled)
+            {
+                continue;   // already cancelled at a previous startup
+            }
+
+            var added = 0;
+            foreach (var booking in seed.Clients)
+            {
+                if (await AddBookingAsync(db, logger, session, date, booking, cancellationToken))
+                {
+                    added++;
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            if (added > 0)
+            {
+                logger.LogInformation("Réservations par défaut : {Count} client(s) ajouté(s) à la séance {ActivityType} du {Date} {Time}.",
+                    added, seed.ActivityType, seed.Date, seed.Time);
+            }
+
+            if (seed.Underbooked)
+            {
+                await CancelAsUnderbookedAsync(scope.ServiceProvider, db, session, date, time, cancellationToken);
+                logger.LogInformation("Séance {ActivityType} du {Date} {Time} annulée comme par le contrôle automatique.",
+                    seed.ActivityType, seed.Date, seed.Time);
+            }
+        }
+    }
+
+    private static async Task<Session> FindOrCreateSessionAsync(
+        AppDbContext db, ActivityType activity, DateOnly date, TimeOnly time, CancellationToken cancellationToken)
+    {
+        var startsAt = SessionGenerator.ToUtc(date, time);
+        var session = await db.Sessions.FirstOrDefaultAsync(
+            s => s.ActivityType == activity && s.StartsAt == startsAt, cancellationToken);
+        if (session is not null)
         {
-            logger.LogWarning("Séance complète par défaut ignorée : heure invalide « {Time} ».", seed.StartTime);
-            return;
+            return session;
         }
 
         var slot = await db.TimeSlots.FirstOrDefaultAsync(
-            s => s.ActivityType == seed.ActivityType && s.DayOfWeek == seed.DayOfWeek && s.StartTime == startTime,
-            cancellationToken);
-        if (slot is null)
+            s => s.ActivityType == activity && s.DayOfWeek == date.DayOfWeek && s.StartTime == time, cancellationToken);
+        session = new Session { ActivityType = activity, StartsAt = startsAt, TimeSlotId = slot?.Id };
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync(cancellationToken);
+        return session;
+    }
+
+    private static async Task<bool> AddBookingAsync(
+        AppDbContext db, ILogger logger, Session session, DateOnly date, SeedBooking booking, CancellationToken cancellationToken)
+    {
+        var key = booking.Client.Trim();
+        var email = key.ToLowerInvariant();
+        var client = await db.Users.FirstOrDefaultAsync(
+            u => u.Role == Role.Client && (u.Email == email || u.PhoneNumber == key), cancellationToken);
+        if (client is null)
         {
-            logger.LogWarning("Séance complète par défaut ignorée : créneau introuvable ({ActivityType}, {Day} {Time}).",
-                seed.ActivityType, seed.DayOfWeek, seed.StartTime);
-            return;
+            logger.LogWarning("Réservation par défaut ignorée : client « {Client} » introuvable.", key);
+            return false;
         }
 
-        var now = DateTime.UtcNow;
-        var upcoming = db.Sessions.Where(s => s.TimeSlotId == slot.Id && s.Status == SessionStatus.Scheduled && s.StartsAt > now);
-        var occupied = SessionService.OccupiedPlaces(db.Reservations);
-
-        if (await upcoming.AnyAsync(s => occupied.Count(r => r.SessionId == s.Id) >= s.MaxParticipants, cancellationToken))
+        if (await db.Reservations.AnyAsync(r => r.ClientId == client.Id && r.SessionId == session.Id, cancellationToken))
         {
-            return;
+            return false;
         }
 
-        var session = await upcoming.OrderBy(s => s.StartsAt).FirstOrDefaultAsync(cancellationToken);
-        var plan = await BookingService.SingleSessionPlans(db)
-            .FirstOrDefaultAsync(p => p.ActivityType == seed.ActivityType, cancellationToken);
-        if (session is null || plan is null)
+        var lateCancelled = booking.LateCancellationComment is not null;
+        Subscription subscription;
+        if (booking.PlanName is { } planName)
         {
-            logger.LogWarning("Séance complète par défaut ignorée : aucune séance à venir ou formule « 1 séance » introuvable.");
-            return;
+            var pack = await db.Subscriptions.Include(s => s.Plan).FirstOrDefaultAsync(
+                s => s.ClientId == client.Id && s.Plan.Name == planName.Trim() && s.Plan.ActivityType == session.ActivityType,
+                cancellationToken);
+            if (pack is null)
+            {
+                logger.LogWarning("Réservation par défaut ignorée : formule « {PlanName} » introuvable pour {Client}.", planName, key);
+                return false;
+            }
+
+            pack.UseSession(session.ActivityType);
+            subscription = pack;
         }
-
-        var missing = session.MaxParticipants - await occupied.CountAsync(r => r.SessionId == session.Id, cancellationToken);
-        var clients = await db.Users
-            .Where(u => u.Role == Role.Client && u.IsActive && !u.IsAnonymized
-                && !db.Reservations.Any(r => r.ClientId == u.Id && r.SessionId == session.Id))
-            .OrderBy(u => u.Id)
-            .Take(missing)
-            .ToListAsync(cancellationToken);
-
-        if (clients.Count < missing)
+        else
         {
-            logger.LogWarning("Séance complète par défaut : seulement {Count} clients disponibles pour {Missing} places.", clients.Count, missing);
-        }
+            var plan = await BookingService.SingleSessionPlans(db)
+                .FirstOrDefaultAsync(p => p.ActivityType == session.ActivityType, cancellationToken);
+            if (plan is null)
+            {
+                logger.LogWarning("Réservation par défaut ignorée : formule « 1 séance » introuvable ({ActivityType}).", session.ActivityType);
+                return false;
+            }
 
-        var sessionDate = SessionGenerator.DateInBrussels(session.StartsAt);
-        foreach (var client in clients)
-        {
-            var subscription = new Subscription
+            // A late cancellation uses up the single session.
+            subscription = new Subscription
             {
                 ClientId = client.Id,
                 PlanId = plan.Id,
                 PricePaid = plan.Price,
-                StartDate = sessionDate,
-                EndDate = sessionDate,
+                StartDate = date,
+                EndDate = date,
                 SessionsUsed = 1,
-                Status = SubscriptionStatus.Active,
+                Status = lateCancelled ? SubscriptionStatus.Expired : SubscriptionStatus.Active,
                 PaymentMethod = PaymentMethod.Online
             };
             db.Subscriptions.Add(subscription);
-            db.Reservations.Add(new Reservation
+        }
+
+        var reservation = new Reservation
+        {
+            ClientId = client.Id,
+            SessionId = session.Id,
+            Subscription = subscription,
+            Status = lateCancelled ? ReservationStatus.LateCancelled : ReservationStatus.Confirmed
+        };
+        db.Reservations.Add(reservation);
+
+        if (lateCancelled)
+        {
+            db.Justificatifs.Add(new Justificatif
             {
                 ClientId = client.Id,
                 SessionId = session.Id,
-                Subscription = subscription,
-                Status = ReservationStatus.Confirmed
+                Reservation = reservation,
+                Comment = booking.LateCancellationComment
             });
         }
 
+        return true;
+    }
+
+    // Same result as the automatic check (UC50): refunds, notifications and reason, dated at the check time.
+    private static async Task CancelAsUnderbookedAsync(
+        IServiceProvider services, AppDbContext db, Session session, DateOnly date, TimeOnly time, CancellationToken cancellationToken)
+    {
+        var sessionService = services.GetRequiredService<SessionService>();
+        var notified = await sessionService.CancelLoadedSessionAsync(
+            session, SessionService.UnderbookedReason, cancellationToken, extendSubscriptions: true);
+        await sessionService.NotifyStaffOfCancellationAsync(session, notified, SessionService.UnderbookedReason, cancellationToken);
+
+        // Evening sessions are checked at 13:00 the same day, the others at 20:00 the day before.
+        var checkedAt = time >= new TimeOnly(17, 0)
+            ? SessionGenerator.ToUtc(date, SessionService.EveningSessionsCheckTime)
+            : SessionGenerator.ToUtc(date.AddDays(-1), SessionService.MorningSessionsCheckTime);
+        foreach (var added in db.ChangeTracker.Entries<Notification>().Where(e => e.State == EntityState.Added))
+        {
+            added.Entity.CreatedAt = checkedAt;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Séance complète par défaut : {Count} réservations ajoutées à la séance {SessionId} ({StartsAt}).",
-            clients.Count, session.Id, session.StartsAt);
     }
 
     // Adds today's planning reminder for the admins, dated at the configured time, as if the daily check

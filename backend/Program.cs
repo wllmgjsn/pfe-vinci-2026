@@ -180,8 +180,7 @@ using (var scope = app.Services.CreateScope())
 }
 if (app.Environment.IsDevelopment())
 {
-    await DbSeeder.SeedAttendanceReservationAsync(app.Services);
-    await DbSeeder.SeedFullSessionAsync(app.Services);
+    await DbSeeder.SeedReservationsAsync(app.Services);
     await DbSeeder.SeedPlanningReminderAsync(app.Services);
 }
 
