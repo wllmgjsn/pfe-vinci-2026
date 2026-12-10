@@ -182,6 +182,7 @@ if (app.Environment.IsDevelopment())
 {
     await DbSeeder.SeedAttendanceReservationAsync(app.Services);
     await DbSeeder.SeedFullSessionAsync(app.Services);
+    await DbSeeder.SeedPlanningReminderAsync(app.Services);
 }
 
 app.UseHttpsRedirection();
