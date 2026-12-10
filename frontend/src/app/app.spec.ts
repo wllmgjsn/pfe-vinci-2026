@@ -85,7 +85,7 @@ describe('Parcours du compte', () => {
     );
   });
 
-  it('réserve la création de profil client à l’équipe', async () => {
+  it('réserve la création de profil client à l’équipe et ouvre le profil créé', async () => {
     const fixture = TestBed.createComponent(App);
     const aller = async (role: string) => {
       const navigation = router.navigateByUrl('/create-client-profile');
@@ -105,6 +105,7 @@ describe('Parcours du compte', () => {
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     const form = page.querySelector('form')!;
+    const navigation = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     remplir(form, { firstName: 'Camille', lastName: 'Dupont', email });
 
     const creation = soumettre(form, '/api/clients');
@@ -114,8 +115,20 @@ describe('Parcours du compte', () => {
       { status: 201, statusText: 'Created' },
     );
     await fixture.whenStable();
+    expect(navigation).toHaveBeenCalledWith('/clients/1');
     expect(page.querySelector('[role="status"]')?.textContent).toContain(
       'Profil de Camille Dupont créé.',
+    );
+
+    remplir(form, { firstName: 'Camille', lastName: 'Dupont', email });
+    soumettre(form, '/api/clients').flush(
+      { id: 1, firstName: 'Camille', lastName: 'Dupont', email },
+      { status: 200, statusText: 'OK' },
+    );
+    await fixture.whenStable();
+    expect(navigation).toHaveBeenCalledTimes(1);
+    expect(page.querySelector('[role="status"]')?.textContent).toContain(
+      'Cet e-mail existe déjà',
     );
   });
 

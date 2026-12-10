@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ClientApi } from '../core/client-api.service';
 
 type Field = 'firstName' | 'lastName' | 'birthDate' | 'address' | 'email' | 'phoneNumber';
@@ -26,6 +27,7 @@ const emptyProfile = () => ({
 })
 export class UserProfileCreationForm {
   private readonly clientApi = inject(ClientApi);
+  private readonly router = inject(Router);
 
   protected profile = emptyProfile();
   protected readonly pending = signal(false);
@@ -58,7 +60,10 @@ export class UserProfileCreationForm {
           : `Cet e-mail existe déjà : il s’agit de ${client.firstName} ${client.lastName}.`);
         this.isError.set(false);
         this.pending.set(false);
-        if (response.status === 201) this.profile = emptyProfile();
+        if (response.status === 201) {
+          this.profile = emptyProfile();
+          void this.router.navigateByUrl(`/clients/${client.id}`);
+        }
       },
       error: (error: HttpErrorResponse) => {
         this.showServerError(error);
