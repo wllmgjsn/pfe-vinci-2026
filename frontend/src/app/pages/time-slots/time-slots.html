@@ -18,25 +18,22 @@
   Séances de 45 minutes. Modifier ou supprimer un créneau ne change pas les séances déjà générées.
 </p>
 
-<p><button type="button" class="accent" [disabled]="pending()" (click)="create()">Ajouter un créneau</button></p>
+<p><button #addButton type="button" class="accent" [disabled]="pending()" (click)="create()">Ajouter un créneau</button></p>
 
 @if (loading()) {
   <p class="discret">Chargement…</p>
 } @else {
-  @for (s of slots(); track s.id) {
-    <div class="carte ligne entre">
-      <span><strong>{{ dayLabel(s.dayOfWeek) }} à {{ s.startTime.slice(0, 5) }}</strong></span>
-      <span class="ligne">
-        <button type="button" class="secondaire" [disabled]="pending()" (click)="edit(s)">Modifier</button>
-        <button type="button" class="danger" [disabled]="pending()" (click)="askDelete(s)">Supprimer</button>
-      </span>
-    </div>
-  } @empty {
-    <p>Aucun créneau.</p>
-  }
+  <app-typical-week
+    [slots]="slots()"
+    [activity]="activity()"
+    [disabled]="pending()"
+    (edit)="edit($event)"
+    (remove)="askDelete($event)"
+    (add)="createAt($event)"
+  />
 }
 
-<dialog #formDialog class="carte" aria-labelledby="time-slot-form-title">
+<dialog #formDialog class="carte" aria-labelledby="time-slot-form-title" (close)="restoreFocus()">
   <form class="formulaire" (ngSubmit)="save()">
     <h2 id="time-slot-form-title">{{ editingId() !== null ? 'Modifier le créneau' : 'Nouveau créneau' }}</h2>
     <label>
@@ -62,7 +59,7 @@
   #deleteDialog
   class="carte"
   aria-labelledby="time-slot-delete-question"
-  (close)="toDelete.set(null)"
+  (close)="toDelete.set(null); restoreFocus()"
 >
   @if (toDelete(); as s) {
     <p id="time-slot-delete-question">

@@ -5,11 +5,15 @@ import { firstValueFrom } from 'rxjs';
 import { Activity } from '../../core/schedule-api.service';
 import { DayOfWeek, TimeSlot, TimeSlotApi } from '../../core/time-slot-api.service';
 import { Ui } from '../../core/ui.service';
+import { TypicalWeek, TypicalWeekSpot } from './typical-week/typical-week';
 
-/** UC13: manage time slots in the typical week. */
+/**
+ * UC13: manage time slots in the typical week. Slots of every activity are loaded so the calendar
+ * can show when the pool is taken by another activity.
+ */
 @Component({
   selector: 'app-time-slots',
-  imports: [FormsModule],
+  imports: [FormsModule, TypicalWeek],
   templateUrl: './time-slots.html',
   styles: [':host { display: block; width: 100%; }', 'dialog h2 { margin-top: 0; }'],
 })
@@ -18,6 +22,9 @@ export class TimeSlots implements OnInit {
   private readonly ui = inject(Ui);
   private readonly formDialog = viewChild.required<ElementRef<HTMLDialogElement>>('formDialog');
   private readonly deleteDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deleteDialog');
+  private readonly addButton = viewChild.required<ElementRef<HTMLButtonElement>>('addButton');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private focusAfterClose: number | null = null;
 
   protected readonly activities: Activity[] = ['Aquabike', 'Aquagym', 'Aquapower'];
   protected readonly days: { value: DayOfWeek; label: string }[] = [
@@ -45,9 +52,8 @@ export class TimeSlots implements OnInit {
     await this.load();
   }
 
-  protected async changeActivity(activity: Activity): Promise<void> {
+  protected changeActivity(activity: Activity): void {
     this.activity.set(activity);
-    await this.load();
   }
 
   protected dayLabel(day: DayOfWeek): string {
@@ -56,6 +62,11 @@ export class TimeSlots implements OnInit {
 
   protected create(): void {
     this.openForm(null, 'Monday', '18:30');
+  }
+
+  /** Opens the form for an empty spot clicked in the typical week. */
+  protected createAt(spot: TypicalWeekSpot): void {
+    this.openForm(null, spot.day, spot.hour);
   }
 
   protected edit(slot: TimeSlot): void {
@@ -74,12 +85,15 @@ export class TimeSlots implements OnInit {
     this.pending.set(true);
     this.formError.set('');
     try {
-      await firstValueFrom(
+      const saved = await firstValueFrom(
         id === null ? this.timeSlotApi.create(request) : this.timeSlotApi.update(id, request),
       );
+      this.slots.update((slots) =>
+        id === null ? [...slots, saved] : slots.map((s) => (s.id === saved.id ? saved : s)),
+      );
+      this.focusAfterClose = saved.id;
       this.closeForm();
       this.ui.afficher('Créneau enregistré.');
-      await this.load();
     } catch (error) {
       this.formError.set(this.errorMessage(error as HttpErrorResponse));
     } finally {
@@ -88,6 +102,7 @@ export class TimeSlots implements OnInit {
   }
 
   protected askDelete(slot: TimeSlot): void {
+    this.focusAfterClose = slot.id;
     this.toDelete.set(slot);
     this.deleteDialog().nativeElement.showModal();
   }
@@ -103,9 +118,10 @@ export class TimeSlots implements OnInit {
     this.pending.set(true);
     try {
       await firstValueFrom(this.timeSlotApi.delete(slot.id));
+      this.slots.update((slots) => slots.filter((s) => s.id !== slot.id));
+      this.focusAfterClose = null;
       this.closeDelete();
       this.ui.afficher('Créneau supprimé.');
-      await this.load();
     } catch (error) {
       this.closeDelete();
       this.ui.afficher(this.errorMessage(error as HttpErrorResponse), true);
@@ -114,7 +130,20 @@ export class TimeSlots implements OnInit {
     }
   }
 
+  /**
+   * Gives focus back to the slot handled by the closed dialog, or to « Ajouter un créneau » when there is none,
+   * without scrolling the page.
+   */
+  protected restoreFocus(): void {
+    const id = this.focusAfterClose;
+    setTimeout(() => {
+      const slot = id === null ? null : this.host.querySelector<HTMLElement>(`[data-creneau="${id}"]`);
+      (slot ?? this.addButton().nativeElement).focus({ preventScroll: true });
+    });
+  }
+
   private openForm(id: number | null, day: DayOfWeek, hour: string): void {
+    this.focusAfterClose = id;
     this.editingId.set(id);
     this.day = day;
     this.hour = hour;
@@ -125,7 +154,8 @@ export class TimeSlots implements OnInit {
   private async load(): Promise<void> {
     this.loading.set(true);
     try {
-      this.slots.set(await firstValueFrom(this.timeSlotApi.getAll(this.activity())));
+      const lists = await Promise.all(this.activities.map((a) => firstValueFrom(this.timeSlotApi.getAll(a))));
+      this.slots.set(lists.flat());
     } catch (error) {
       this.slots.set([]);
       this.ui.afficher(this.errorMessage(error as HttpErrorResponse), true);
