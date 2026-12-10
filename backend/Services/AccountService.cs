@@ -220,7 +220,7 @@ public sealed class AccountService(
         AddEmailError(errors, email);
         if (request.Role is not Role.Admin and not Role.Student)
         {
-            errors["role"] = ["Le rôle doit être Admin ou Student."];
+            errors["role"] = ["Le rôle doit être Admin ou Étudiant."];
         }
         if (!string.IsNullOrEmpty(firstName) && NormalizeStaffEmailPart(firstName).Length == 0)
         {
