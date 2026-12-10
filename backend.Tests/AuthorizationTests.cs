@@ -128,6 +128,22 @@ public sealed class AuthorizationTests
     }
 
     [Fact]
+    public async Task OnlyAdminsCanReadThePlanningCoverage()
+    {
+        using var server = CreateServer();
+        using var client = server.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/planning/coverage")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/planning/coverage", Role.Student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsRole(client, "/api/planning/coverage", Role.Client)).StatusCode);
+        using var admin = await SendAsRole(client, "/api/planning/coverage", Role.Admin);
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+        Assert.Contains("\"isSufficient\":false", await admin.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task RoleProtectedEndpointsReturnExpectedUnauthorizedAndForbiddenResponses()
     {
         using var server = CreateServer();
@@ -328,6 +344,8 @@ public sealed class AuthorizationTests
                 services.AddScoped<SubscriptionService>();
                 services.AddScoped<SubscriptionPurchaseService>();
                 services.AddScoped<TimeSlotService>();
+                services.AddSingleton(TimeProvider.System);
+                services.AddScoped<PlanningCoverageService>();
                 services.AddAuthentication(TestAuthenticationHandler.SchemeName)
                     .AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(
                         TestAuthenticationHandler.SchemeName, _ => { });

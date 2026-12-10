@@ -80,6 +80,7 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 builder.Services.AddScoped<SessionGenerator>();
+builder.Services.AddScoped<PlanningCoverageService>();
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
     policy.WithOrigins(frontendBaseUri.GetLeftPart(UriPartial.Authority))
         .AllowAnyHeader()
@@ -149,6 +150,7 @@ builder.Services.AddScoped<SubscriptionPurchaseService>();
 builder.Services.AddScoped<TimeSlotService>();
 builder.Services.AddScoped<ClosureService>();
 builder.Services.AddHostedService<UnderbookedSessionWorker>();
+builder.Services.AddHostedService<PlanningReminderWorker>();
 builder.Services.AddAuthorization(AuthorizationConfiguration.Configure);
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o =>
