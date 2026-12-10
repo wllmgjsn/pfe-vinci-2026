@@ -99,7 +99,7 @@ describe('Abonnements du client', () => {
     }]);
     const page = fixture.nativeElement as HTMLElement;
 
-    expect(page.querySelector('.carte h2')?.textContent).toContain('Aquabike + Aquapower');
+    expect(page.querySelector('.carte h2')?.textContent).toContain('Pack mixte');
     expect(page.querySelector('.activity-balances')?.textContent).toContain('3/5 séances Aquabike');
     expect(page.querySelector('.activity-balances')?.textContent).toContain('4/5 séances Aquapower');
   });
