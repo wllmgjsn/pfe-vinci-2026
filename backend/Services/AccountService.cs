@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using backend.Contracts.Account;
@@ -16,7 +17,9 @@ namespace backend.Services;
 
 public sealed class AccountService(
     AppDbContext db,
-    IPasswordHasher<User> passwordHasher) : IAccountService
+    IPasswordHasher<User> passwordHasher,
+    IEmailSender? emailSender = null,
+    ILogger<AccountService>? logger = null) : IAccountService
 {
     public async Task<RegisterAccountResult> RegisterAsync(
         RegisterAccountRequest request,
@@ -552,35 +555,41 @@ public sealed class AccountService(
             return new ClientAnonymizationResult(ClientAnonymizationStatus.AlreadyAnonymized);
         }
 
-        var now = DateTime.UtcNow;
-        var futureReservations = await db.Reservations.CountAsync(
-            reservation => reservation.ClientId == id
-                && reservation.Status == ReservationStatus.Confirmed
-                && reservation.Session.Status == SessionStatus.Scheduled
-                && reservation.Session.StartsAt > now,
-            cancellationToken);
         var justificatifs = await db.Justificatifs.CountAsync(
             justificatif => justificatif.ClientId == id,
             cancellationToken);
-        var identifyingNotifications = await CountIdentifyingNotificationsAsync(user, cancellationToken);
 
         var blockers = new List<ClientAnonymizationBlocker>();
-        if (futureReservations > 0)
-        {
-            blockers.Add(new ClientAnonymizationBlocker("future_reservations", futureReservations));
-        }
         if (justificatifs > 0)
         {
             blockers.Add(new ClientAnonymizationBlocker("justificatifs", justificatifs));
-        }
-        if (identifyingNotifications > 0)
-        {
-            blockers.Add(new ClientAnonymizationBlocker("identifying_notifications", identifyingNotifications));
         }
         if (blockers.Count > 0)
         {
             return new ClientAnonymizationResult(ClientAnonymizationStatus.Blocked, blockers);
         }
+
+        // Upcoming reservations are cancelled to free the places. Nothing is refunded or credited back:
+        // a client who wants a refund cancels the session before asking for the deletion.
+        var now = DateTime.UtcNow;
+        var upcomingReservations = await db.Reservations
+            .Where(reservation => reservation.ClientId == id
+                && reservation.Status == ReservationStatus.Confirmed
+                && reservation.Session.Status == SessionStatus.Scheduled
+                && reservation.Session.StartsAt > now)
+            .ToListAsync(cancellationToken);
+        foreach (var reservation in upcomingReservations)
+        {
+            reservation.Status = ReservationStatus.Cancelled;
+        }
+
+        // Notifications naming the client are removed with the account: the staff cannot edit them.
+        db.Notifications.RemoveRange(await FindIdentifyingNotificationsAsync(user, cancellationToken));
+
+        // Kept to confirm the deletion once the identifiers are erased.
+        var confirmation = string.IsNullOrWhiteSpace(user.Email)
+            ? null
+            : BuildDeletionEmail(user, upcomingReservations.Count > 0);
 
         user.FirstName = "Client";
         user.LastName = "Anonymisé";
@@ -599,10 +608,50 @@ public sealed class AccountService(
             await transaction.CommitAsync(cancellationToken);
         }
 
+        if (confirmation is not null)
+        {
+            await SendDeletionEmailAsync(confirmation);
+        }
+
         return new ClientAnonymizationResult(ClientAnonymizationStatus.Anonymized);
     }
 
-    private async Task<int> CountIdentifyingNotificationsAsync(
+    private static EmailMessage BuildDeletionEmail(User user, bool reservationsCancelled)
+    {
+        var greeting = $"Bonjour {user.FirstName},";
+        var message = "Votre compte Kineline a été supprimé et vos données personnelles ont été effacées."
+            + (reservationsCancelled ? " Vos réservations à venir ont été annulées." : "");
+        const string closing = "Si vous pensez qu’il s’agit d’une erreur, contactez le centre.";
+        const string signature = "L’équipe Kineline";
+        return new EmailMessage(
+            user.Email!,
+            "Suppression de votre compte Kineline",
+            $"{greeting}\n\n{message}\n\n{closing}\n\n{signature}",
+            $"<p>{WebUtility.HtmlEncode(greeting)}</p>"
+                + $"<p>{WebUtility.HtmlEncode(message)}</p>"
+                + $"<p>{WebUtility.HtmlEncode(closing)}</p>"
+                + $"<p>{WebUtility.HtmlEncode(signature)}</p>");
+    }
+
+    // Sent after the commit: a sending failure is logged and does not undo the deletion.
+    private async Task SendDeletionEmailAsync(EmailMessage email)
+    {
+        if (emailSender is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await emailSender.SendAsync(email, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger?.LogError(exception, "Could not send the account deletion email to {Recipient}.", email.Recipient);
+        }
+    }
+
+    private async Task<List<Notification>> FindIdentifyingNotificationsAsync(
         User user,
         CancellationToken cancellationToken)
     {
@@ -610,14 +659,14 @@ public sealed class AccountService(
             .Where(account => account.Role == Role.Admin || account.Role == Role.Student)
             .Select(account => account.Id)
             .ToListAsync(cancellationToken);
-        var messages = await db.Notifications
-            .AsNoTracking()
+        var notifications = await db.Notifications
             .Where(notification => notification.RecipientId == user.Id
                 || staffIds.Contains(notification.RecipientId))
-            .Select(notification => notification.Message)
             .ToListAsync(cancellationToken);
 
-        return messages.Count(message => ContainsClientIdentifier(message, user));
+        return notifications
+            .Where(notification => ContainsClientIdentifier(notification.Message, user))
+            .ToList();
     }
 
     private static bool ContainsClientIdentifier(string message, User user)

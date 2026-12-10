@@ -158,42 +158,83 @@ public sealed class AccountServiceTests
     }
 
     [Fact]
-    public async Task AnonymizationIsBlockedByUpcomingReservations()
+    public async Task AnonymizationCancelsUpcomingReservationsWithoutRefund()
     {
         await using var db = CreateDatabase();
         var client = await SeedUser(db, Role.Client, "client@example.com");
-        var session = new Session
+        var plan = new SubscriptionPlan
+        {
+            Name = "1 séance",
+            ActivityType = ActivityType.Aquagym,
+            Price = 15,
+            SessionCount = 1,
+            ValidityDuration = 0,
+            DurationUnit = DurationUnit.Week
+        };
+        var subscription = new Subscription
+        {
+            ClientId = client.Id,
+            Client = client,
+            Plan = plan,
+            PricePaid = 15,
+            PaymentMethod = PaymentMethod.Online,
+            Status = SubscriptionStatus.Active,
+            SessionsUsed = 1
+        };
+        var upcoming = new Session
         {
             ActivityType = ActivityType.Aquagym,
             StartsAt = DateTime.UtcNow.AddDays(1),
             Status = SessionStatus.Scheduled
         };
-        db.Sessions.Add(session);
+        var past = new Session
+        {
+            ActivityType = ActivityType.Aquagym,
+            StartsAt = DateTime.UtcNow.AddDays(-1),
+            Status = SessionStatus.Scheduled
+        };
+        db.Subscriptions.Add(subscription);
+        db.Sessions.AddRange(upcoming, past);
         await db.SaveChangesAsync();
-        db.Reservations.Add(new Reservation
+        var upcomingReservation = new Reservation
         {
             ClientId = client.Id,
             Client = client,
-            SessionId = session.Id,
-            Session = session,
-            SubscriptionId = 1
-        });
+            SessionId = upcoming.Id,
+            Session = upcoming,
+            SubscriptionId = subscription.Id,
+            Status = ReservationStatus.Confirmed
+        };
+        var pastReservation = new Reservation
+        {
+            ClientId = client.Id,
+            Client = client,
+            SessionId = past.Id,
+            Session = past,
+            SubscriptionId = subscription.Id,
+            Status = ReservationStatus.Present
+        };
+        db.Reservations.AddRange(upcomingReservation, pastReservation);
         await db.SaveChangesAsync();
+        var emails = new CapturingEmailSender();
 
-        var result = await CreateService(db).AnonymizeClientAsync(client.Id, CancellationToken.None);
+        var result = await new AccountService(db, new PasswordHasher<User>(), emails)
+            .AnonymizeClientAsync(client.Id, CancellationToken.None);
 
-        Assert.Equal(ClientAnonymizationStatus.Blocked, result.Status);
-        Assert.Contains(result.Blockers!, blocker => blocker.Code == "future_reservations" && blocker.Count == 1);
-        Assert.False(client.IsAnonymized);
-        Assert.Equal("Camille", client.FirstName);
+        Assert.Equal(ClientAnonymizationStatus.Anonymized, result.Status);
+        Assert.True(client.IsAnonymized);
+        Assert.Equal(ReservationStatus.Cancelled, upcomingReservation.Status);
+        Assert.Equal(ReservationStatus.Present, pastReservation.Status);
+        Assert.Equal(SubscriptionStatus.Active, subscription.Status);
+        Assert.Equal(1, subscription.SessionsUsed);
+        Assert.Contains("Vos réservations à venir ont été annulées.", Assert.Single(emails.Messages).TextBody);
     }
 
     [Fact]
-    public async Task AnonymizationIsBlockedByJustificatifsAndIdentifyingNotifications()
+    public async Task AnonymizationIsBlockedByJustificatifs()
     {
         await using var db = CreateDatabase();
         var client = await SeedUser(db, Role.Client, "client@example.com");
-        var staff = await SeedUser(db, Role.Admin, "admin@example.com");
         var session = new Session
         {
             ActivityType = ActivityType.Aquagym,
@@ -218,20 +259,67 @@ public sealed class AccountServiceTests
             Reservation = reservation,
             Comment = "Commentaire à vérifier"
         });
-        db.Notifications.Add(new Notification
-        {
-            RecipientId = staff.Id,
-            Recipient = staff,
-            Message = "Camille Dupont a annulé sa réservation."
-        });
         await db.SaveChangesAsync();
 
         var result = await CreateService(db).AnonymizeClientAsync(client.Id, CancellationToken.None);
 
         Assert.Equal(ClientAnonymizationStatus.Blocked, result.Status);
         Assert.Contains(result.Blockers!, blocker => blocker.Code == "justificatifs" && blocker.Count == 1);
-        Assert.Contains(result.Blockers!, blocker => blocker.Code == "identifying_notifications" && blocker.Count == 1);
         Assert.False(client.IsAnonymized);
+    }
+
+    [Fact]
+    public async Task AnonymizationRemovesIdentifyingNotificationsAndKeepsTheOthers()
+    {
+        await using var db = CreateDatabase();
+        var client = await SeedUser(db, Role.Client, "client@example.com");
+        var staff = await SeedUser(db, Role.Admin, "admin@example.com");
+        db.Notifications.AddRange(
+            new Notification { RecipientId = staff.Id, Recipient = staff, Message = "Camille Dupont a annulé sa réservation." },
+            new Notification { RecipientId = client.Id, Recipient = client, Message = "Bonjour Camille Dupont, votre séance est confirmée." },
+            new Notification { RecipientId = staff.Id, Recipient = staff, Message = "La séance de lundi est complète." });
+        await db.SaveChangesAsync();
+
+        var result = await CreateService(db).AnonymizeClientAsync(client.Id, CancellationToken.None);
+
+        Assert.Equal(ClientAnonymizationStatus.Anonymized, result.Status);
+        Assert.True(client.IsAnonymized);
+        var remaining = Assert.Single(await db.Notifications.ToListAsync());
+        Assert.Equal("La séance de lundi est complète.", remaining.Message);
+    }
+
+    [Fact]
+    public async Task AnonymizationSendsAConfirmationEmailToTheFormerAddress()
+    {
+        await using var db = CreateDatabase();
+        var client = await SeedUser(db, Role.Client, "client@example.com");
+        var emails = new CapturingEmailSender();
+
+        var result = await new AccountService(db, new PasswordHasher<User>(), emails)
+            .AnonymizeClientAsync(client.Id, CancellationToken.None);
+
+        Assert.Equal(ClientAnonymizationStatus.Anonymized, result.Status);
+        var email = Assert.Single(emails.Messages);
+        Assert.Equal("client@example.com", email.Recipient);
+        Assert.Contains("Camille", email.TextBody);
+        Assert.Contains("supprimé", email.TextBody);
+        Assert.Null(client.Email);
+    }
+
+    [Fact]
+    public async Task AnonymizationWithoutEmailSendsNothing()
+    {
+        await using var db = CreateDatabase();
+        var client = await SeedUser(db, Role.Client, null);
+        client.PhoneNumber = "0470123456";
+        await db.SaveChangesAsync();
+        var emails = new CapturingEmailSender();
+
+        var result = await new AccountService(db, new PasswordHasher<User>(), emails)
+            .AnonymizeClientAsync(client.Id, CancellationToken.None);
+
+        Assert.Equal(ClientAnonymizationStatus.Anonymized, result.Status);
+        Assert.Empty(emails.Messages);
     }
 
     [Fact]
@@ -440,5 +528,16 @@ public sealed class AccountServiceTests
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
+    }
+
+    private sealed class CapturingEmailSender : IEmailSender
+    {
+        public List<EmailMessage> Messages { get; } = [];
+
+        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+        {
+            Messages.Add(message);
+            return Task.CompletedTask;
+        }
     }
 }
