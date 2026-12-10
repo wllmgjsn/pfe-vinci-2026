@@ -20,7 +20,7 @@ public class SessionService
     public static readonly TimeOnly EveningSessionsCheckTime = new(13, 0);
     public static readonly TimeOnly MorningSessionsCheckTime = new(20, 0);
 
-    private const string UnderbookedReason = "Nombre d’inscrits insuffisant (6 ou moins).";
+    internal const string UnderbookedReason = "Nombre d’inscrits insuffisant (6 ou moins).";
 
     private readonly AppDbContext _db;
     private readonly TimeProvider _timeProvider;
@@ -554,7 +554,7 @@ public class SessionService
         return true;
     }
 
-    private Task NotifyStaffOfCancellationAsync(
+    internal Task NotifyStaffOfCancellationAsync(
         Session session,
         int notified,
         string reason,
