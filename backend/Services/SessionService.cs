@@ -119,6 +119,7 @@ public class SessionService
         if (creditRestored)
         {
             var subscription = await LockSubscriptionAsync(reservation.SubscriptionId, cancellationToken);
+            await _db.Entry(subscription).Reference(s => s.Plan).LoadAsync(cancellationToken);
             subscription.RestoreSession(session.ActivityType);
             await SubscriptionPeriod.RecomputeAfterCancellationAsync(_db, subscription, cancellationToken);
         }
